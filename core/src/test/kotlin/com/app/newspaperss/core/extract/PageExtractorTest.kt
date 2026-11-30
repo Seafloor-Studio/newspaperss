@@ -200,6 +200,45 @@ class PageExtractorTest {
         for (n in 1..12) assertTrue("note $n", "id=\"note-$n\"" in page.html)
     }
 
+    /**
+     * Shaped like a Substack post's page: each note a `div.footnote` after the text, its id on its
+     * number. Readability takes "footnote" in a class for page furniture and dropped them all.
+     */
+    @Test
+    fun substackFootnotesOnThePageAllCome() {
+        val refs = (1..9).joinToString("") {
+            "<p>$sentence<span id=\"base-ui-$it\"><a class=\"footnote-anchor\" id=\"footnote-anchor-$it\" href=\"#footnote-$it\" target=\"_self\">$it</a></span></p>"
+        }
+        val notes = (1..9).joinToString("") {
+            "<div class=\"footnote\"><a id=\"footnote-$it\" href=\"#footnote-anchor-$it\" class=\"footnote-number\" target=\"_self\">$it</a>" +
+                "<div class=\"footnote-content\"><p>The ledger for year $it of the war is in the city archive.</p></div></div>"
+        }
+        val html = """<html><head><title>Story</title></head><body><article><h1>Story</h1>
+            <div class="available-content"><div class="body markup">$refs$notes</div></div></article>
+            <footer class="site-footer"><p>About us</p></footer></body></html>"""
+
+        val page = PageExtractor.extract(html, url)
+        for (n in 1..9) {
+            assertTrue("note $n", "id=\"footnote-$n\"" in page.html)
+            assertTrue("note $n's text", "year $n of the war" in page.html)
+        }
+        assertFalse("the site's footer", "About us" in page.html)
+    }
+
+    /** A skip link and "back to top" are short links within the page, but their targets aren't notes. */
+    @Test
+    fun aSkipLinksTargetKeepsItsFooterOut() {
+        val text = (1..8).joinToString("") { "<p>$sentence</p>" }
+        val html = """<html><head><title>Story</title></head><body><div id="page"><a href="#main">Skip</a>
+            <div id="main"><article><h1>Story</h1>$text<div class="post-footer"><h3>More from us</h3><p>Read our earlier essay on harbours.</p></div></article></div>
+            <div class="site-footer"><p>About us and contact the editors.</p><a href="#page">Top</a></div></div></body></html>"""
+
+        val page = PageExtractor.extract(html, url)
+        assertTrue(sentence.take(20) in page.html)
+        assertFalse("the post's footer", "More from us" in page.html)
+        assertFalse("the site's footer", "About us" in page.html)
+    }
+
     /** A magazine's own paywall: the free part, then a sign-in form inside the article. */
     @Test
     fun aSignInFormInTheArticleIsAPaywall() {
