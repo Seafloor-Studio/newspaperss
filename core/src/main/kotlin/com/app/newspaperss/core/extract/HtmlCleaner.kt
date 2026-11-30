@@ -261,13 +261,17 @@ object HtmlCleaner {
      * outside it links to an id inside it with a short marker ("1", "[2]", "*"). A note that's a
      * `<div>` of running text becomes a `<p>`: Readability drops divs that are mostly link, as a
      * short note with its link back is.
+     *
+     * A note's own box loses "foot" from its class names (Substack's `div.footnote`): Readability
+     * scores those as page furniture and drops a short note. Its box is the smallest one around the
+     * note holding its link back to the marker and some words.
      */
     internal fun keepFootnoteContainers(root: Element) {
-        val boxes = root.select("footer, aside")
-        if (boxes.isEmpty()) return
         // Once for the page, not per box: a hostile page can have thousands of both.
         val markers = root.select("a[href^=#]").filter { it.text().trim().length <= FOOTNOTE_MARKER_MAX }
             .groupBy { it.attr("href").drop(1) }
+        unmarkFootnotes(root, markers)
+        val boxes = root.select("footer, aside")
         for (box in boxes) {
             val targets = box.select("[id]").map { it.id() }.filter { id ->
                 markers[id].orEmpty().any { link -> link.parents().none { it === box } }
@@ -276,6 +280,37 @@ object HtmlCleaner {
             box.tagName("div")
             for (note in box.select("div[id]")) {
                 if (note.id() in targets && note.select("*").all { it === note || it.tagName() in INLINE_TAGS }) note.tagName("p")
+            }
+        }
+    }
+
+    private fun unmarkFootnotes(root: Element, markers: Map<String, List<Element>>) {
+        if (markers.isEmpty()) return
+        // The ids each marker can be linked back to: its own, or its wrapper's (kramdown's sup#fnref:1).
+        val markerIds = HashMap<String, MutableSet<String>>()
+        for ((target, links) in markers) {
+            for (link in links) {
+                for (e in generateSequence(link) { it.parent() }.take(MARKER_ID_DEPTH).takeWhile { it === link || it.tagName() in INLINE_TAGS }) {
+                    if (e.id().isNotEmpty()) markerIds.getOrPut(target) { HashSet() } += e.id()
+                }
+            }
+        }
+        for (note in root.select("[id]")) {
+            val backTo = markerIds[note.id()] ?: continue
+            if (note === root) continue
+            // Only a note that links back to its marker, as a footnote does: a skip link's or
+            // "back to top"'s target doesn't, and may be the whole page or its footer.
+            // Looked up from the back links' side, so a note that never links back costs nothing.
+            val around = backTo.flatMap { markers[it].orEmpty() }
+                .flatMap { generateSequence(it) { e -> e.parent() }.take(NOTE_BOX_DEPTH * 2).toList() }.toSet()
+            fun linksBack(e: Element) = e in around
+            // The smallest box holding the note's link back and words of its own besides the number.
+            val box = generateSequence(note) { it.parent() }.take(NOTE_BOX_DEPTH).takeWhile { it !== root }
+                .takeWhile { box -> markers[note.id()].orEmpty().none { it === box || box in it.parents() } }
+                .firstOrNull { linksBack(it) && it.text().trim().length > FOOTNOTE_MARKER_MAX } ?: continue
+            for (e in box.select("[class]")) {
+                val kept = e.classNames().filterNot { it.contains("foot", ignoreCase = true) }
+                if (kept.size < e.classNames().size) e.classNames(kept.toSet())
             }
         }
     }
@@ -1178,6 +1213,8 @@ object HtmlCleaner {
     private val TRAILING_NUMBER = Regex("\\d+$")
     private val PLAIN_FOOTNOTE = Regex("\\[?(\\p{Nd}{1,3})]?")
     private const val FOOTNOTE_MARKER_MAX = 4
+    private const val MARKER_ID_DEPTH = 3
+    private const val NOTE_BOX_DEPTH = 4
     private val AUTHOR_SEPARATOR = Regex(":\\s+|\\s+[|–—]\\s+")
     private const val STEM_PREFIX_MIN = 2
     private val TOKEN_SEPARATOR = Regex("[\\s_\\-]+")
