@@ -14,6 +14,7 @@ import org.jsoup.nodes.Element
 import org.jsoup.nodes.Entities
 import org.jsoup.nodes.Node
 import org.jsoup.nodes.TextNode
+import org.jsoup.select.NodeFilter
 import org.jsoup.select.NodeTraversor
 import org.jsoup.select.NodeVisitor
 import java.net.IDN
@@ -295,6 +296,8 @@ object HtmlCleaner {
                 }
             }
         }
+        // Short notes side by side share a box, which is unmarked once, not once per note.
+        val done = HashSet<Element>()
         for (note in root.select("[id]")) {
             val backTo = markerIds[note.id()] ?: continue
             if (note === root) continue
@@ -307,12 +310,28 @@ object HtmlCleaner {
             // The smallest box holding the note's link back and words of its own besides the number.
             val box = generateSequence(note) { it.parent() }.take(NOTE_BOX_DEPTH).takeWhile { it !== root }
                 .takeWhile { box -> markers[note.id()].orEmpty().none { it === box || box in it.parents() } }
-                .firstOrNull { linksBack(it) && it.text().trim().length > FOOTNOTE_MARKER_MAX } ?: continue
+                .firstOrNull { linksBack(it) && moreTextThan(it, FOOTNOTE_MARKER_MAX) } ?: continue
+            if (!done.add(box)) continue
             for (e in box.select("[class]")) {
                 val kept = e.classNames().filterNot { it.contains("foot", ignoreCase = true) }
                 if (kept.size < e.classNames().size) e.classNames(kept.toSet())
             }
         }
+    }
+
+    /**
+     * Whether [e] has more than [chars] characters of text, read only until it does: thousands of
+     * short notes in one box would otherwise each read the whole box.
+     */
+    private fun moreTextThan(e: Element, chars: Int): Boolean {
+        var seen = 0
+        NodeTraversor.filter(object : NodeFilter {
+            override fun head(node: Node, depth: Int): NodeFilter.FilterResult {
+                if (node is TextNode) seen += node.text().trim().length
+                return if (seen > chars) NodeFilter.FilterResult.STOP else NodeFilter.FilterResult.CONTINUE
+            }
+        }, e)
+        return seen > chars
     }
 
     /** A `<footer>` in a quote or figure is its credit ("— Ada Lovelace, Notes"), not the page's footer. */
