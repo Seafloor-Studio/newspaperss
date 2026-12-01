@@ -51,12 +51,23 @@ jobs:
           restore-keys: |
             robolectric-${{ hashFiles('gradle/libs.versions.toml') }}-
             robolectric-
-      # Maven Central answers GitHub's runners with 429 for these jars; Google's mirror of it
-      # doesn't. The cloud sessions' hook does the same.
-      - name: Point Robolectric at Google's Maven Central mirror
+      # Maven Central answers GitHub's runners with 429, both for Robolectric's own downloads and
+      # for Gradle's, and a 429 stops resolution instead of falling through to the next
+      # repository. Google's mirror of it doesn't; verification-metadata.xml still checks every
+      # jar's checksum. The cloud sessions' hook writes the same script.
+      - name: Point Gradle and Robolectric at Google's Maven Central mirror
         run: |
           mkdir -p ~/.gradle/init.d
-          cat > ~/.gradle/init.d/robolectric-mirror.gradle.kts <<'KTS'
+          cat > ~/.gradle/init.d/central-mirror.gradle.kts <<'KTS'
+          fun RepositoryHandler.mirrorCentral() {
+              removeIf { it is MavenArtifactRepository && it.url.host == "repo.maven.apache.org" }
+              val r = maven { name = "GoogleCentralMirror"; url = uri("https://maven-central.storage-download.googleapis.com/maven2/") }
+              remove(r); addFirst(r)
+          }
+          settingsEvaluated {
+              pluginManagement.repositories.mirrorCentral()
+              dependencyResolutionManagement.repositories.mirrorCentral()
+          }
           allprojects {
               tasks.withType<Test>().configureEach {
                   systemProperty("robolectric.dependency.repo.url", "https://maven-central.storage-download.googleapis.com/maven2/")
