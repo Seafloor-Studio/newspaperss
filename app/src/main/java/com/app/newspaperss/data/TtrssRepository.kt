@@ -569,9 +569,18 @@ class TtrssRepository(
     /** Nothing in the app pauses a tt-rss account, but one can already be paused: this is the way back. */
     suspend fun resume(sourceId: Long) = sources.setPaused(sourceId, false)
 
-    suspend fun setMarkRead(sourceId: Long, markRead: Boolean) = db.sources().setMarkReadOnServer(sourceId, markRead)
+    suspend fun setMarkRead(sourceId: Long, markRead: Boolean) = db.withTransaction {
+        db.sources().setMarkReadOnServer(sourceId, markRead)
+        db.articles().dropTellUnread(sourceId)
+    }
 
-    suspend fun setMarkExpiredRead(sourceId: Long, markRead: Boolean) = db.sources().setMarkExpiredRead(sourceId, markRead)
+    suspend fun setMarkExpiredRead(sourceId: Long, markRead: Boolean) = db.withTransaction {
+        db.sources().setMarkExpiredRead(sourceId, markRead)
+        if (markRead) db.articles().tellSkipsRead(sourceId)
+    }
+
+    /** From the next sync on: what's already recorded stays as it is. */
+    suspend fun setReadThereIsSkipped(sourceId: Long, skipped: Boolean) = db.sources().setReadThereIsSkipped(sourceId, skipped)
 
     suspend fun setTakeStars(sourceId: Long, take: Boolean) = db.sources().setTakeTtrssStars(sourceId, take)
 
@@ -589,18 +598,24 @@ class TtrssRepository(
 
     /**
      * Brings the server in line with one article marked done on its own, with the copies of its
-     * link that used up, or brought back (see [EditionRepository.toggleDone]). Only those, and only
-     * what the server hasn't been told, so a read or unread made in tt-rss since the last sync
-     * stays. Decided when this runs, like [syncRead].
+     * link that used up, or brought back, or skipped after it was reported read (see
+     * [EditionRepository.toggleDone]). Only those, and only what the server hasn't been told or
+     * is to be told anyway ([ArticleEntity.tellUnread]), so a read or unread made in tt-rss since
+     * the last sync stays. Decided when this runs, like [syncRead].
      */
     suspend fun syncArticleRead(articleId: Long): Boolean {
         val article = db.articles().byId(articleId) ?: return true
         return when (article.state) {
             ArticleState.DELIVERED -> update(db.articles().ttrssSentWithLink(articleId).filter { !it.reportedRead }, read = true, "Sent articles weren't marked read in tt-rss.") { markRead(it) }
             ArticleState.NEW, ArticleState.IN_EDITION -> update(
-                listOfNotNull(db.articles().ttrssArticle(articleId)?.takeIf { it.reportedRead }),
+                listOfNotNull(db.articles().ttrssArticle(articleId)?.takeIf { it.reportedRead || it.tellUnread }),
                 read = false,
                 "Articles from an edition that wasn't sent weren't marked unread in tt-rss.",
+            ) { markUnread(it) }
+            ArticleState.SKIPPED -> update(
+                listOfNotNull(db.articles().ttrssArticle(articleId)?.takeIf { it.tellUnread && it.reportedRead && db.sources().byId(it.sourceId)?.markExpiredRead == false }),
+                read = false,
+                "A skipped article wasn't marked unread in tt-rss.",
             ) { markUnread(it) }
             else -> true
         }

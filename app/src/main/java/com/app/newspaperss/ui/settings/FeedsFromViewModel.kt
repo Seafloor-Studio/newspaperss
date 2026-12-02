@@ -232,6 +232,11 @@ class FeedsFromViewModel(
         viewModelScope.launch { ttrss.setMarkExpiredRead(source.id, markRead) }
     }
 
+    fun setReadThereIsSkipped(skipped: Boolean) {
+        val source = state.value?.ttrss?.source ?: return
+        viewModelScope.launch { ttrss.setReadThereIsSkipped(source.id, skipped) }
+    }
+
     fun setTakeStars(take: Boolean) {
         val source = state.value?.ttrss?.source ?: return
         viewModelScope.launch { ttrss.setTakeStars(source.id, take) }

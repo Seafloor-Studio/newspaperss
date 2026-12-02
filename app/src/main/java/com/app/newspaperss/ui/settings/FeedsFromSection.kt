@@ -32,6 +32,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -119,7 +120,7 @@ internal fun FeedsFromSection(vm: FeedsFromViewModel) {
         OutlinedButton(onClick = vm::resume, modifier = Modifier.padding(vertical = 4.dp)) { Text("Resume") }
     }
     OutlinedButton(onClick = vm::openSignIn, modifier = Modifier.padding(vertical = 4.dp)) { Text("Sign in again") }
-    TtrssOptions(source, vm::openCategories, vm::setMarkRead, vm::setMarkExpiredRead, vm::setTakeStars)
+    TtrssOptions(source, vm::openCategories, vm::setMarkRead, vm::setMarkExpiredRead, vm::setReadThereIsSkipped, vm::setTakeStars)
     val startingFresh by vm.startingFresh.collectAsStateWithLifecycle()
     StartFresh(source, startingFresh, vm::startFresh)
     val categories by vm.categories.collectAsStateWithLifecycle()
@@ -208,6 +209,7 @@ private fun TtrssOptions(
     onChangeCategory: () -> Unit,
     onMarkRead: (Boolean) -> Unit,
     onMarkExpiredRead: (Boolean) -> Unit,
+    onReadThereIsSkipped: (Boolean) -> Unit,
     onTakeStars: (Boolean) -> Unit,
 ) {
     val muted = MaterialTheme.colorScheme.onSurfaceVariant
@@ -228,7 +230,7 @@ private fun TtrssOptions(
             Text("Sync read status with tt-rss")
             Text(
                 if (source.markReadOnServer) {
-                    "Articles sent, read, heard or skipped here are marked read in tt-rss. What you read or mark unread there is done or not done here."
+                    "Articles sent, read or heard here are marked read in tt-rss. What you read or mark unread there is done or not done here."
                 } else {
                     "tt-rss and this app keep their own read and unread"
                 },
@@ -238,8 +240,21 @@ private fun TtrssOptions(
         }
         Switch(checked = source.markReadOnServer, onCheckedChange = null)
     }
-    // Only with read sync on: without it, nothing marked read here reaches tt-rss.
+    // Only with read sync on: without it, nothing flows either way.
     if (source.markReadOnServer) {
+        Text("Read in tt-rss counts as", modifier = Modifier.padding(top = 12.dp).semantics { heading() })
+        Text(
+            if (source.readThereIsSkipped) "An article you mark read in tt-rss shows here as ○ Skipped" else "An article you mark read in tt-rss shows here as ✓ Read in tt-rss",
+            style = MaterialTheme.typography.bodySmall,
+            color = muted,
+            modifier = Modifier.semantics {
+                contentDescription = if (source.readThereIsSkipped) "An article you mark read in tt-rss shows here as skipped" else "An article you mark read in tt-rss shows here as read in tt-rss"
+            },
+        )
+        Row(Modifier.fillMaxWidth().selectableGroup()) {
+            ReadThereChoice("Read", "Read in tt-rss counts as read", !source.readThereIsSkipped, Modifier.weight(1f)) { onReadThereIsSkipped(false) }
+            ReadThereChoice("Skipped", "Read in tt-rss counts as skipped", source.readThereIsSkipped, Modifier.weight(1f)) { onReadThereIsSkipped(true) }
+        }
         Row(
             Modifier.fillMaxWidth()
                 .heightIn(min = 48.dp).toggleable(value = source.markExpiredRead, role = Role.Switch, onValueChange = onMarkExpiredRead)
@@ -247,12 +262,12 @@ private fun TtrssOptions(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f)) {
-                Text("Mark read when they expire here")
+                Text("Mark skipped and expired articles read in tt-rss")
                 Text(
                     if (source.markExpiredRead) {
-                        "Articles that wait a week without going in an edition are marked read in tt-rss too"
+                        "Articles you skip here, or that wait a week without going in an edition, are marked read in tt-rss too"
                     } else {
-                        "Articles that wait a week without going in an edition stay unread in tt-rss"
+                        "Articles you skip here, or that wait a week without going in an edition, stay unread in tt-rss"
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = muted,
@@ -332,6 +347,18 @@ private fun CategoryDialog(picker: CategoryPicker, current: Int?, onChoose: (Ttr
         confirmButton = {},
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
+}
+
+/** [spoken] says what it's a choice of: TalkBack lands on "Read" or "Skipped" without having passed the line above them. */
+@Composable
+private fun ReadThereChoice(label: String, spoken: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    Row(
+        modifier.heightIn(min = 48.dp).selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        RadioButton(selected = selected, onClick = null)
+        Text(label, modifier = Modifier.padding(start = 12.dp).semantics { contentDescription = spoken })
+    }
 }
 
 @Composable

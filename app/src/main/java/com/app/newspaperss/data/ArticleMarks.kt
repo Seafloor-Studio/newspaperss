@@ -62,7 +62,12 @@ internal suspend fun AppDatabase.stepMark(articleId: Long, now: Instant): Source
             SourceRepository.Toggled.CHANGED
         }
         toSkip -> {
+            // Read or heard here and reported so: for an account that leaves skips unread in
+            // tt-rss, this skip is unread there too. Not one she read there herself.
+            val reportedHere = article.reportedRead && (article.ending == ArticleEnd.READ_HERE || article.ending == ArticleEnd.HEARD_HERE)
+            val unreadThere = reportedHere && sources().byId(article.sourceId)?.let { it.kind == SourceKind.TTRSS && it.markReadOnServer && !it.markExpiredRead } == true
             articles().skipDone(articleId)
+            if (unreadThere) articles().setTellUnread(articleId)
             // One read in tt-rss used nothing up.
             if (article.state == ArticleState.DELIVERED) {
                 if (article.usedUpBy == null) articles().bringBackCopies(articleId, now)

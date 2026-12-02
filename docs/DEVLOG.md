@@ -18,6 +18,19 @@ caught, and what got in the way. Newest first. Times are Pacific.
 
 ## Wed 2 Dec
 
+### tt-rss hears "read" only of what reached you
+- **Why:** skipping an article here marked it read in tt-rss, as if it had been read; for a reader who uses tt-rss elsewhere, that hid everything she had only passed over on the phone.
+- **Built:** tt-rss is told "read" of `✓` articles only: sent, or read or heard on the phone. Skipped and expired ones stay unread there unless **Mark skipped and expired articles read in tt-rss** is on (the old "Mark read when they expire here", widened). **Read in tt-rss counts as** chooses how a read made there shows here: `✓` "Read in tt-rss" or `○` "Skipped" (database version 21).
+- **Review caught:**
+  - Skipped here, read in tt-rss later, then marked not done: the next sync found it read there and took it out again. Not done now tells tt-rss unread, once. Chosen over asking tt-rss about every recent skip at each sync: it costs one article in one request, only when a mark is tapped, where asking costs a request per feed with a skip in it at every sync. The price is that a mark taken all the way round between two syncs is told as unread, which changes nothing there.
+  - A `✓` already reported, then skipped, stayed read in tt-rss. That step now makes it unread (`articles.tellUnread`, in the same 20 → 21 step). A skip reported while the switch was on isn't touched when it goes off, nor is one read in tt-rss itself.
+  - The first cut of "not done tells unread" did it by recording the article as read in tt-rss (`reportedRead`), which it might not be. Marked `✓` or skipped again before the sync, it was never told as read, and then looked like one marked unread in tt-rss: the sync brought it back, a sent article included once read sync was turned on. Turning read sync on also told tt-rss "unread" of every article marked not done while it was off. `reportedRead` is back to meaning only what tt-rss confirmed, and not done sets `tellUnread` instead, which goes when the article is marked done or skipped again, when skips become read there, and when read sync is turned off or on. Lesson: a column that means "the server says X" can't also carry "we want to say Y"; every reader of it then needs to know which.
+  - A waiting tt-rss copy of an article skipped in an edition was marked read when the edition went out. It's skipped with it (fixed in the marks branch).
+  - TalkBack on the **Read** / **Skipped** pair didn't say what they were a choice of.
+- **Left as it is, and now in DESIGN.md:** moving a feed to tt-rss marks its skipped links read there whatever the switch says; an article in an unsent edition, reported read and then marked not done on its source's page, stays read there until the edition is sent or let go.
+- **Checked:** the same four Gradle tasks; each new test seen to fail with its fix taken out.
+- **Not covered:** an "unread" that reaches tt-rss while the reply confirming it is lost, for an article then left not done, is told again at the next sync; a read made in tt-rss in between is undone once.
+
 ### Done, not done: how an article ended, and a mark that steps round
 - **Why:** "read" was said of articles that were only skipped, and "delivered" of ones finished on the phone; a row couldn't say which, and tt-rss was told "read" either way.
 - **Built:** each done article records how it ended (`articles.ending`, database version 20): sent, read on the phone, heard on the phone, read elsewhere, skipped or expired. Rows show `●` not done, `✓` it reached you, `○` it didn't, with the reason under the title. A tap steps the mark `●` → `✓` → `○` → `●`, the same on a source's page and in an edition's contents; a sent article only goes between `✓` and `●`.

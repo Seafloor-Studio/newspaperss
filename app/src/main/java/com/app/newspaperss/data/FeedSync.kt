@@ -157,10 +157,12 @@ class FeedSync(
     ) {
         val articles = db.articles()
         fun ids(refs: List<TtrssRef>) = refs.mapNotNull { it.guid.removePrefix(TTRSS_GUID_PREFIX).toLongOrNull() }
-        val toRead = articles.unreportedRead(source.id, limit = 500)
-        val toUnread = articles.unreportedUnread(source.id, limit = 500)
+        // "Read" is said to tt-rss of what reached the reader; of what she skipped or let expire only if she asked.
+        val toRead = articles.unreportedRead(source.id, limit = 500, skippedToo = source.markExpiredRead)
+        val toUnread = articles.toTellUnread(source.id, limit = 500, skipsRead = source.markExpiredRead)
         client.markRead(ids(toRead))
         client.markUnread(ids(toUnread))
+        articles.toldUnreadOnTrust(source.id, toUnread.map { it.guid })
 
         // Waiting here and unread in tt-rss at the last sync: missing from this sync's few unread
         // headlines per feed, it may have been read there, or just not be among the newest. Asked,
@@ -175,7 +177,7 @@ class FeedSync(
         // Chunked: SQLite before 3.32 (Android before 11) allows at most 999 query parameters.
         states.confirmed(toRead, read = true).chunked(500).forEach { articles.setReportedRead(source.id, it, read = true) }
         states.confirmed(toUnread, read = false).chunked(500).forEach { articles.setReportedRead(source.id, it, read = false) }
-        unsure.filter { states.unread[it.guid] == false }.map { it.guid }.chunked(500).forEach { articles.readOnServer(source.id, it) }
+        unsure.filter { states.unread[it.guid] == false }.map { it.guid }.chunked(500).forEach { articles.readOnServer(source.id, it, if (source.readThereIsSkipped) ArticleEnd.SKIPPED_ELSEWHERE else ArticleEnd.READ_ELSEWHERE) }
         // Only from this sync's few unread per feed: one marked unread in tt-rss further back waits
         // until it's among them.
         unreadThere.filter { states.unread[it.guid] == true }.map { it.guid }.chunked(500).forEach { articles.unreadOnServer(source.id, it, now) }
@@ -188,8 +190,10 @@ class FeedSync(
         fun linksOf(h: TtrssHeadline, a: ArticleEntity) = listOf(h.link, a.url)
         val delivered = fetched.flatMap { (h, a) -> linksOf(h, a) }.distinct().chunked(500).flatMap { articles.deliveredAmong(it) }.toSet()
         val unreadHere = fetched.map { it.second.guid }.chunked(500).flatMap { articles.unreadGuids(source.id, it) }.toSet()
+        // Nor one she skipped, though its link went out (in an edition she sent, or from another source), unless she asked.
         val told = toRead.map { it.guid }.toSet()
-        client.markRead(fetched.filter { (h, a) -> a.guid !in unreadHere && a.guid !in told && linksOf(h, a).any { it in delivered } }.map { it.first.id })
+        val skipped = if (source.markExpiredRead) emptySet() else fetched.map { it.second.guid }.chunked(500).flatMap { articles.skippedGuids(source.id, it) }.toSet()
+        client.markRead(fetched.filter { (h, a) -> a.guid !in unreadHere && a.guid !in told && a.guid !in skipped && linksOf(h, a).any { it in delivered } }.map { it.first.id })
     }
 
     private suspend fun syncTtrss(source: SourceEntity): Int? {
