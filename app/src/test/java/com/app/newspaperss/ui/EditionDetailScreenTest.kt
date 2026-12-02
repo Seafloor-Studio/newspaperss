@@ -46,6 +46,7 @@ import com.app.newspaperss.data.EditionEntity
 import com.app.newspaperss.data.EditionRepository
 import com.app.newspaperss.data.EditionStatus
 import com.app.newspaperss.data.SourceEntity
+import com.app.newspaperss.data.SourceRepository
 import com.app.newspaperss.delivery.KindleSend
 import com.app.newspaperss.edition.EditionBuilder
 import com.app.newspaperss.listen.EpisodeAfter
@@ -66,6 +67,7 @@ import com.app.newspaperss.ui.edition.EditionDetailViewModel
 import com.app.newspaperss.ui.edition.KINDLE_NOTE
 import com.app.newspaperss.ui.edition.MARK_NOT_SENT
 import com.app.newspaperss.ui.edition.MARK_SENT_WAITING
+import com.app.newspaperss.ui.sources.HELD_NOTICE
 import com.app.newspaperss.ui.today.BUILD_STATUS
 import com.app.newspaperss.ui.today.BuildState
 import com.app.newspaperss.ui.today.TodayScreen
@@ -469,16 +471,22 @@ class EditionDetailScreenTest {
         compose.onNodeWithContentDescription("Skip Went out").assertDoesNotExist()
         compose.onNodeWithContentDescription("Mark Went out not done").performClick()
         compose.idleUntil { ended(articles[0]) == ArticleState.NEW to null && hasMark("Mark Went out done") }
+
+        // Done again, it's sent again, not read on the phone: a mis-tap can't make it one to skip.
+        compose.onNodeWithContentDescription("Mark Went out done").performClick()
+        compose.idleUntil { ended(articles[0]) == ArticleState.DELIVERED to ArticleEnd.SENT && hasMark("Mark Went out not done") }
+        compose.onNodeWithContentDescription("Skip Went out").assertDoesNotExist()
     }
 
     /**
      * Read or heard to its end, an article is done on its own, and says which; finishing one
-     * already done again changes nothing, not even how it ended.
+     * already done again changes nothing, not even how it ended. One she had skipped and then
+     * read or heard to its end reached her after all.
      */
     @Test
     fun anArticleFinishedOnThePhoneIsDoneAsReadOrHeardAndNeverBroughtBack() = runBlocking {
-        val (id, articles) = edition(EditionStatus.READY, listOf("Heard", "Read", "Not wanted"))
-        db.articles().skipAll(listOf(articles[2]), Instant.EPOCH)
+        val (id, articles) = edition(EditionStatus.READY, listOf("Heard", "Read", "Not wanted", "Not wanted either"))
+        db.articles().skipAll(listOf(articles[2], articles[3]), Instant.EPOCH)
         suspend fun ended(i: Int) = db.articles().byId(articles[i])!!.let { it.state to it.ending }
 
         assertTrue(repo.markFinished(id, 0, heard = true))
@@ -487,23 +495,29 @@ class EditionDetailScreenTest {
         assertEquals("heard first, it stays heard", ArticleState.DELIVERED to ArticleEnd.HEARD_HERE, ended(0))
         assertTrue(repo.markFinished(id, 1))
         assertEquals(ArticleState.DELIVERED to ArticleEnd.READ_HERE, ended(1))
-        assertFalse(repo.markFinished(id, 2))
-        assertEquals(ArticleState.SKIPPED to ArticleEnd.SKIPPED, ended(2))
+        assertTrue("skipped, then read through", repo.markFinished(id, 2))
+        assertEquals(ArticleState.DELIVERED to ArticleEnd.READ_HERE, ended(2))
+        assertTrue("skipped, then heard through", repo.markFinished(id, 3, heard = true))
+        assertEquals(ArticleState.DELIVERED to ArticleEnd.HEARD_HERE, ended(3))
     }
 
     /**
      * Sending the edition makes its articles sent, one read on the phone first included, and a
-     * waiting copy of a sent link in another source with it. Not the one the reader skipped: it
-     * was in the book, but it stays skipped, not sent.
+     * waiting copy of a sent link in another source with it. Not one the reader skipped, now or
+     * before the app recorded endings: it was in the book, but it stays skipped, not sent, and a
+     * waiting copy of its link is skipped with it.
      */
     @Test
     fun sendingAnEditionMakesItsArticlesSentButLeavesASkippedOneSkipped() {
-        val (id, articles) = edition(EditionStatus.READY, listOf("Unread", "Read first", "Not wanted"))
-        val copy = runBlocking {
+        val (id, articles) = edition(EditionStatus.READY, listOf("Unread", "Read first", "Not wanted", "Skipped long ago"))
+        val (copy, skippedCopy) = runBlocking {
             repo.toggleDone(id, articles[1])
             db.articles().skipAll(listOf(articles[2]), Instant.EPOCH)
+            // Skipped before the upgrade: nothing says how it ended.
+            db.articles().setState(listOf(articles[3]), ArticleState.SKIPPED)
             val other = db.sources().insert(SourceEntity(url = "https://example.com/other/feed", title = "Other"))
-            db.articles().insertIgnoring(ArticleEntity(sourceId = other, guid = "copy", url = "https://example.com/Unread", title = "Unread, again"))
+            db.articles().insertIgnoring(ArticleEntity(sourceId = other, guid = "copy", url = "https://example.com/Unread", title = "Unread, again")) to
+                db.articles().insertIgnoring(ArticleEntity(sourceId = other, guid = "skipped copy", url = "https://example.com/Not wanted", title = "Not wanted, again"))
         }
         show(id)
         waitFor("Skipped")
@@ -512,16 +526,20 @@ class EditionDetailScreenTest {
 
         compose.idleUntil { statusOf(id) == EditionStatus.DELIVERED }
         assertEquals(
-            listOf(ArticleState.DELIVERED to ArticleEnd.SENT, ArticleState.DELIVERED to ArticleEnd.SENT, ArticleState.SKIPPED to ArticleEnd.SKIPPED, ArticleState.DELIVERED to ArticleEnd.SENT),
-            runBlocking { (articles + copy).map { db.articles().byId(it)!!.let { a -> a.state to a.ending } } },
+            listOf(
+                ArticleState.DELIVERED to ArticleEnd.SENT, ArticleState.DELIVERED to ArticleEnd.SENT, ArticleState.SKIPPED to ArticleEnd.SKIPPED,
+                ArticleState.SKIPPED to null, ArticleState.DELIVERED to ArticleEnd.SENT, ArticleState.SKIPPED to ArticleEnd.SKIPPED,
+            ),
+            runBlocking { (articles + copy + skippedCopy).map { db.articles().byId(it)!!.let { a -> a.state to a.ending } } },
         )
         // In the sent edition the rows that went with it keep their source; the skipped one says so.
         compose.idleUntil { compose.onAllNodesWithText("Example News · 4 min").fetchSemanticsNodes().size == 2 }
         compose.onNodeWithText("Skipped").assertIsDisplayed()
+        compose.onNodeWithText("Skipped or read elsewhere").assertIsDisplayed()
         compose.onNodeWithText("Read on phone").assertDoesNotExist()
     }
 
-    /** A waiting article's mark waits for an edition being made, which may be taking it; one still in its edition doesn't. */
+    /** A waiting article's mark waits for an edition being made, which may be taking it, and says so; one still in its edition doesn't. */
     @Test
     fun aWaitingArticlesMarkWaitsForAnEditionBeingMade() {
         val (id, articles) = edition(EditionStatus.FAILED, listOf("Let go"), articleState = ArticleState.NEW, error = EditionBuilder.NOT_SENT)
@@ -529,12 +547,12 @@ class EditionDetailScreenTest {
         runBlocking { db.editions().insert(EditionEntity(title = "Wednesday Morning Edition", status = EditionStatus.BUILDING)) }
         show(id)
         waitFor("Let go")
-        compose.onNodeWithContentDescription("Mark Let go done").assertIsNotEnabled().performClick()
-        compose.waitForIdle()
+        compose.onNodeWithContentDescription("Mark Let go done").performClick()
+        waitFor(HELD_NOTICE)
         assertEquals(ArticleState.NEW, runBlocking { db.articles().byId(articles[0]) }?.state)
-        assertFalse(runBlocking { repo.toggleDone(id, articles[0]) })
+        assertEquals(SourceRepository.Toggled.HELD, runBlocking { repo.toggleDone(id, articles[0]) })
 
-        assertTrue(runBlocking { repo.toggleDone(ready, inIt[0]) })
+        assertEquals(SourceRepository.Toggled.CHANGED, runBlocking { repo.toggleDone(ready, inIt[0]) })
     }
 
     @Test

@@ -565,23 +565,33 @@ class SourceDetailScreenTest {
         assertEquals("neither link is remembered as sent", emptyList<String>(), remembered())
     }
 
-    /** What went to the e-reader was never skipped: a sent article's mark only goes between done and not done. */
+    /**
+     * What went to the e-reader was never skipped: a sent article's mark only goes between done
+     * and not done. Done again it's sent again, with the day it went out, so a mis-tap can't turn
+     * it into one that the next tap skips.
+     */
     @Test
     @Config(qualifiers = "w411dp-h1600dp")
     fun aSentArticlesMarkOnlyGoesBetweenDoneAndNotDone() {
         val (id, ids) = sourceWithArticles()
         val sent = ids.getValue("delivered")
+        runBlocking {
+            val wentOut = clock.instant().minus(Duration.ofDays(1))
+            val edition = db.editions().insert(EditionEntity(title = "Wednesday", status = EditionStatus.DELIVERED, deliveredAt = wentOut))
+            db.editions().insertArticles(listOf(EditionArticleEntity(editionId = edition, articleId = sent, position = 0, title = "Article delivered", sourceTitle = "Example", minutes = 1.0)))
+            db.articles().rememberDelivered(listOf(sent), wentOut)
+        }
         show(id)
+        settle { visible("Sent yesterday") }
 
         compose.onNodeWithContentDescription("Skip Article delivered").assertDoesNotExist()
         markNotDone("Article delivered").performClick()
         settle { state(sent) == ArticleState.NEW && hasMark("Mark Article delivered done") }
 
-        // Not done, it's like any other: the next taps take it round the whole way.
         markDone("Article delivered").performClick()
-        settle { article(sent).ending == ArticleEnd.READ_HERE && hasMark("Skip Article delivered") }
-        skip("Article delivered").performClick()
-        settle { state(sent) == ArticleState.SKIPPED }
+        settle { article(sent).ending == ArticleEnd.SENT && hasMark("Mark Article delivered not done") }
+        compose.onNodeWithContentDescription("Skip Article delivered").assertDoesNotExist()
+        settle { visible("Sent yesterday") }
     }
 
     /** The mark is narrow so titles line up, but a tap near it still lands on it rather than opening the article. */

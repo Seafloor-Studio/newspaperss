@@ -64,6 +64,12 @@ import com.app.newspaperss.ui.components.BUILDING_NOTE
 import com.app.newspaperss.ui.components.EpisodeLabelTag
 import com.app.newspaperss.ui.components.LocalClock
 import com.app.newspaperss.ui.components.DoneToggle
+import com.app.newspaperss.ui.components.showWhileStarted
+import com.app.newspaperss.data.SourceKind
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.app.newspaperss.ui.components.endingLine
 import com.app.newspaperss.data.reachedReader
 import com.app.newspaperss.data.sentInEdition
@@ -156,6 +162,19 @@ fun EditionDetailScreen(
         MarkNotSentDialog(edition.title, onDismiss = { markingNotSent = false }, onConfirm = viewModel::markNotSent)
     }
 
+    val snackbar = remember { SnackbarHostState() }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    val notice by viewModel.notice.collectAsStateWithLifecycle()
+    LaunchedEffect(notice) {
+        val text = notice ?: return@LaunchedEffect
+        try {
+            // Long: on e-ink the reader may not see it straight away.
+            snackbar.showWhileStarted(lifecycle, text, duration = SnackbarDuration.Long)
+        } finally {
+            viewModel.noticeShown()
+        }
+    }
+
     val deleted by viewModel.deleted.collectAsStateWithLifecycle()
     LaunchedEffect(deleted) { if (deleted) onBack() }
     var deleting by rememberSaveable { mutableStateOf(false) }
@@ -178,6 +197,7 @@ fun EditionDetailScreen(
     }
 
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             TopAppBar(
                 title = { Text("Edition") },
@@ -405,7 +425,7 @@ private fun ContentRow(
     // "You starred it": words, not the glyph, so it isn't mistaken for the toggle beside it; past
     // tense, since that toggle is about the next edition and may be off.
     val details = if (state != null && ended && !sentWithIt) {
-        endingLine(state, content.ending, paidSkipped = false, sentDay = null)
+        endingLine(state, content.ending, paidSkipped = false, sentDay = null, fromTtrss = content.sourceKind == SourceKind.TTRSS)
     } else {
         listOfNotNull(entry.sourceTitle, minutesLabel(entry.minutes), "You starred it".takeIf { entry.starred }).joinToString(" · ")
     }
@@ -414,8 +434,7 @@ private fun ContentRow(
     val done = ended && !(editionSent && reached) && content.starredAt == null
     ArticleRowFrame(
         modifier = if (onOpen != null) Modifier.clickable(onClickLabel = "Read", onClick = onOpen) else Modifier,
-        // A waiting one is held while an edition is being made, which may be taking it.
-        leading = if (onToggleDone != null && state != null) { { DoneToggle(entry.title, state, content.ending, onToggleDone, enabled = !(building && state == ArticleState.NEW)) } } else null,
+        leading = if (onToggleDone != null && state != null) { { DoneToggle(entry.title, state, content.ending, onToggleDone) } } else null,
         title = {
             Text(
                 entry.title,

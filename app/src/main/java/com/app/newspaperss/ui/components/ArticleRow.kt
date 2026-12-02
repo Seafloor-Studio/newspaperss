@@ -137,15 +137,15 @@ fun StarToggle(title: String, starred: Boolean, onToggle: (Boolean) -> Unit, ena
  * page and in an edition's contents. Its label says what the next tap does, since TalkBack can
  * land on it without hearing the row. No outline: it would box in every row. Narrower than a
  * touch target, so as not to push the titles right; Compose widens its touch area to 48dp.
- * Held ([enabled] false), it still takes the tap, rather than letting it open the article
- * underneath.
+ * While an edition being made holds the article it still takes the tap, which then says to
+ * wait, rather than letting it open the article underneath.
  */
 @Composable
-fun DoneToggle(title: String, state: ArticleState, ending: ArticleEnd?, onToggle: () -> Unit, enabled: Boolean = true) {
+fun DoneToggle(title: String, state: ArticleState, ending: ArticleEnd?, onToggle: () -> Unit) {
     val mark = statusMark(state, ending)
     // Its own node, not merged into the row's, so TalkBack can reach it apart from opening the article.
     val toggle = Modifier
-        .clickable(interactionSource = null, indication = ripple(bounded = false, radius = 24.dp), role = Role.Button) { if (enabled) onToggle() }
+        .clickable(interactionSource = null, indication = ripple(bounded = false, radius = 24.dp), role = Role.Button, onClick = onToggle)
         .semantics {
             contentDescription = when {
                 mark == "●" -> "Mark $title done"
@@ -157,7 +157,6 @@ fun DoneToggle(title: String, state: ArticleState, ending: ArticleEnd?, onToggle
                 "✓" -> "Done"
                 else -> "Skipped or expired"
             }
-            if (!enabled) disabled()
         }
     Box(toggle, contentAlignment = Alignment.Center) {
         // A shape per state, not a colour, so it reads on e-ink; the words are in the line below.

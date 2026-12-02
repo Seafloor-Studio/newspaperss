@@ -3,6 +3,7 @@ package com.app.newspaperss.ui.edition
 import com.app.newspaperss.data.ArticleState
 import com.app.newspaperss.data.EditionStatus
 import com.app.newspaperss.data.EditionContent
+import com.app.newspaperss.data.reachedReader
 import androidx.compose.ui.text.font.FontFamily
 import android.content.Intent
 import androidx.compose.material.icons.automirrored.filled.List
@@ -548,15 +549,19 @@ private fun PreviewPageView(
 }
 
 /**
- * For the line after the last article: whether [content] won't come back, or null for no line.
- * None on a sent edition, all of which went out; nor, while an edition is being made, on one let
- * go that it may be taking, which a tap couldn't mark; nor on one whose source was removed.
+ * For the line after the last article: whether [content] reached the reader (✓), or null for no
+ * line. A skipped or expired one didn't, so its line still offers to mark it done. None on a sent
+ * edition, all of which went out; nor, while an edition is being made, on one it may be taking
+ * (let go and waiting, or skipped and starred since), which a tap couldn't mark; nor on one whose
+ * source was removed.
  */
 internal fun markedAtTheEnd(content: EditionContent?, edition: EditionStatus?, building: Boolean): Boolean? {
     if (content?.entry?.articleId == null || edition == EditionStatus.DELIVERED) return null
     val state = content.state ?: return null
-    if (state == ArticleState.NEW && building) return null
-    return state == ArticleState.DELIVERED || state == ArticleState.SKIPPED || state == ArticleState.EXPIRED
+    val notDone = state == ArticleState.NEW || state == ArticleState.IN_EDITION
+    val reached = !notDone && reachedReader(state, content.ending)
+    if (building && (state == ArticleState.NEW || (!notDone && !reached && content.starredAt != null))) return null
+    return reached
 }
 
 /**

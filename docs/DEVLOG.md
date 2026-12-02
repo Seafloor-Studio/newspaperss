@@ -18,6 +18,18 @@ caught, and what got in the way. Newest first. Times are Pacific.
 
 ## Wed 2 Dec
 
+### Done, not done: how an article ended, and a mark that steps round
+- **Why:** "read" was said of articles that were only skipped, and "delivered" of ones finished on the phone; a row couldn't say which, and tt-rss was told "read" either way.
+- **Built:** each done article records how it ended (`articles.ending`, database version 20): sent, read on the phone, heard on the phone, read elsewhere, skipped or expired. Rows show `●` not done, `✓` it reached you, `○` it didn't, with the reason under the title. A tap steps the mark `●` → `✓` → `○` → `●`, the same on a source's page and in an edition's contents; a sent article only goes between `✓` and `●`.
+- **Review caught:** twelve things, fixed in a second commit.
+  - Copies: skipping a copy that another article's `✓` had used up put the article that was read back to waiting and forgot its link. Each used-up copy now notes which article did it (`usedUpBy`), a skip brings back only those, and a copy is skipped alone.
+  - The link memory: `✓` then `○` forgot a link that had gone out before, and `✓` moved the day it went. A mark forgets only a memory it made (`rememberedAt`).
+  - tt-rss: a sync reported every sent article the server hadn't confirmed, up to 500 a sync after an upgrade, ahead of new marks, and inside the two minutes Mark as not sent has. It reports what was marked on the phone, and nothing tt-rss can't be asked about.
+  - A skip from before the upgrade became "Sent" with its edition; a waiting copy of a skipped article's link was sent with the edition; an imported link ticked elsewhere said "Sent"; a sent article tapped to `●` and back became "Read on phone", one tap from skipped; a held tap in an edition's contents said nothing; a skipped last article said "Done ✓".
+  - An article starred from done and taken into an edition lost how it had ended if anything was done to it there. The edition keeps it (`edition_articles.endingBefore`).
+- **Left as it is:** a skipped article in an edition that's then sent stays `○`; tapped back to `●` it waits again and can go out again, which is what that tap asks for.
+- **Checked:** `:core:test`, `:app:testDebugUnitTest`, `:app:lintDebug` and `:app:screenshotTest`; each new test was seen to fail with its fix taken out. The migration step is still one, 19 → 20: the branch hadn't merged, so the new columns went into it.
+
 ### The recurring review's agent can't reach GitHub
 - **Why:** the 21 Oct security review left it for you: the agent read issue text anyone can write, with `gh` allowed to open issues, and its `gh api …/contents/*` rule matched writes too.
 - **Built:** plain steps download the practice and list the titles of open `audit` issues; the agent reads those, with only Read, Grep, Glob, `git log`, `git diff` and a Write to one file; a second job, with no agent, opens the issue from that file as text. Only that job can write issues.

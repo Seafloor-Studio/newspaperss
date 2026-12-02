@@ -175,11 +175,20 @@ data class ArticleEntity(
      */
     @ColumnInfo(defaultValue = "0") val reportedRead: Boolean = false,
     /**
-     * How it ended, read only while [state] is one of the done ones: an article back in an
-     * edition keeps the last, for [ArticleDao.release] to give back with its state. Null on a
-     * done one from before this was recorded, which the rows word by [state] alone.
+     * How it ended, read only while [state] is one of the done ones. Null on a done one from
+     * before this was recorded, which the rows word by [state] alone.
      */
     val ending: ArticleEnd? = null,
+    /**
+     * The article whose done mark used this copy of its link up ([ArticleDao.useUpCopies]), so
+     * that taking the mark back brings back only what it used up; null on one marked itself.
+     */
+    val usedUpBy: Long? = null,
+    /**
+     * When this article's done mark remembered its link as delivered, if nothing had before:
+     * taking the mark back forgets only a memory it made ([ArticleDao.forgetRemembered]).
+     */
+    val rememberedAt: Instant? = null,
     /**
      * A link post's own page, when [url] is the story it points to (see
      * [com.app.newspaperss.core.feed.LinkPosts]); null for an ordinary article.
@@ -417,4 +426,6 @@ data class EditionArticleEntity(
      * starred article that was delivered, marked read or expired stays so once unstarred.
      */
     val stateBefore: ArticleState? = null,
+    /** How it had ended ([ArticleEntity.ending]) when [stateBefore] is a done state, given back with it. */
+    val endingBefore: ArticleEnd? = null,
 )
