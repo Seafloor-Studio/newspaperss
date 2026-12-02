@@ -654,7 +654,8 @@ class TtrssSyncTest {
 
     /**
      * Skipped, marked not done and then done again before a sync: where the mark stands is what
-     * tt-rss hears, so it's read there and stays done here, however many syncs follow.
+     * tt-rss hears, so it's read there and stays done here, however many syncs follow. Nothing
+     * is left of the not done: marked unread in tt-rss later, it's waiting here like any other.
      */
     @Test
     fun notDoneThenDoneAgainBeforeASyncIsReadInTtrssAndStaysDone() = runTest {
@@ -673,6 +674,10 @@ class TtrssSyncTest {
         assertEquals(ArticleState.DELIVERED to ArticleEnd.READ_HERE, stateOf(source, "ttrss:10") to endingOf(source, "ttrss:10"))
         assertEquals("told read once, and never unread", listOf(10L) to emptyList<Long>(), server.markedRead to server.markedUnread)
         assertTrue("read there", server.unread.none { it.id == 10L })
+
+        server.unreadThere(10)
+        sync.syncAll()
+        assertEquals(ArticleState.NEW, stateOf(source, "ttrss:10"))
     }
 
     /**
@@ -703,7 +708,8 @@ class TtrssSyncTest {
     /**
      * With read sync off, a skipped article marked not done goes out in an edition. Turning read
      * sync on leaves it sent: it's marked read in tt-rss as any sent article still unread there
-     * is, not taken for one marked unread there and brought back to be sent again.
+     * is, not taken for one marked unread there and brought back to be sent again. Sent the same
+     * way with read sync on, it comes back only when it is marked unread there.
      */
     @Test
     fun anArticleMarkedNotDoneAndSentWhileReadSyncWasOffStaysSentOnceItsOn() = runTest {
@@ -730,6 +736,21 @@ class TtrssSyncTest {
         assertEquals(ArticleState.DELIVERED to ArticleEnd.SENT, stateOf(source, "ttrss:10") to endingOf(source, "ttrss:10"))
         assertEquals(listOf(10L) to emptyList<Long>(), server.markedRead to server.markedUnread)
         assertTrue("read there", server.unread.none { it.id == 10L })
+
+        val other = db.articles().allForSource(source.id).single { it.guid == "ttrss:11" }.id
+        sources.skip(listOf(other))
+        assertEquals(SourceRepository.Toggled.CHANGED, sources.toggleDone(other))
+        val second = editionWith(source.id, "ttrss:11")
+        tmp.newFile("on.epub")
+        db.editions().update(db.editions().byId(second)!!.copy(fileName = "on.epub"))
+        EditionRepository(db, tmp.root, Clock.fixed(now, ZoneOffset.UTC)).markDelivered(second)
+        assertTrue(ttrss.syncRead(second))
+        sync.syncAll()
+        assertEquals(ArticleState.DELIVERED to listOf(10L, 11L), stateOf(source, "ttrss:11") to server.markedRead)
+        assertTrue("never told unread", server.markedUnread.isEmpty())
+        server.unreadThere(11)
+        sync.syncAll()
+        assertEquals(ArticleState.NEW, stateOf(source, "ttrss:11"))
     }
 
     /**
