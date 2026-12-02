@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 21,
-    "identityHash": "71225fb74e81e6281352d06f2b492f4c",
+    "identityHash": "c780cfd2547c231af89234e6e22aaa37",
     "entities": [
       {
         "tableName": "sources",
@@ -195,7 +195,7 @@
       },
       {
         "tableName": "articles",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `sourceId` INTEGER NOT NULL, `guid` TEXT NOT NULL, `url` TEXT NOT NULL, `title` TEXT NOT NULL, `author` TEXT, `published` INTEGER, `feedHtml` TEXT, `discoveredAt` INTEGER NOT NULL, `state` TEXT NOT NULL, `starredAt` INTEGER, `originId` TEXT, `originTitle` TEXT, `pageWords` INTEGER, `reportedRead` INTEGER NOT NULL DEFAULT 0, `ending` TEXT, `usedUpBy` INTEGER, `rememberedAt` INTEGER, `viaUrl` TEXT, `paidOnly` INTEGER NOT NULL DEFAULT 0, `paidSkipped` INTEGER NOT NULL DEFAULT 0, `unreadable` TEXT, `audioUrl` TEXT, `audioType` TEXT, `audioBytes` INTEGER, `audioSeconds` INTEGER, `episodeKind` TEXT, `episodePair` TEXT, FOREIGN KEY(`sourceId`) REFERENCES `sources`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `sourceId` INTEGER NOT NULL, `guid` TEXT NOT NULL, `url` TEXT NOT NULL, `title` TEXT NOT NULL, `author` TEXT, `published` INTEGER, `feedHtml` TEXT, `discoveredAt` INTEGER NOT NULL, `state` TEXT NOT NULL, `starredAt` INTEGER, `originId` TEXT, `originTitle` TEXT, `pageWords` INTEGER, `reportedRead` INTEGER NOT NULL DEFAULT 0, `tellUnread` INTEGER NOT NULL DEFAULT 0, `ending` TEXT, `usedUpBy` INTEGER, `rememberedAt` INTEGER, `viaUrl` TEXT, `paidOnly` INTEGER NOT NULL DEFAULT 0, `paidSkipped` INTEGER NOT NULL DEFAULT 0, `unreadable` TEXT, `audioUrl` TEXT, `audioType` TEXT, `audioBytes` INTEGER, `audioSeconds` INTEGER, `episodeKind` TEXT, `episodePair` TEXT, FOREIGN KEY(`sourceId`) REFERENCES `sources`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )",
         "fields": [
           {
             "fieldPath": "id",
@@ -277,6 +277,13 @@
           {
             "fieldPath": "reportedRead",
             "columnName": "reportedRead",
+            "affinity": "INTEGER",
+            "notNull": true,
+            "defaultValue": "0"
+          },
+          {
+            "fieldPath": "tellUnread",
+            "columnName": "tellUnread",
             "affinity": "INTEGER",
             "notNull": true,
             "defaultValue": "0"
@@ -814,7 +821,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '71225fb74e81e6281352d06f2b492f4c')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, 'c780cfd2547c231af89234e6e22aaa37')"
     ]
   }
 }

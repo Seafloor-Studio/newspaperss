@@ -242,7 +242,7 @@ private fun TtrssOptions(
     }
     // Only with read sync on: without it, nothing flows either way.
     if (source.markReadOnServer) {
-        Text("Read in tt-rss counts as", modifier = Modifier.padding(top = 12.dp))
+        Text("Read in tt-rss counts as", modifier = Modifier.padding(top = 12.dp).semantics { heading() })
         Text(
             if (source.readThereIsSkipped) "An article you mark read in tt-rss shows here as ○ Skipped" else "An article you mark read in tt-rss shows here as ✓ Read in tt-rss",
             style = MaterialTheme.typography.bodySmall,
@@ -252,8 +252,8 @@ private fun TtrssOptions(
             },
         )
         Row(Modifier.fillMaxWidth().selectableGroup()) {
-            ReadThereChoice("Read", !source.readThereIsSkipped, Modifier.weight(1f)) { onReadThereIsSkipped(false) }
-            ReadThereChoice("Skipped", source.readThereIsSkipped, Modifier.weight(1f)) { onReadThereIsSkipped(true) }
+            ReadThereChoice("Read", "Read in tt-rss counts as read", !source.readThereIsSkipped, Modifier.weight(1f)) { onReadThereIsSkipped(false) }
+            ReadThereChoice("Skipped", "Read in tt-rss counts as skipped", source.readThereIsSkipped, Modifier.weight(1f)) { onReadThereIsSkipped(true) }
         }
         Row(
             Modifier.fillMaxWidth()
@@ -349,14 +349,15 @@ private fun CategoryDialog(picker: CategoryPicker, current: Int?, onChoose: (Ttr
     )
 }
 
+/** [spoken] says what it's a choice of: TalkBack lands on "Read" or "Skipped" without having passed the line above them. */
 @Composable
-private fun ReadThereChoice(label: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
+private fun ReadThereChoice(label: String, spoken: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
     Row(
         modifier.heightIn(min = 48.dp).selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         RadioButton(selected = selected, onClick = null)
-        Text(label, modifier = Modifier.padding(start = 12.dp))
+        Text(label, modifier = Modifier.padding(start = 12.dp).semantics { contentDescription = spoken })
     }
 }
 

@@ -592,9 +592,10 @@ class TtrssRepository(
 
     /**
      * Brings the server in line with one article marked done on its own, with the copies of its
-     * link that used up, or brought back (see [EditionRepository.toggleDone]). Only those, and only
-     * what the server hasn't been told, so a read or unread made in tt-rss since the last sync
-     * stays. Decided when this runs, like [syncRead].
+     * link that used up, or brought back, or skipped after it was reported read (see
+     * [EditionRepository.toggleDone]). Only those, and only what the server hasn't been told, so
+     * a read or unread made in tt-rss since the last sync stays. Decided when this runs, like
+     * [syncRead].
      */
     suspend fun syncArticleRead(articleId: Long): Boolean {
         val article = db.articles().byId(articleId) ?: return true
@@ -604,6 +605,11 @@ class TtrssRepository(
                 listOfNotNull(db.articles().ttrssArticle(articleId)?.takeIf { it.reportedRead }),
                 read = false,
                 "Articles from an edition that wasn't sent weren't marked unread in tt-rss.",
+            ) { markUnread(it) }
+            ArticleState.SKIPPED -> update(
+                listOfNotNull(db.articles().ttrssArticle(articleId)?.takeIf { it.tellUnread && it.reportedRead && db.sources().byId(it.sourceId)?.markExpiredRead == false }),
+                read = false,
+                "A skipped article wasn't marked unread in tt-rss.",
             ) { markUnread(it) }
             else -> true
         }

@@ -351,7 +351,7 @@ interface ArticleDao {
      */
     @Query(
         """SELECT id, sourceId, guid, url, title, author, published, NULL AS feedHtml, discoveredAt, state, starredAt,
-           originId, originTitle, pageWords, reportedRead, ending, usedUpBy, rememberedAt, viaUrl, paidOnly, paidSkipped, unreadable,
+           originId, originTitle, pageWords, reportedRead, tellUnread, ending, usedUpBy, rememberedAt, viaUrl, paidOnly, paidSkipped, unreadable,
            audioUrl, audioType, audioBytes, audioSeconds, episodeKind, episodePair
            FROM articles WHERE (state = 'NEW' OR (starredAt IS NOT NULL AND state != 'IN_EDITION')) AND unreadable IS NULL""",
     )
@@ -526,7 +526,7 @@ interface ArticleDao {
     suspend fun unlinkFromStory(ids: List<Long>)
 
     /** Used up, as [ending] says: sent, or finished on the phone. */
-    @Query("UPDATE articles SET state = 'DELIVERED', ending = :ending, starredAt = NULL, usedUpBy = NULL, rememberedAt = NULL WHERE id IN (:ids)")
+    @Query("UPDATE articles SET state = 'DELIVERED', ending = :ending, starredAt = NULL, usedUpBy = NULL, rememberedAt = NULL, tellUnread = 0 WHERE id IN (:ids)")
     suspend fun setDelivered(ids: List<Long>, ending: ArticleEnd = ArticleEnd.SENT)
 
     /**
@@ -642,6 +642,10 @@ interface ArticleDao {
     )
     suspend fun skipDone(id: Long): Int
 
+    /** See [ArticleEntity.tellUnread]. */
+    @Query("UPDATE articles SET tellUnread = 1 WHERE id = :id AND state = 'SKIPPED'")
+    suspend fun setTellUnread(id: Long)
+
     /**
      * The copies of an article's link that marking it done used up ([useUpCopies]) and that are
      * still as it left them come back, as [markNotDone] brings one back. Never a copy marked
@@ -656,7 +660,7 @@ interface ArticleDao {
 
     /** Keeps a star given since it was skipped. Back in its unsent edition, if it's in one. */
     @Query(
-        """UPDATE articles SET state = CASE WHEN id IN ($IN_UNSENT) THEN 'IN_EDITION' ELSE 'NEW' END, ending = NULL,
+        """UPDATE articles SET state = CASE WHEN id IN ($IN_UNSENT) THEN 'IN_EDITION' ELSE 'NEW' END, ending = NULL, tellUnread = 0,
                starredAt = COALESCE(starredAt, :starredAt) WHERE id = :id AND state = 'SKIPPED'""",
     )
     suspend fun undoSkip(id: Long, starredAt: Instant?): Int
@@ -664,13 +668,14 @@ interface ArticleDao {
     /**
      * A done article, however it ended, back to waiting, keeping any star, or back in its unsent
      * edition if it's in one. Found again [now], so it gets a week like a new article rather than
-     * expiring at the next sync. A delivered one was marked read on tt-rss, so the next sync marks it unread (see
-     * [unreportedUnread]).
+     * expiring at the next sync. Whatever tt-rss was told, the next sync tells it unread (see
+     * [unreportedUnread]): it may have been read there since a skip that was never reported, and
+     * a sync that found that out would take it straight back out of the paper.
      */
     @Query(
         """UPDATE articles SET state = CASE WHEN id IN ($IN_UNSENT) THEN 'IN_EDITION' ELSE 'NEW' END,
                discoveredAt = :now, paidSkipped = 0, ending = NULL, usedUpBy = NULL, rememberedAt = NULL,
-               reportedRead = CASE WHEN state = 'DELIVERED' THEN 1 ELSE reportedRead END
+               reportedRead = 1, tellUnread = 0
            WHERE id = :id AND state IN ('SKIPPED', 'EXPIRED', 'DELIVERED')""",
     )
     suspend fun markNotDone(id: Long, now: Instant): Int
@@ -697,16 +702,30 @@ interface ArticleDao {
     @Query("SELECT guid FROM articles WHERE sourceId = :sourceId AND guid IN (:guids) AND state = 'SKIPPED' AND ending = 'SKIPPED'")
     suspend fun skippedGuids(sourceId: Long, guids: List<String>): List<String>
 
-    /** A source's waiting articles the server last had as read: marked unread here since. */
-    @Query("SELECT guid, originId FROM articles WHERE sourceId = :sourceId AND state = 'NEW' AND reportedRead = 1 ORDER BY id LIMIT :limit")
+    /**
+     * A source's waiting articles the server last had as read, or may have: marked not done here
+     * since. Not one whose feed has gone from the account ([FEED_IN_ACCOUNT]): tt-rss would
+     * never confirm it, and it would be told again at every sync.
+     */
+    @Query(
+        """SELECT guid, originId FROM articles WHERE sourceId = :sourceId AND state = 'NEW' AND reportedRead = 1
+           AND (originId IS NULL OR $FEED_IN_ACCOUNT) ORDER BY id LIMIT :limit""",
+    )
     suspend fun unreportedUnread(sourceId: Long, limit: Int): List<TtrssRef>
+
+    /** A source's skipped articles the server has as read and is to be told are unread ([ArticleEntity.tellUnread]). */
+    @Query(
+        """SELECT guid, originId FROM articles WHERE sourceId = :sourceId AND state = 'SKIPPED' AND tellUnread = 1 AND reportedRead = 1
+           AND $ASKABLE ORDER BY id LIMIT :limit""",
+    )
+    suspend fun skippedToUnread(sourceId: Long, limit: Int): List<TtrssRef>
 
     /** A source's waiting articles the server last had as unread, to check whether they've been read there since. Not starred ones: a star wins. */
     @Query("SELECT guid, originId FROM articles WHERE sourceId = :sourceId AND state = 'NEW' AND starredAt IS NULL AND reportedRead = 0")
     suspend fun waitingUnread(sourceId: Long): List<TtrssRef>
 
-    /** Of [guids], a source's read or delivered articles tt-rss last confirmed as read. */
-    @Query("SELECT guid, originId FROM articles WHERE sourceId = :sourceId AND guid IN (:guids) AND state IN ('SKIPPED', 'DELIVERED') AND reportedRead = 1")
+    /** Of [guids], a source's done articles tt-rss last confirmed as read. Not one it's being told is unread ([ArticleEntity.tellUnread]): unread there is the app's own doing. */
+    @Query("SELECT guid, originId FROM articles WHERE sourceId = :sourceId AND guid IN (:guids) AND state IN ('SKIPPED', 'DELIVERED') AND reportedRead = 1 AND tellUnread = 0")
     suspend fun confirmedReadAmong(sourceId: Long, guids: List<String>): List<TtrssRef>
 
     /**
@@ -726,7 +745,7 @@ interface ArticleDao {
     @Query(
         """UPDATE articles SET state = CASE WHEN id IN ($IN_UNSENT) THEN 'IN_EDITION' ELSE 'NEW' END,
                reportedRead = 0, discoveredAt = :now, ending = NULL, usedUpBy = NULL, rememberedAt = NULL WHERE sourceId = :sourceId AND guid IN (:guids)
-           AND state IN ('SKIPPED', 'DELIVERED') AND reportedRead = 1""",
+           AND state IN ('SKIPPED', 'DELIVERED') AND reportedRead = 1 AND tellUnread = 0""",
     )
     suspend fun unreadOnServer(sourceId: Long, guids: List<String>, now: Instant)
 
@@ -734,7 +753,8 @@ interface ArticleDao {
     @Query("SELECT guid FROM articles WHERE sourceId = :sourceId AND state IN ('NEW', 'IN_EDITION') AND guid IN (:guids)")
     suspend fun unreadGuids(sourceId: Long, guids: List<String>): List<String>
 
-    @Query("UPDATE articles SET reportedRead = :read WHERE sourceId = :sourceId AND guid IN (:guids)")
+    /** What tt-rss confirmed. Unread, nothing is left to tell it ([ArticleEntity.tellUnread]). */
+    @Query("UPDATE articles SET reportedRead = :read, tellUnread = CASE WHEN :read THEN tellUnread ELSE 0 END WHERE sourceId = :sourceId AND guid IN (:guids)")
     suspend fun setReportedRead(sourceId: Long, guids: List<String>, read: Boolean = true)
 
     /** Expires one of an aggregator's feeds' unpicked articles; starred ones stay. */
@@ -906,15 +926,19 @@ interface ArticleDao {
 private const val MARKS_EXPIRED_READ = """SELECT id FROM sources WHERE kind = 'TTRSS' AND paused = 0 AND markReadOnServer = 1 AND markExpiredRead = 1"""
 
 /**
+ * An article of tt-rss account :sourceId whose feed is still in the account, going by the last
+ * list of its feeds, if there has been one.
+ */
+private const val FEED_IN_ACCOUNT = """(NOT EXISTS (SELECT 1 FROM sources s WHERE s.id = :sourceId AND s.feedsListedAt IS NOT NULL)
+    OR EXISTS (SELECT 1 FROM publications p WHERE p.sourceId = :sourceId AND p.`key` = articles.originId
+               AND (p.listed = 1 OR p.outsideCategory = 1)))"""
+
+/**
  * An article of tt-rss account :sourceId whose read state the server can be asked for: its id and
- * its feed's are numbers, as [readStates] needs, and the feed is still in the account, going by
- * the last list of its feeds, if there has been one.
+ * its feed's are numbers, as [readStates] needs, and the feed is still in the account.
  */
 private const val ASKABLE = """(guid GLOB 'ttrss:[0-9]*' AND substr(guid, 7) NOT GLOB '*[^0-9]*'
-    AND originId GLOB '[0-9]*' AND originId NOT GLOB '*[^0-9]*'
-    AND (NOT EXISTS (SELECT 1 FROM sources s WHERE s.id = :sourceId AND s.feedsListedAt IS NOT NULL)
-         OR EXISTS (SELECT 1 FROM publications p WHERE p.sourceId = :sourceId AND p.`key` = articles.originId
-                    AND (p.listed = 1 OR p.outsideCategory = 1))))"""
+    AND originId GLOB '[0-9]*' AND originId NOT GLOB '*[^0-9]*' AND $FEED_IN_ACCOUNT)"""
 
 /** Articles in an edition not yet sent: ready, or being made. */
 private const val IN_UNSENT = """SELECT ea.articleId FROM edition_articles ea JOIN editions e ON e.id = ea.editionId

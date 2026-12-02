@@ -7,6 +7,9 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
@@ -298,6 +301,10 @@ class FeedsFromTest {
         // A read in tt-rss counts as read until the reader says it's how she skips.
         waitFor("shows here as ✓ Read in tt-rss")
         compose.onNode(hasText("Read") and isSelectable()).assertIsSelected()
+        // TalkBack lands on a choice without the line above it: each says what it's a choice of.
+        compose.onNode(hasContentDescription("Read in tt-rss counts as read") and isSelectable()).assertIsSelected()
+        compose.onNode(hasContentDescription("Read in tt-rss counts as skipped") and isSelectable()).assertExists()
+        compose.onNode(hasText("Read in tt-rss counts as") and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).assertExists()
         compose.onNode(hasText("Skipped") and isSelectable()).performScrollTo().performClick()
         waitFor("shows here as ○ Skipped")
         assertEquals(true, runBlocking { db.sources().byId(id)!!.readThereIsSkipped })

@@ -447,9 +447,25 @@ phone restarts.
       heard on the phone. A skipped or expired article (`○`) tells it
       nothing and stays unread there; here it stays skipped, though each
       sync finds it unread again. Not done (`●`) is unread there.
+    - The one exception: moving a feed from the phone to tt-rss marks its
+      skipped links read there whatever the switch below says. They arrive
+      in tt-rss unread, and would otherwise all come back into the paper.
     - Changes made here go out first and are read back from tt-rss; only
       what it confirms counts as done. Where a mark stands at the sync is
-      what counts: a change of mind before it never reaches tt-rss.
+      what counts: one stepped to `✓` and on before a sync is never told as
+      read.
+    - Marking an article not done always tells tt-rss it's unread, once,
+      whatever tt-rss was last told. A skipped article isn't asked about,
+      so it may have been read there since (in tt-rss itself, or by
+      **Start fresh**), and a sync that only found that out would take it
+      straight back out of the paper.
+    - Skipping an article that was read or heard here, and reported so,
+      makes it unread in tt-rss again. Not when skips are marked read
+      there, and never one you read in tt-rss yourself. A skip reported
+      while the switch was on stays read there after it's turned off.
+    - An article in an unsent edition that was reported read and then
+      marked not done on its source's page stays read in tt-rss until the
+      edition is sent or let go.
     - A sync tells tt-rss of what was marked on the phone: read or heard
       there. Sent articles are left to the marking that follows their
       edition, so Mark as not sent keeps its couple of minutes; articles
@@ -476,7 +492,9 @@ phone restarts.
       in tt-rss at the next sync, skips from before it was turned on
       included, and an article that waits its week out without going in an
       edition is marked read rather than expiring, so the next sync marks
-      it read in tt-rss too. One published more than a week ago is marked
+      it read in tt-rss too. Turned off, what hasn't been told yet stays
+      untold; a skip from before the app recorded endings is still told,
+      as it was made when every skip was. One published more than a week ago is marked
       read as it arrives: otherwise a never-picked feed's backlog would come
       through five at a time as each five went (a feed that dates its new
       posts in the past loses them this way). Marked not done, it waits its
