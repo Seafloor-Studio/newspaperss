@@ -10,6 +10,7 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -290,9 +291,19 @@ class FeedsFromTest {
         compose.idleUntil { syncs == 1 && visible("Ideas") }
         assertEquals(4, runBlocking { db.sources().byId(id)!!.ttrssCategoryId })
 
-        compose.onNodeWithText("Mark read when they expire here").performScrollTo().performClick()
+        compose.onNodeWithText("Mark skipped and expired articles read in tt-rss").performScrollTo().performClick()
         waitFor("are marked read in tt-rss too")
         assertEquals(true, runBlocking { db.sources().byId(id)!!.markExpiredRead })
+
+        // A read in tt-rss counts as read until the reader says it's how she skips.
+        waitFor("shows here as ✓ Read in tt-rss")
+        compose.onNode(hasText("Read") and isSelectable()).assertIsSelected()
+        compose.onNode(hasText("Skipped") and isSelectable()).performScrollTo().performClick()
+        waitFor("shows here as ○ Skipped")
+        assertEquals(true, runBlocking { db.sources().byId(id)!!.readThereIsSkipped })
+        compose.onNode(hasText("Skipped") and isSelectable()).assertIsSelected()
+        compose.onNode(hasText("Read") and isSelectable()).performClick()
+        compose.idleUntil { runBlocking { db.sources().byId(id)!!.readThereIsSkipped } == false }
 
         compose.onNodeWithText("Starred in tt-rss goes in the paper").performScrollTo().performClick()
         waitFor("goes in your next edition, once")
@@ -301,8 +312,9 @@ class FeedsFromTest {
         compose.onNodeWithText("Sync read status with tt-rss").performScrollTo().performClick()
         waitFor("keep their own read and unread")
         assertEquals(false, runBlocking { db.sources().byId(id)!!.markReadOnServer })
-        // Without read sync it would do nothing, so it isn't offered.
-        compose.onNodeWithText("Mark read when they expire here").assertDoesNotExist()
+        // Without read sync neither would do anything, so they aren't offered.
+        compose.onNodeWithText("Mark skipped and expired articles read in tt-rss").assertDoesNotExist()
+        compose.onNodeWithText("Read in tt-rss counts as").assertDoesNotExist()
     }
 
     @Test

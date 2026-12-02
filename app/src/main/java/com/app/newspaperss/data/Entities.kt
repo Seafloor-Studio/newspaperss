@@ -55,10 +55,17 @@ data class SourceEntity(
     /** tt-rss only: sync read status both ways, Settings' "Sync read status with tt-rss". */
     val markReadOnServer: Boolean = true,
     /**
-     * tt-rss only, with [markReadOnServer]: an article that waits here past its keep window is
-     * marked read, here and so on the server, rather than expiring.
+     * tt-rss only, with [markReadOnServer]: what the reader skips here is marked read on the
+     * server, and an article that waits here past its keep window is marked read there too,
+     * rather than expiring. Off, the server hears "read" only of what reached the reader.
      */
     @ColumnInfo(defaultValue = "0") val markExpiredRead: Boolean = false,
+    /**
+     * tt-rss only, with [markReadOnServer]: an article read in tt-rss while it waited here counts
+     * as skipped ([ArticleEnd.SKIPPED_ELSEWHERE]) rather than read ([ArticleEnd.READ_ELSEWHERE]),
+     * for a reader who marks things read there to be rid of them.
+     */
+    @ColumnInfo(defaultValue = "0") val readThereIsSkipped: Boolean = false,
     /** tt-rss only: what the reader stars in tt-rss goes in the next edition, once each ([TtrssStarEntity]). */
     @ColumnInfo(defaultValue = "0") val takeTtrssStars: Boolean = false,
     /**
@@ -122,8 +129,16 @@ enum class ArticleEnd(val reachedReader: Boolean) {
     READ_ELSEWHERE(true),
     /** The reader took it out unread. */
     SKIPPED(false),
+    /** Marked read in tt-rss while it waited here, for an account where that counts as skipping ([SourceEntity.readThereIsSkipped]). */
+    SKIPPED_ELSEWHERE(false),
     /** It waited its time out, or its feed was left out, or it was a paid post with nothing free. */
     EXPIRED(false),
+    ;
+
+    companion object {
+        /** The names of the endings that reached the reader, for the query that tells tt-rss what was read. */
+        val REACHED: List<String> = entries.filter { it.reachedReader }.map { it.name }
+    }
 }
 
 /** Whether a done article reached the reader. One from before endings were recorded did if it was delivered. */
@@ -171,7 +186,7 @@ data class ArticleEntity(
     val pageWords: Int? = null,
     /**
      * tt-rss only: the server has it as read, from a sync or delivery. Compared with [state] at each
-     * sync to tell the server what the reader marked read or unread here since.
+     * sync to tell the server what the reader finished, or marked not done, here since.
      */
     @ColumnInfo(defaultValue = "0") val reportedRead: Boolean = false,
     /**

@@ -573,6 +573,9 @@ class TtrssRepository(
 
     suspend fun setMarkExpiredRead(sourceId: Long, markRead: Boolean) = db.sources().setMarkExpiredRead(sourceId, markRead)
 
+    /** From the next sync on: what's already recorded stays as it is. */
+    suspend fun setReadThereIsSkipped(sourceId: Long, skipped: Boolean) = db.sources().setReadThereIsSkipped(sourceId, skipped)
+
     suspend fun setTakeStars(sourceId: Long, take: Boolean) = db.sources().setTakeTtrssStars(sourceId, take)
 
     /**

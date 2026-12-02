@@ -141,6 +141,9 @@ interface SourceDao {
     @Query("UPDATE sources SET markExpiredRead = :markRead WHERE id = :id")
     suspend fun setMarkExpiredRead(id: Long, markRead: Boolean)
 
+    @Query("UPDATE sources SET readThereIsSkipped = :skipped WHERE id = :id")
+    suspend fun setReadThereIsSkipped(id: Long, skipped: Boolean)
+
     /** Turned on again, the stars there by then are noted afresh. */
     @Transaction
     suspend fun setTakeTtrssStars(id: Long, take: Boolean) {
@@ -616,15 +619,21 @@ interface ArticleDao {
     suspend fun markNotDone(id: Long, now: Instant): Int
 
     /**
-     * A source's done articles (not starred since) that the server hasn't confirmed as read:
-     * skipped here, or marked done on a source's page, which no worker reports as it does an
-     * edition's.
+     * A source's done articles (not starred since) to tell the server are read, which it hasn't
+     * confirmed: those that reached the reader ([reached], [ArticleEnd.REACHED]), and with
+     * [skippedToo] the skipped and expired-as-read ones as well. One from before endings were
+     * recorded counts: it was marked when every such article was reported. One marked done on a
+     * source's page is here because no worker reports it, as one does an edition's.
      */
     @Query(
         """SELECT guid, originId FROM articles WHERE sourceId = :sourceId AND state IN ('SKIPPED', 'DELIVERED') AND starredAt IS NULL
-           AND reportedRead = 0 ORDER BY id LIMIT :limit""",
+           AND reportedRead = 0 AND (:skippedToo OR ending IS NULL OR ending IN (:reached)) ORDER BY id LIMIT :limit""",
     )
-    suspend fun unreportedRead(sourceId: Long, limit: Int): List<TtrssRef>
+    suspend fun unreportedRead(sourceId: Long, limit: Int, skippedToo: Boolean, reached: List<String> = ArticleEnd.REACHED): List<TtrssRef>
+
+    /** Of [guids], the source's articles the reader skipped here. */
+    @Query("SELECT guid FROM articles WHERE sourceId = :sourceId AND guid IN (:guids) AND state = 'SKIPPED' AND ending = 'SKIPPED'")
+    suspend fun skippedGuids(sourceId: Long, guids: List<String>): List<String>
 
     /** A source's waiting articles the server last had as read: marked unread here since. */
     @Query("SELECT guid, originId FROM articles WHERE sourceId = :sourceId AND state = 'NEW' AND reportedRead = 1 ORDER BY id LIMIT :limit")
@@ -638,12 +647,15 @@ interface ArticleDao {
     @Query("SELECT guid, originId FROM articles WHERE sourceId = :sourceId AND guid IN (:guids) AND state IN ('SKIPPED', 'DELIVERED') AND reportedRead = 1")
     suspend fun confirmedReadAmong(sourceId: Long, guids: List<String>): List<TtrssRef>
 
-    /** Read in tt-rss since the last sync, with nothing changed here: out of the paper, as read there. */
+    /**
+     * Read in tt-rss since the last sync, with nothing changed here: out of the paper, ended as
+     * the account counts a read there ([ArticleEnd.READ_ELSEWHERE] or [ArticleEnd.SKIPPED_ELSEWHERE]).
+     */
     @Query(
-        """UPDATE articles SET state = 'SKIPPED', ending = 'READ_ELSEWHERE', reportedRead = 1 WHERE sourceId = :sourceId AND guid IN (:guids)
+        """UPDATE articles SET state = 'SKIPPED', ending = :ending, reportedRead = 1 WHERE sourceId = :sourceId AND guid IN (:guids)
            AND state = 'NEW' AND starredAt IS NULL AND reportedRead = 0""",
     )
-    suspend fun readOnServer(sourceId: Long, guids: List<String>)
+    suspend fun readOnServer(sourceId: Long, guids: List<String>, ending: ArticleEnd)
 
     /**
      * Marked unread in tt-rss since the last sync, with nothing changed here: waiting again, and found
@@ -674,7 +686,7 @@ interface ArticleDao {
     /**
      * Expires unpicked articles discovered before [before], except reading-list items and stars.
      * A tt-rss account set to [SourceEntity.markExpiredRead] (and not paused) has them marked read
-     * instead, which its next sync passes on to tt-rss. Only here, by age: leaving a feed out or
+     * instead, which its next sync passes on to tt-rss with what the reader skipped. Only here, by age: leaving a feed out or
      * changing the category also expire articles, and those stay unread in tt-rss. Old articles
      * arriving for such an account are marked read by [readOnArrival].
      */

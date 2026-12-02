@@ -104,7 +104,7 @@ class MigrationTest {
 
         helper.runMigrationsAndValidate(DB, 3, true, AppDatabase.MIGRATION_2_3).close()
         val room = Room.databaseBuilder(ApplicationProvider.getApplicationContext(), AppDatabase::class.java, DB)
-            .addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3, AppDatabase.MIGRATION_3_4, AppDatabase.MIGRATION_4_5, AppDatabase.MIGRATION_5_6, AppDatabase.MIGRATION_6_7, AppDatabase.MIGRATION_7_8, AppDatabase.MIGRATION_8_9, AppDatabase.MIGRATION_9_10, AppDatabase.MIGRATION_10_11, AppDatabase.MIGRATION_11_12, AppDatabase.MIGRATION_12_13, AppDatabase.MIGRATION_13_14, AppDatabase.MIGRATION_14_15, AppDatabase.MIGRATION_15_16, AppDatabase.MIGRATION_16_17, AppDatabase.MIGRATION_17_18, AppDatabase.MIGRATION_18_19, AppDatabase.MIGRATION_19_20).allowMainThreadQueries().build()
+            .addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3, AppDatabase.MIGRATION_3_4, AppDatabase.MIGRATION_4_5, AppDatabase.MIGRATION_5_6, AppDatabase.MIGRATION_6_7, AppDatabase.MIGRATION_7_8, AppDatabase.MIGRATION_8_9, AppDatabase.MIGRATION_9_10, AppDatabase.MIGRATION_10_11, AppDatabase.MIGRATION_11_12, AppDatabase.MIGRATION_12_13, AppDatabase.MIGRATION_13_14, AppDatabase.MIGRATION_14_15, AppDatabase.MIGRATION_15_16, AppDatabase.MIGRATION_16_17, AppDatabase.MIGRATION_17_18, AppDatabase.MIGRATION_18_19, AppDatabase.MIGRATION_19_20, AppDatabase.MIGRATION_20_21).allowMainThreadQueries().build()
         try {
             runBlocking {
                 assertEquals(7000L, room.articles().byId(4)!!.starredAt?.toEpochMilli())
@@ -539,6 +539,27 @@ class MigrationTest {
                     ),
                     rows,
                 )
+            }
+        }
+    }
+
+    /**
+     * Version 21 lets a tt-rss account count a read there as skipped. An account from before keeps
+     * counting it as read, and keeps what it had chosen for skipped and expired articles.
+     */
+    @Test
+    fun version21KeepsAnAccountsChoicesAndCountsAReadInTtrssAsRead() {
+        helper.createDatabase(DB, 20).use { db ->
+            db.execSQL(
+                "INSERT INTO sources (id, kind, url, title, position, contentMode, contentModeChosen, fullTextStreak, paused, markReadOnServer, markExpiredRead, addedAt) " +
+                    "VALUES (1, 'TTRSS', 'https://rss.example/tt-rss', 'tt-rss', 0, 'AUTO', 0, 0, 0, 1, 1, 0), " +
+                    "(2, 'TTRSS', 'https://other.example/tt-rss', 'tt-rss', 1, 'AUTO', 0, 0, 0, 1, 0, 0)",
+            )
+        }
+        helper.runMigrationsAndValidate(DB, 21, true, AppDatabase.MIGRATION_20_21).use { db ->
+            db.query("SELECT markReadOnServer, markExpiredRead, readThereIsSkipped FROM sources ORDER BY id").use { c ->
+                val rows = generateSequence { if (c.moveToNext()) listOf(c.getInt(0), c.getInt(1), c.getInt(2)) else null }.toList()
+                assertEquals(listOf(listOf(1, 1, 0), listOf(1, 0, 0)), rows)
             }
         }
     }

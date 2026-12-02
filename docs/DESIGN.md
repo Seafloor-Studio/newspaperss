@@ -383,8 +383,8 @@ phone restarts.
   it back clears it. Articles done before the app recorded this say what
   can still be told: one that was in a sent edition says "Sent", one
   finished in an edition never sent says "Read on phone", and one that
-  was skipped, read in tt-rss or expired with **Mark read when they
-  expire here** says "Skipped or read elsewhere".
+  was skipped, read in tt-rss or expired as read says "Skipped or read
+  elsewhere".
 - **While an edition is being made** you can star articles but not unstar
   them, nor change the mark of one the build may be taking (a waiting one,
   or a starred one that's done): it may already have put them in
@@ -421,22 +421,34 @@ phone restarts.
       It takes up to 50 new ones a sync.
     - One in an edition not yet sent is starred once that edition goes back
       (Mark as not sent, or replaced by a new one).
-  - **Sync read status with tt-rss** (on by default) keeps read and unread
-    the same in both, the newest change winning. tt-rss doesn't say when a
+  - **Sync read status with tt-rss** (on by default) keeps done here and
+    read there in step, the newest change winning. tt-rss doesn't say when a
     flag changed, so each sync works it out from what changed since the
     last one:
+    - tt-rss hears "read" only of what reached you (`✓`): sent, or read or
+      heard on the phone. A skipped or expired article (`○`) tells it
+      nothing and stays unread there; here it stays skipped, though each
+      sync finds it unread again. Not done (`●`) is unread there.
     - Changes made here go out first and are read back from tt-rss; only
-      what it confirms counts as done. A change of mind before the sync
-      never reaches it.
-    - Read in tt-rss while waiting here: done here too, as "Read in
-      tt-rss", so it stays out of the paper. Not if it's starred here (a star is deliberate; a read in
+      what it confirms counts as done. Where a mark stands at the sync is
+      what counts: a change of mind before it never reaches tt-rss.
+    - Read in tt-rss while waiting here: done here too, so it stays out of
+      the paper. Not if it's starred here (a star is deliberate; a read in
       tt-rss may just be opening it), nor if it's in an unsent edition.
+    - **Read in tt-rss counts as** (shown with read sync on) says how such
+      an article shows: **Read** (the default), `✓` "Read in tt-rss", or
+      **Skipped**, `○` "Skipped", for a reader who marks things read there
+      to be rid of them. It's for reads that arrive from then on; what's
+      already recorded stays. Either way tt-rss has it read, so it isn't
+      told again, and marking it not done here makes it unread there.
     - Marked unread in tt-rss after it went out: waiting here again, once
       it's among that feed's newest five unread.
     - Changed on both sides between two syncs: the change made here wins.
     - Off, nothing flows either way: tt-rss and the app keep their own.
-    - **Mark read when they expire here** (off by default, shown with read
-      sync on): an article that waits its week out without going in an
+    - **Mark skipped and expired articles read in tt-rss** (off by
+      default, shown with read sync on): what you skip here is marked read
+      in tt-rss at the next sync, skips from before it was turned on
+      included, and an article that waits its week out without going in an
       edition is marked read rather than expiring, so the next sync marks
       it read in tt-rss too. One published more than a week ago is marked
       read as it arrives: otherwise a never-picked feed's backlog would come

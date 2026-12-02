@@ -599,23 +599,124 @@ class TtrssSyncTest {
         assertTrue(server.markedRead.isEmpty())
     }
 
-    /** Marking read in the app reaches tt-rss at the next sync, so an Undo before then never has to. */
+    /**
+     * A skipped article tells tt-rss nothing: it stays unread there, and here it stays skipped,
+     * though every sync brings its headline back as unread. Not done before the reader asks for
+     * skips to be passed on, it's simply waiting again, with nothing for tt-rss to hear.
+     */
     @Test
-    fun articlesMarkedReadInTheAppAreMarkedReadInTtrssAtTheNextSync() = runTest {
+    fun aSkippedArticleStaysUnreadInTtrssAndSkippedHere() = runTest {
         val source = connect()
-        server.add(10, "Read it", feedId = 1, feedTitle = "Example News")
+        server.add(10, "Skipped", feedId = 1, feedTitle = "Example News")
+        server.add(11, "Skipped, then wanted", feedId = 1, feedTitle = "Example News")
+        server.add(12, "Still waiting", feedId = 1, feedTitle = "Example News")
+        sync.syncAll()
+        val byGuid = db.articles().allForSource(source.id).associateBy { it.guid }
+        sources.skip(listOf(byGuid.getValue("ttrss:10").id, byGuid.getValue("ttrss:11").id))
+
+        repeat(2) { sync.syncAll() }
+
+        assertTrue("nothing said to tt-rss", server.markedRead.isEmpty() && server.markedUnread.isEmpty())
+        assertEquals("not waiting again, nor taken for read there", ArticleState.SKIPPED to ArticleEnd.SKIPPED, stateOf(source, "ttrss:10") to endingOf(source, "ttrss:10"))
+        assertEquals(3, db.articles().allForSource(source.id).size)
+
+        sources.toggleDone(byGuid.getValue("ttrss:11").id)
+        repeat(2) { sync.syncAll() }
+        assertEquals(ArticleState.NEW, stateOf(source, "ttrss:11"))
+        assertTrue(server.markedRead.isEmpty() && server.markedUnread.isEmpty())
+    }
+
+    /**
+     * Asked to, a skip is passed on as read at the next sync, so an Undo before then never has to
+     * reach tt-rss; skips from before the switch go with it. Not done after that, the article is
+     * unread there again.
+     */
+    @Test
+    fun askedToASkippedArticleIsMarkedReadInTtrssAndUnreadAgainOnceNotDone() = runTest {
+        val source = connect()
+        server.add(10, "Skipped", feedId = 1, feedTitle = "Example News")
         server.add(11, "Undone", feedId = 1, feedTitle = "Example News")
         server.add(12, "Still waiting", feedId = 1, feedTitle = "Example News")
         sync.syncAll()
         val byGuid = db.articles().allForSource(source.id).associateBy { it.guid }
         sources.skip(listOf(byGuid.getValue("ttrss:10").id))
         sources.undoSkip(sources.skip(listOf(byGuid.getValue("ttrss:11").id)).marked)
-        assertTrue("nothing is sent when marked", server.markedRead.isEmpty())
+        sync.syncAll()
+        assertTrue(server.markedRead.isEmpty())
 
+        ttrss.setMarkExpiredRead(source.id, true)
+        assertTrue("nothing is sent before a sync", server.markedRead.isEmpty())
         sync.syncAll()
 
         assertEquals(listOf(10L), server.markedRead)
         assertEquals("told as read there, it still says skipped here", ArticleState.SKIPPED to ArticleEnd.SKIPPED, db.articles().byId(byGuid.getValue("ttrss:10").id)!!.let { it.state to it.ending })
+
+        sources.toggleDone(byGuid.getValue("ttrss:10").id)
+        repeat(2) { sync.syncAll() }
+        assertEquals(listOf(10L), server.markedUnread)
+        assertEquals(ArticleState.NEW, stateOf(source, "ttrss:10"))
+        assertEquals("each told once", listOf(10L), server.markedRead)
+    }
+
+    /**
+     * An article skipped in an edition that then goes out was in the book, and its link is
+     * remembered as sent, but it was skipped: tt-rss isn't told it was read, unless asked.
+     */
+    @Test
+    fun anArticleSkippedInAnEditionThatIsSentIsntMarkedReadInTtrssUnlessAsked() = runTest {
+        val source = connect()
+        server.add(10, "Skipped", feedId = 1, feedTitle = "Example News")
+        server.add(11, "Sent", feedId = 1, feedTitle = "Example News")
+        sync.syncAll()
+        val editionId = editionWith(source.id, "ttrss:10", "ttrss:11")
+        val byGuid = db.articles().allForSource(source.id).associateBy { it.guid }
+        db.articles().setState(byGuid.values.map { it.id }, ArticleState.IN_EDITION)
+        sources.skip(listOf(byGuid.getValue("ttrss:10").id))
+        EditionRepository(db, tmp.root, Clock.fixed(now, ZoneOffset.UTC)).markDelivered(editionId)
+
+        assertTrue(ttrss.syncRead(editionId))
+        repeat(2) { sync.syncAll() }
+        assertEquals(listOf(11L), server.markedRead)
+
+        ttrss.setMarkExpiredRead(source.id, true)
+        sync.syncAll()
+        assertEquals(listOf(11L, 10L), server.markedRead)
+    }
+
+    /**
+     * For a reader who marks things read in tt-rss to be rid of them, a read there counts as
+     * skipped here: out of the paper as before, but ○ "Skipped", not ✓. tt-rss already has it
+     * read, so it isn't told again whatever the switch for skips says, nothing flips at the next
+     * sync, and marked not done here it's unread there again. The choice is for reads from then
+     * on: what was recorded as read there stays so.
+     */
+    @Test
+    fun anArticleReadInTtrssCountsAsReadOrSkippedAsTheAccountIsSet() = runTest {
+        val source = connect()
+        server.add(10, "Read there, counted as read", feedId = 1, feedTitle = "A Blog")
+        server.add(11, "Read there, counted as skipped", feedId = 1, feedTitle = "A Blog")
+        server.add(12, "Unread", feedId = 1, feedTitle = "A Blog")
+        sync.syncAll()
+        server.readThere(10)
+        sync.syncAll()
+        assertEquals(ArticleState.SKIPPED to ArticleEnd.READ_ELSEWHERE, stateOf(source, "ttrss:10") to endingOf(source, "ttrss:10"))
+
+        ttrss.setReadThereIsSkipped(source.id, true)
+        server.readThere(11)
+        sync.syncAll()
+        assertEquals(ArticleState.SKIPPED to ArticleEnd.SKIPPED_ELSEWHERE, stateOf(source, "ttrss:11") to endingOf(source, "ttrss:11"))
+        assertEquals("the earlier one stays as it was recorded", ArticleEnd.READ_ELSEWHERE, endingOf(source, "ttrss:10"))
+
+        ttrss.setMarkExpiredRead(source.id, true)
+        repeat(2) { sync.syncAll() }
+        assertTrue("tt-rss has both as read already", server.markedRead.isEmpty() && server.markedUnread.isEmpty())
+        assertEquals(listOf(ArticleState.SKIPPED, ArticleState.SKIPPED, ArticleState.NEW), listOf("ttrss:10", "ttrss:11", "ttrss:12").map { stateOf(source, it) })
+
+        val skipped = db.articles().allForSource(source.id).single { it.guid == "ttrss:11" }
+        assertEquals(SourceRepository.Toggled.CHANGED, sources.toggleDone(skipped.id))
+        repeat(2) { sync.syncAll() }
+        assertEquals(listOf(11L), server.markedUnread)
+        assertEquals(ArticleState.NEW to null, stateOf(source, "ttrss:11") to endingOf(source, "ttrss:11"))
     }
 
     /**
@@ -924,7 +1025,7 @@ class TtrssSyncTest {
         val source = connect()
         server.add(10, "Read it", feedId = 1, feedTitle = "Example News")
         sync.syncAll()
-        sources.skip(listOf(db.articles().allForSource(source.id).single().id))
+        sources.toggleDone(db.articles().allForSource(source.id).single().id)
         (11L..16L).forEach { server.add(it, "Newer $it", feedId = 1, feedTitle = "Example News") }
 
         sync.syncAll()
@@ -1217,9 +1318,13 @@ class TtrssSyncTest {
     fun anAccountSetToLeaveArticlesUnreadIsntToldWhatWasMarkedRead() = runTest {
         val source = connect()
         ttrss.setMarkRead(source.id, false)
+        ttrss.setMarkExpiredRead(source.id, true)
         server.add(10, "Read it", feedId = 1, feedTitle = "Example News")
+        server.add(11, "Skipped it", feedId = 1, feedTitle = "Example News")
         sync.syncAll()
-        sources.skip(listOf(db.articles().allForSource(source.id).single().id))
+        val (read, skipped) = db.articles().allForSource(source.id).sortedBy { it.guid }.map { it.id }
+        sources.toggleDone(read)
+        sources.skip(listOf(skipped))
 
         sync.syncAll()
 

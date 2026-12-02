@@ -59,7 +59,7 @@ internal fun endingLine(state: ArticleState, ending: ArticleEnd?, paidSkipped: B
     ending == ArticleEnd.READ_HERE -> "Read on phone"
     ending == ArticleEnd.HEARD_HERE -> "Heard on phone"
     ending == ArticleEnd.READ_ELSEWHERE -> "Read in tt-rss"
-    ending == ArticleEnd.SKIPPED -> "Skipped"
+    ending == ArticleEnd.SKIPPED || ending == ArticleEnd.SKIPPED_ELSEWHERE -> "Skipped"
     ending == null && state == ArticleState.SKIPPED -> "Skipped or read elsewhere"
     // Not "too old": a list's newest-only cap and leaving a feed out expire articles too.
     else -> "Expired"
