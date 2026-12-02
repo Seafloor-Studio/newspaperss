@@ -653,6 +653,195 @@ class TtrssSyncTest {
     }
 
     /**
+     * Skipped, marked not done and then done again before a sync: where the mark stands is what
+     * tt-rss hears, so it's read there and stays done here, however many syncs follow.
+     */
+    @Test
+    fun notDoneThenDoneAgainBeforeASyncIsReadInTtrssAndStaysDone() = runTest {
+        val source = connect()
+        server.add(10, "Skipped, wanted, read", feedId = 1, feedTitle = "Example News")
+        server.add(11, "Still waiting", feedId = 1, feedTitle = "Example News")
+        sync.syncAll()
+        val id = db.articles().allForSource(source.id).single { it.guid == "ttrss:10" }.id
+        sources.skip(listOf(id))
+        sync.syncAll()
+
+        repeat(2) { assertEquals(SourceRepository.Toggled.CHANGED, sources.toggleDone(id)) }
+        assertEquals(ArticleState.DELIVERED to ArticleEnd.READ_HERE, stateOf(source, "ttrss:10") to endingOf(source, "ttrss:10"))
+        repeat(3) { sync.syncAll() }
+
+        assertEquals(ArticleState.DELIVERED to ArticleEnd.READ_HERE, stateOf(source, "ttrss:10") to endingOf(source, "ttrss:10"))
+        assertEquals("told read once, and never unread", listOf(10L) to emptyList<Long>(), server.markedRead to server.markedUnread)
+        assertTrue("read there", server.unread.none { it.id == 10L })
+    }
+
+    /**
+     * Skipped, marked not done and then skipped again before a sync, by the row's swipe or by
+     * two more taps on its mark: it stays skipped here and unread in tt-rss, which hears nothing.
+     */
+    @Test
+    fun notDoneThenSkippedAgainBeforeASyncStaysSkippedHereAndUnreadInTtrss() = runTest {
+        val source = connect()
+        server.add(10, "Skipped twice", feedId = 1, feedTitle = "Example News")
+        server.add(11, "Skipped, then round to skipped", feedId = 1, feedTitle = "Example News")
+        server.add(12, "Still waiting", feedId = 1, feedTitle = "Example News")
+        sync.syncAll()
+        val ids = db.articles().allForSource(source.id).associate { it.guid to it.id }
+        sources.skip(listOf(ids.getValue("ttrss:10"), ids.getValue("ttrss:11")))
+        sync.syncAll()
+
+        sources.toggleDone(ids.getValue("ttrss:10"))
+        sources.skip(listOf(ids.getValue("ttrss:10")))
+        repeat(3) { sources.toggleDone(ids.getValue("ttrss:11")) }
+        repeat(3) { sync.syncAll() }
+
+        listOf("ttrss:10", "ttrss:11").forEach { assertEquals(it, ArticleState.SKIPPED to ArticleEnd.SKIPPED, stateOf(source, it) to endingOf(source, it)) }
+        assertTrue("nothing said to tt-rss", server.markedRead.isEmpty() && server.markedUnread.isEmpty())
+        assertEquals("both unread there", setOf(10L, 11L, 12L), server.unread.map { it.id }.toSet())
+    }
+
+    /**
+     * With read sync off, a skipped article marked not done goes out in an edition. Turning read
+     * sync on leaves it sent: it's marked read in tt-rss as any sent article still unread there
+     * is, not taken for one marked unread there and brought back to be sent again.
+     */
+    @Test
+    fun anArticleMarkedNotDoneAndSentWhileReadSyncWasOffStaysSentOnceItsOn() = runTest {
+        val source = connect()
+        server.add(10, "Skipped, wanted, sent", feedId = 1, feedTitle = "Example News")
+        server.add(11, "Still waiting", feedId = 1, feedTitle = "Example News")
+        sync.syncAll()
+        val id = db.articles().allForSource(source.id).single { it.guid == "ttrss:10" }.id
+        sources.skip(listOf(id))
+        sync.syncAll()
+        ttrss.setMarkRead(source.id, false)
+        assertEquals(SourceRepository.Toggled.CHANGED, sources.toggleDone(id))
+        val editionId = editionWith(source.id, "ttrss:10")
+        tmp.newFile("off.epub")
+        db.editions().update(db.editions().byId(editionId)!!.copy(fileName = "off.epub"))
+        EditionRepository(db, tmp.root, Clock.fixed(now, ZoneOffset.UTC)).markDelivered(editionId)
+        assertTrue(ttrss.syncRead(editionId))
+        sync.syncAll()
+        assertTrue("off, tt-rss hears nothing", server.markedRead.isEmpty() && server.markedUnread.isEmpty())
+
+        ttrss.setMarkRead(source.id, true)
+        repeat(3) { sync.syncAll() }
+
+        assertEquals(ArticleState.DELIVERED to ArticleEnd.SENT, stateOf(source, "ttrss:10") to endingOf(source, "ttrss:10"))
+        assertEquals(listOf(10L) to emptyList<Long>(), server.markedRead to server.markedUnread)
+        assertTrue("read there", server.unread.none { it.id == 10L })
+    }
+
+    /**
+     * Turning read sync on tells tt-rss nothing of the articles marked not done while it was off,
+     * or just before: one of them read in tt-rss meanwhile stays read there, and counts as read here.
+     */
+    @Test
+    fun turningReadSyncOnDoesntTellTtrssOfEveryArticleMarkedNotDoneWhileItWasOff() = runTest {
+        val source = connect()
+        (10L..13L).forEach { server.add(it, "Article $it", feedId = 1, feedTitle = "Example News") }
+        sync.syncAll()
+        val ids = db.articles().allForSource(source.id).associate { it.guid to it.id }
+        fun id(n: Int) = ids.getValue("ttrss:$n")
+        sources.skip(listOf(id(10), id(12)))
+        sync.syncAll()
+        // 12: not done just before read sync goes off. 10: after, and read in tt-rss since. 11: all the way round.
+        sources.toggleDone(id(12))
+        ttrss.setMarkRead(source.id, false)
+        sources.toggleDone(id(10))
+        repeat(3) { sources.toggleDone(id(11)) }
+        server.readThere(10)
+        sync.syncAll()
+
+        ttrss.setMarkRead(source.id, true)
+        repeat(2) { sync.syncAll() }
+
+        assertTrue("nothing said to tt-rss", server.markedRead.isEmpty() && server.markedUnread.isEmpty())
+        assertEquals(ArticleState.SKIPPED to ArticleEnd.READ_ELSEWHERE, stateOf(source, "ttrss:10") to endingOf(source, "ttrss:10"))
+        assertEquals(listOf(ArticleState.NEW, ArticleState.NEW), listOf("ttrss:11", "ttrss:12").map { stateOf(source, it) })
+    }
+
+    /**
+     * An article from before feeds were recorded on articles can't be asked about, so tt-rss
+     * never confirms it unread. Marked not done, it's told once and taken on trust, not told
+     * again at every sync, which would undo a read made in tt-rss each time.
+     */
+    @Test
+    fun anArticleTtrssCantBeAskedAboutIsToldUnreadOnceWhenMarkedNotDone() = runTest {
+        val source = connect()
+        server.add(10, "Still waiting", feedId = 1, feedTitle = "Example News")
+        db.articles().insertNew(listOf(ArticleEntity(sourceId = source.id, guid = "ttrss:30", url = "https://old.example/30", title = "Old", state = ArticleState.SKIPPED)))
+        sync.syncAll()
+        val id = db.articles().allForSource(source.id).single { it.guid == "ttrss:30" }.id
+
+        assertEquals(SourceRepository.Toggled.CHANGED, sources.toggleDone(id))
+        repeat(3) { sync.syncAll() }
+
+        assertEquals(listOf(30L), server.markedUnread)
+        assertEquals(ArticleState.NEW, stateOf(source, "ttrss:30"))
+    }
+
+    /**
+     * A skipped article read in tt-rss and then marked not done, when tt-rss answers the
+     * "unread" without taking it: it waits here until tt-rss does take it, rather than being
+     * found read there and taken out of the paper by the sync that was telling it.
+     */
+    @Test
+    fun anArticleMarkedNotDoneWaitsHereThoughTtrssHasntTakenItAsUnreadYet() = runTest {
+        val source = connect()
+        server.add(10, "Skipped, read there, wanted after all", feedId = 1, feedTitle = "Example News")
+        server.add(11, "Still waiting", feedId = 1, feedTitle = "Example News")
+        sync.syncAll()
+        val id = db.articles().allForSource(source.id).single { it.guid == "ttrss:10" }.id
+        sources.skip(listOf(id))
+        server.readThere(10)
+        sync.syncAll()
+        sources.toggleDone(id)
+
+        server.ignoreUpdates = true
+        sync.syncAll()
+        assertEquals(ArticleState.NEW, stateOf(source, "ttrss:10"))
+
+        server.ignoreUpdates = false
+        repeat(2) { sync.syncAll() }
+        assertEquals(ArticleState.NEW, stateOf(source, "ttrss:10"))
+        assertEquals("told until it took, and not after", listOf(10L, 10L), server.markedUnread)
+        assertTrue(server.unread.any { it.id == 10L })
+    }
+
+    /**
+     * What was to be told as unread isn't once skips are marked read in tt-rss, whether the
+     * switch went on before the sync or the article was skipped again with it on: it's read
+     * there, and turning the switch off later doesn't make it unread.
+     */
+    @Test
+    fun whatWasToBeToldUnreadIsReadInTtrssOnceSkipsAreAndStaysSoWithTheSwitchOffAgain() = runTest {
+        val source = connect()
+        (10L..12L).forEach { server.add(it, "Article $it", feedId = 1, feedTitle = "Example News", updated = fresh) }
+        sync.syncAll()
+        val ids = db.articles().allForSource(source.id).associate { it.guid to it.id }
+        fun id(n: Int) = ids.getValue("ttrss:$n")
+        // 10: read here and reported, then skipped: to be told unread. 11: read, reported, taken round to not done.
+        sources.toggleDone(id(10))
+        sources.toggleDone(id(11))
+        sync.syncAll()
+        assertEquals(listOf(10L, 11L), server.markedRead.sorted())
+        sources.toggleDone(id(10))
+        repeat(2) { sources.toggleDone(id(11)) }
+        assertEquals(listOf(ArticleState.SKIPPED, ArticleState.NEW), listOf(stateOf(source, "ttrss:10"), stateOf(source, "ttrss:11")))
+
+        ttrss.setMarkExpiredRead(source.id, true)
+        sources.skip(listOf(id(11)))
+        sync.syncAll()
+        ttrss.setMarkExpiredRead(source.id, false)
+        repeat(2) { sync.syncAll() }
+
+        assertTrue("never told unread", server.markedUnread.isEmpty())
+        assertEquals("read there", listOf(12L), server.unread.map { it.id })
+        assertEquals(listOf(ArticleState.SKIPPED, ArticleState.SKIPPED), listOf(stateOf(source, "ttrss:10"), stateOf(source, "ttrss:11")))
+    }
+
+    /**
      * Read on the phone and reported so, then skipped: for an account that leaves skips unread in
      * tt-rss the article is unread there again, and stays skipped here though tt-rss offers it
      * again. Only that step does it: a skip reported while skips were marked read stays read
@@ -861,24 +1050,29 @@ class TtrssSyncTest {
     /**
      * Where a mark stands at the sync is what tt-rss hears, once: read for one marked done on its
      * source's page, unread again once it's been taken round to not done. One taken all the way
-     * round between two syncs is never told as read, only as unread, as any marked not done is.
+     * round between two syncs is never told as read, only as unread, as any marked not done is;
+     * taken a step further, to done again, it's told as read and not as unread.
      */
     @Test
     fun whereAMarkStandsAtTheSyncIsWhatTtrssHears() = runTest {
         val source = connect()
         server.add(10, "Toggled", feedId = 1, feedTitle = "Example News")
         server.add(11, "Changed my mind", feedId = 1, feedTitle = "Example News")
+        server.add(12, "Changed it back", feedId = 1, feedTitle = "Example News")
         sync.syncAll()
         val byGuid = db.articles().allForSource(source.id).associateBy { it.guid }
         val toggled = byGuid.getValue("ttrss:10").id
         val changedMind = byGuid.getValue("ttrss:11").id
+        val changedBack = byGuid.getValue("ttrss:12").id
 
         assertEquals(SourceRepository.Toggled.CHANGED, sources.toggleDone(toggled))
         assertEquals(ArticleState.DELIVERED, db.articles().byId(toggled)!!.state)
         repeat(3) { assertEquals(SourceRepository.Toggled.CHANGED, sources.toggleDone(changedMind)) }
         assertEquals(ArticleState.NEW, db.articles().byId(changedMind)!!.state)
+        repeat(4) { assertEquals(SourceRepository.Toggled.CHANGED, sources.toggleDone(changedBack)) }
+        assertEquals(ArticleState.DELIVERED, db.articles().byId(changedBack)!!.state)
         sync.syncAll()
-        assertEquals(listOf(10L), server.markedRead)
+        assertEquals(listOf(10L, 12L), server.markedRead.sorted())
         assertEquals(listOf(11L), server.markedUnread)
 
         repeat(2) { assertEquals(SourceRepository.Toggled.CHANGED, sources.toggleDone(toggled)) }
@@ -887,7 +1081,8 @@ class TtrssSyncTest {
         assertEquals(listOf(11L, 10L), server.markedUnread)
 
         sync.syncAll()
-        assertEquals("each told once", listOf(10L) to listOf(11L, 10L), server.markedRead to server.markedUnread)
+        assertEquals("each told once", listOf(10L, 12L) to listOf(11L, 10L), server.markedRead.sorted() to server.markedUnread)
+        assertEquals(ArticleState.DELIVERED, db.articles().byId(changedBack)!!.state)
     }
 
     /**
@@ -952,7 +1147,7 @@ class TtrssSyncTest {
         assertEquals(listOf(10L), server.markedUnread)
         assertEquals(SourceRepository.Toggled.CHANGED, editions.toggleDone(editionId, heard))
         assertEquals(ArticleState.IN_EDITION, stateOf(source, "ttrss:10"))
-        // Not done is always told as unread: it can't be known what happened there since a skip.
+        // Not done is told as unread whatever tt-rss last heard: it can't be known what happened there since a skip.
         assertTrue(ttrss.syncArticleRead(heard))
         assertEquals(listOf(10L, 10L), server.markedUnread)
         sync.syncAll()

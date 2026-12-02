@@ -454,7 +454,7 @@ phone restarts.
       what it confirms counts as done. Where a mark stands at the sync is
       what counts: one stepped to `✓` and on before a sync is never told as
       read.
-    - Marking an article not done always tells tt-rss it's unread, once,
+    - Marking an article not done tells tt-rss it's unread, once,
       whatever tt-rss was last told. A skipped article isn't asked about,
       so it may have been read there since (in tt-rss itself, or by
       **Start fresh**), and a sync that only found that out would take it
@@ -463,6 +463,19 @@ phone restarts.
       makes it unread in tt-rss again. Not when skips are marked read
       there, and never one you read in tt-rss yourself. A skip reported
       while the switch was on stays read there after it's turned off.
+    - Both are a note on the article to tell tt-rss "unread" once
+      (`articles.tellUnread`), kept apart from what tt-rss last confirmed.
+      The note goes when tt-rss confirms it, and when it no longer holds:
+        - the article is marked `✓` again or sent, and is told as read like
+          any other;
+        - it's skipped again: told as read if skips are read there, and
+          otherwise left unread there;
+        - the switch for skips is turned on: the skip is told as read;
+        - read sync is turned off or on. Nothing is noted while it's off, so
+          turning it on tells tt-rss nothing of the marks made meanwhile.
+    - An article tt-rss can't be asked about (from before feeds were
+      recorded on articles, or its feed gone from the account) is told
+      "unread" once and taken on trust.
     - An article in an unsent edition that was reported read and then
       marked not done on its source's page stays read in tt-rss until the
       edition is sent or let go.

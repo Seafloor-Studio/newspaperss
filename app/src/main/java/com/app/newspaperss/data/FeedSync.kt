@@ -159,11 +159,10 @@ class FeedSync(
         fun ids(refs: List<TtrssRef>) = refs.mapNotNull { it.guid.removePrefix(TTRSS_GUID_PREFIX).toLongOrNull() }
         // "Read" is said to tt-rss of what reached the reader; of what she skipped or let expire only if she asked.
         val toRead = articles.unreportedRead(source.id, limit = 500, skippedToo = source.markExpiredRead)
-        // With what she skipped after it was reported read, unless skips are read there.
-        val toUnread = articles.unreportedUnread(source.id, limit = 500) +
-            if (source.markExpiredRead) emptyList() else articles.skippedToUnread(source.id, limit = 500)
+        val toUnread = articles.toTellUnread(source.id, limit = 500, skipsRead = source.markExpiredRead)
         client.markRead(ids(toRead))
         client.markUnread(ids(toUnread))
+        articles.toldUnreadOnTrust(source.id, toUnread.map { it.guid })
 
         // Waiting here and unread in tt-rss at the last sync: missing from this sync's few unread
         // headlines per feed, it may have been read there, or just not be among the newest. Asked,

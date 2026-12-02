@@ -190,10 +190,13 @@ data class ArticleEntity(
      */
     @ColumnInfo(defaultValue = "0") val reportedRead: Boolean = false,
     /**
-     * tt-rss only: the server has this skipped article as read and is to be told it's unread.
-     * Set when the reader skips one that had been reported read, for an account that leaves
-     * skips unread there; a state the row alone can't say, since a skip reported while the
-     * account marked them read looks the same and must stay read.
+     * tt-rss only: the server is to be told, once, that this article is unread, which
+     * [reportedRead] and [state] alone can't say. Set, with read sync on, when the reader marks
+     * one not done (a skip is never asked about, so it may have been read there since), and when
+     * she skips one that had been reported read, for an account that leaves skips unread there
+     * (a skip reported while the account marked them read looks the same and must stay read).
+     * Cleared when tt-rss confirms it, and when it no longer holds: marked done or skipped
+     * again, or read sync or the switch for skips changed.
      */
     @ColumnInfo(defaultValue = "0") val tellUnread: Boolean = false,
     /**
