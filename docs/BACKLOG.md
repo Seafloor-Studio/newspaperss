@@ -98,7 +98,6 @@ What each screen offers by the edition's state wasn't tested past ready and sent
 - [ ] Substack Notes when a Substack post is read from its page (PAGE mode, or an excerpt): the page shows a placeholder where the Note goes, so it vanishes. The page's data has the whole post (see `SubstackPost`); a free post could be read from there *(found in D1)*
 
 ### Delivery and schedule
-- [ ] Dropbox connection (OAuth PKCE) so Kobo delivery is automatic; waiting on an app key ([#18](https://github.com/Seafloor-Studio/newspaperss/issues/18)) *(personas)*
 - [ ] Boox: offer folder delivery into the Books folder, so editions stay in the library *(personas)*
 - [ ] Folder delivery: tt-rss marks articles read as soon as the file is saved, before Syncthing has synced; old editions pile up in the folder *(personas)*
 - [ ] Verify folder delivery and the chooser from the notification on a real device
@@ -481,6 +480,10 @@ wherever the reader likes (Drive, Syncthing, a computer), holding everything the
 Restoring onto a phone that already has sources asks first whether to replace or merge.
 
 ### From the competitor research ([docs/research/competitors.md](research/competitors.md))
+- **Kobo through a Dropbox sign-in:** parked by madCode, 2 Dec ([#18](https://github.com/Seafloor-Studio/newspaperss/issues/18)). Hands-off Kobo
+  delivery would need the app to sign in to Dropbox (OAuth PKCE, an app key madCode registers, a stored
+  token), and nobody here has a Kobo to check the last step on. Share to Dropbox, and a folder with
+  KOReader or Calibre, already reach a Kobo. It comes back if a Kobo reader asks.
 - **Kobo through Google Drive.** Kobo syncs a "Rakuten Kobo" Drive folder natively. Drive's SAF provider
   has no folder trees, so this needs the Drive API (an OAuth client, like Dropbox's app key).
 - **Close the loop from the device:** finished on the e-reader means archived; KOReader highlights come back (see Reading notes above).
