@@ -101,7 +101,7 @@ class EditionRun(
                 notifier.editionDelivered(edition, s.folderName ?: "your folder")
             } else {
                 // Left READY: the reader can still send it by hand, and nothing is used up.
-                notifier.problem("${edition.title} wasn't delivered", error)
+                notifier.problem("${edition.title} wasn't sent", error)
             }
         } else if (scheduled && editions.byId(editionId)?.status == EditionStatus.READY) {
             notifier.editionReady(edition, file, openInstead = s.device == Device.BOOX, byEmail = s.kindleEmailTarget != null)

@@ -89,6 +89,7 @@ class ReadingListRepository(
                 val article = ArticleEntity(
                     sourceId = id, guid = url, url = url, title = item.title.orEmpty(), discoveredAt = now,
                     state = if (item.done) ArticleState.DELIVERED else ArticleState.NEW,
+                    ending = if (item.done) ArticleEnd.READ_ELSEWHERE else null,
                 )
                 val storable = RowLimits.storable(article) ?: return@mapNotNull null
                 db.articles().insertIgnoring(storable).takeIf { it != -1L }?.let { storable.copy(id = it) }
@@ -96,7 +97,7 @@ class ReadingListRepository(
         }
         val done = file.items.filter { it.done }.map { withoutTracking(it.url) }.toSet()
         val readElsewhere = db.articles().allForSource(id).filter { it.state == ArticleState.NEW && it.url in done }
-        if (readElsewhere.isNotEmpty()) db.articles().setState(readElsewhere.map { it.id }, ArticleState.DELIVERED)
+        if (readElsewhere.isNotEmpty()) db.articles().readElsewhere(readElsewhere.map { it.id })
         val untitled = added.filter { it.title.isEmpty() && it.state == ArticleState.NEW }.map { it.id }
         if (untitled.isNotEmpty()) onUntitled(untitled)
         return Imported(file.format, added.size, added.count { it.state == ArticleState.NEW })

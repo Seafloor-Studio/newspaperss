@@ -263,7 +263,7 @@ class AppContainer(
             onHeard = { id, page ->
                 // An audio version passed over is heard with the post that played its recording.
                 val alsoHeard = if (EPISODES) readings.passedOverWith(id, page) else emptyList()
-                appScope.launch { (listOf(page) + alsoHeard).forEach { editions.markFinished(id, it) } }
+                appScope.launch { (listOf(page) + alsoHeard).forEach { editions.markFinished(id, it, heard = true) } }
             },
         ).also { player ->
             // A recording that won't play: on from where it got, in the voice.

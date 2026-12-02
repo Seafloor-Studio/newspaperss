@@ -109,8 +109,8 @@ class EditionBuilder(
         // transaction, so a failed edition leaves them all for the next one, except paid posts
         // with nothing free that their source skips: those stay skipped.
         return try {
-            // Read only once the edition is BUILDING, which holds off "Mark as read" and unstarring
-            // (see ArticleDao.markReadAll): the articles picked here are written into the book, so a
+            // Read only once the edition is BUILDING, which holds off skipping, marking and unstarring
+            // (see ArticleDao.skipAll): the articles picked here are written into the book, so a
             // change made afterwards would be silently undone when they're marked IN_EDITION.
             // The same link from two sources goes in once, and a starred copy is the one kept, else
             // a saved one: both are the reader asking for that article, even from a feed left out.
@@ -270,7 +270,7 @@ class EditionBuilder(
                 arranged.mapIndexed { i, (a, c) ->
                     EditionArticleEntity(editionId = editionId, articleId = a.id.takeIf { it in here }, position = i,
                         // Both can be the page's own words, which a hostile page makes as long as it likes.
-                        title = RowLimits.cut(c.title, RowLimits.MAX_TITLE), sourceTitle = RowLimits.cut(bylineOf(a, c, sourcesById.getValue(a.sourceId)), RowLimits.MAX_TITLE), minutes = minutesOf(c), starred = a.starredAt != null, stateBefore = a.state)
+                        title = RowLimits.cut(c.title, RowLimits.MAX_TITLE), sourceTitle = RowLimits.cut(bylineOf(a, c, sourcesById.getValue(a.sourceId)), RowLimits.MAX_TITLE), minutes = minutesOf(c), starred = a.starredAt != null, stateBefore = a.state, endingBefore = a.ending)
                 },
             )
             db.articles().setState(arranged.map { it.first.id }, ArticleState.IN_EDITION)

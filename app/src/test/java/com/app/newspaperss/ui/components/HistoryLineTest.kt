@@ -1,5 +1,6 @@
 package com.app.newspaperss.ui.components
 
+import com.app.newspaperss.data.ArticleEnd
 import com.app.newspaperss.data.ArticleEntity
 import com.app.newspaperss.data.ArticleHistory
 import com.app.newspaperss.data.ArticleState
@@ -63,16 +64,64 @@ class HistoryLineTest {
         assertEquals("when it went out is forgotten after a while", "Sent", line(article(ArticleState.DELIVERED)))
     }
 
+    /**
+     * One finished on the phone has its link remembered as sent, so its copies don't come again,
+     * but it never left the phone: it mustn't say "Sent".
+     */
     @Test
-    fun readAndExpiredSayJustThat() {
-        assertEquals("Read", line(article(ArticleState.SKIPPED)))
-        assertEquals("a paid post that let in, then got old", "Not picked", line(article(ArticleState.EXPIRED).copy(paidOnly = true)))
+    fun oneFinishedOnThePhoneSaysSoThoughItsLinkIsRememberedAsSent() {
+        val remembered = ArticleHistory(1, Instant.parse("2026-09-29T08:00:00Z"), null)
+        assertEquals("Read on phone", line(article(ArticleState.DELIVERED).copy(ending = ArticleEnd.READ_HERE), remembered))
+        assertEquals("Heard on phone", line(article(ArticleState.DELIVERED).copy(ending = ArticleEnd.HEARD_HERE), remembered))
+        assertEquals("Sent Tuesday", line(article(ArticleState.DELIVERED).copy(ending = ArticleEnd.SENT), remembered))
+    }
+
+    /** "Read" is said only of what was read: a skipped or expired article never is, whatever state holds it. */
+    @Test
+    fun oneThatNeverReachedTheReaderSaysWhyAndIsNeverCalledRead() {
+        assertEquals("Skipped", line(article(ArticleState.SKIPPED).copy(ending = ArticleEnd.SKIPPED)))
+        assertEquals("expired for an account that marks those read", "Expired", line(article(ArticleState.SKIPPED).copy(ending = ArticleEnd.EXPIRED)))
+        assertEquals("Expired", line(article(ArticleState.EXPIRED).copy(ending = ArticleEnd.EXPIRED)))
+        assertEquals("a paid post that let in, then got old", "Expired", line(article(ArticleState.EXPIRED).copy(paidOnly = true)))
+    }
+
+    /** Read elsewhere is "in tt-rss" only for a tt-rss article: an imported link was ticked wherever it was saved. */
+    @Test
+    fun oneReadElsewhereNamesTtrssOnlyWhenItCameFromThere() {
+        val readThere = article(ArticleState.SKIPPED).copy(ending = ArticleEnd.READ_ELSEWHERE)
+        val ticked = article(ArticleState.DELIVERED).copy(ending = ArticleEnd.READ_ELSEWHERE)
+        assertEquals("Read in tt-rss", historyLine(readThere, null, expires = true, fromTtrss = true, now = now))
+        assertEquals("Read elsewhere", line(ticked, expires = false))
+        assertEquals("✓", statusMark(ticked.state, ticked.ending))
+    }
+
+    /** Done before endings were recorded: a skipped one may have been read in tt-rss, and can't say which. */
+    @Test
+    fun oneFromBeforeEndingsWereRecordedSaysWhatCanBeTold() {
+        assertEquals("Skipped or read elsewhere", line(article(ArticleState.SKIPPED)))
+        assertEquals("Expired", line(article(ArticleState.EXPIRED)))
+        assertEquals("Sent", line(article(ArticleState.DELIVERED)))
+    }
+
+    /** ✓ only for what reached the reader; a done article that didn't has ○, whichever state holds it. */
+    @Test
+    fun theMarkSaysWhetherItReachedTheReader() {
+        fun mark(state: ArticleState, ending: ArticleEnd? = null) = statusMark(state, ending)
+        assertEquals("●", mark(ArticleState.NEW))
+        assertEquals("●", mark(ArticleState.IN_EDITION))
+        assertEquals("an ending left from before it was brought back doesn't count", "●", mark(ArticleState.IN_EDITION, ArticleEnd.SENT))
+        assertEquals(
+            listOf("✓", "✓", "✓", "✓"),
+            listOf(ArticleEnd.SENT, ArticleEnd.READ_HERE, ArticleEnd.HEARD_HERE).map { mark(ArticleState.DELIVERED, it) } + mark(ArticleState.SKIPPED, ArticleEnd.READ_ELSEWHERE),
+        )
+        assertEquals(listOf("○", "○", "○"), listOf(mark(ArticleState.SKIPPED, ArticleEnd.SKIPPED), mark(ArticleState.SKIPPED, ArticleEnd.EXPIRED), mark(ArticleState.EXPIRED, ArticleEnd.EXPIRED)))
+        assertEquals("from before endings were recorded", listOf("✓", "○", "○"), listOf(ArticleState.DELIVERED, ArticleState.SKIPPED, ArticleState.EXPIRED).map { mark(it) })
     }
 
     /** A paid post its source skipped didn't wait too long; it says why it never went in. */
     @Test
     fun aSkippedPaidPostSaysSo() {
         assertEquals("Skipped: nothing free", line(article(ArticleState.EXPIRED).copy(paidOnly = true, paidSkipped = true)))
-        assertEquals("a paid post that let in, then got old", "Not picked", line(article(ArticleState.EXPIRED).copy(paidOnly = true)))
+        assertEquals("Skipped: nothing free", line(article(ArticleState.EXPIRED).copy(paidOnly = true, paidSkipped = true, ending = ArticleEnd.EXPIRED)))
     }
 }

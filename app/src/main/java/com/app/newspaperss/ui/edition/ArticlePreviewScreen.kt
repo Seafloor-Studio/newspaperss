@@ -3,6 +3,7 @@ package com.app.newspaperss.ui.edition
 import com.app.newspaperss.data.ArticleState
 import com.app.newspaperss.data.EditionStatus
 import com.app.newspaperss.data.EditionContent
+import com.app.newspaperss.data.reachedReader
 import androidx.compose.ui.text.font.FontFamily
 import android.content.Intent
 import androidx.compose.material.icons.automirrored.filled.List
@@ -419,7 +420,7 @@ fun ArticlePreviewScreen(
                         // come back for the next edition.
                         footer = onMarkSent?.takeIf { listening?.pages?.getOrNull(onScreen.article)?.end == true }?.let { mark -> { MarkSentAtTheEnd(mark) } }
                             ?: finished(onScreen.article)?.takeIf { onScreen.article == open.articles - 1 }?.let { done ->
-                                { MarkReadAtTheEnd(onScreen.title.orEmpty(), done, textSize ?: PreviewTextSize.DEFAULT) { onFinished(onScreen.article) } }
+                                { DoneAtTheEnd(onScreen.title.orEmpty(), done, textSize ?: PreviewTextSize.DEFAULT) { onFinished(onScreen.article) } }
                             },
                     )
                 }
@@ -548,35 +549,39 @@ private fun PreviewPageView(
 }
 
 /**
- * For the line after the last article: whether [content] won't come back, or null for no line.
- * None on a sent edition, all of which went out; nor, while an edition is being made, on one let
- * go that it may be taking, which a tap couldn't mark; nor on one whose source was removed.
+ * For the line after the last article: whether [content] reached the reader (✓), or null for no
+ * line. A skipped or expired one didn't, so its line still offers to mark it done. None on a sent
+ * edition, all of which went out; nor, while an edition is being made, on one it may be taking
+ * (let go and waiting, or skipped and starred since), which a tap couldn't mark; nor on one whose
+ * source was removed.
  */
 internal fun markedAtTheEnd(content: EditionContent?, edition: EditionStatus?, building: Boolean): Boolean? {
     if (content?.entry?.articleId == null || edition == EditionStatus.DELIVERED) return null
     val state = content.state ?: return null
-    if (state == ArticleState.NEW && building) return null
-    return state == ArticleState.DELIVERED || state == ArticleState.SKIPPED || state == ArticleState.EXPIRED
+    val notDone = state == ArticleState.NEW || state == ArticleState.IN_EDITION
+    val reached = !notDone && reachedReader(state, content.ending)
+    if (building && (state == ArticleState.NEW || (!notDone && !reached && content.starredAt != null))) return null
+    return reached
 }
 
 /**
- * After the last article, in the place of the others' "Next" line, which marks them read when
+ * After the last article, in the place of the others' "Next" line, which marks them done when
  * followed: the whole line a finger tall, like it. Once marked, it says so; the edition's page
  * brings it back.
  */
 @Composable
-private fun MarkReadAtTheEnd(title: String, done: Boolean, textSize: PreviewTextSize, onMark: () -> Unit) {
+private fun DoneAtTheEnd(title: String, done: Boolean, textSize: PreviewTextSize, onMark: () -> Unit) {
     // The page's own furniture, as the "Next" line is drawn.
     val style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Serif).sized(textSize)
     // One node either way, so TalkBack keeps its place on it and says the change.
     Text(
-        if (done) "Marked as read ✓" else "Mark as read",
+        if (done) "Done ✓" else "Done",
         style = if (done) style else style.copy(textDecoration = TextDecoration.Underline),
         color = if (done) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
             .clickable(enabled = !done, role = Role.Button, onClickLabel = null, onClick = onMark)
             .semantics {
-                contentDescription = if (done) "Marked as read" else if (title.isEmpty()) "Mark as read" else "Mark $title as read"
+                contentDescription = if (done) "Done" else if (title.isEmpty()) "Mark as done" else "Mark $title as done"
                 liveRegion = LiveRegionMode.Polite
             },
     )

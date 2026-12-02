@@ -23,7 +23,7 @@ class Converters {
 
 @Database(
     entities = [SourceEntity::class, ArticleEntity::class, EditionEntity::class, EditionArticleEntity::class, DeliveredUrlEntity::class, PublicationEntity::class, TtrssStarEntity::class],
-    version = 19,
+    version = 20,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -323,12 +323,33 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        val MIGRATION_19_20 = object : Migration(19, 20) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE articles ADD COLUMN ending TEXT")
+                db.execSQL("ALTER TABLE articles ADD COLUMN usedUpBy INTEGER")
+                db.execSQL("ALTER TABLE articles ADD COLUMN rememberedAt INTEGER")
+                db.execSQL("ALTER TABLE edition_articles ADD COLUMN endingBefore TEXT")
+                // What the rows already tell apart. A delivered article in an edition that was
+                // never sent was finished on the phone; one in no edition at all is a copy of a
+                // sent link, an imported link ticked as done, or from an edition since deleted.
+                // Skipped and expired ones stay null: nothing says which they were.
+                db.execSQL(
+                    """UPDATE articles SET ending = CASE
+                           WHEN id IN (SELECT ea.articleId FROM edition_articles ea JOIN editions e ON e.id = ea.editionId
+                                       WHERE e.status = 'DELIVERED') THEN 'SENT'
+                           WHEN id IN (SELECT articleId FROM edition_articles) THEN 'READ_HERE'
+                           ELSE 'SENT' END
+                       WHERE state = 'DELIVERED'""",
+                )
+            }
+        }
+
         // Characters per piece: at four bytes each, well inside the window.
         private const val OVERSIZED_PIECE = 200_000
         private const val OVERSIZED_UNREAD = 5_000_000
 
         fun open(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "newspaperss.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19).build()
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20).build()
     }
 }

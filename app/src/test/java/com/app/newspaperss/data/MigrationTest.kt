@@ -104,7 +104,7 @@ class MigrationTest {
 
         helper.runMigrationsAndValidate(DB, 3, true, AppDatabase.MIGRATION_2_3).close()
         val room = Room.databaseBuilder(ApplicationProvider.getApplicationContext(), AppDatabase::class.java, DB)
-            .addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3, AppDatabase.MIGRATION_3_4, AppDatabase.MIGRATION_4_5, AppDatabase.MIGRATION_5_6, AppDatabase.MIGRATION_6_7, AppDatabase.MIGRATION_7_8, AppDatabase.MIGRATION_8_9, AppDatabase.MIGRATION_9_10, AppDatabase.MIGRATION_10_11, AppDatabase.MIGRATION_11_12, AppDatabase.MIGRATION_12_13, AppDatabase.MIGRATION_13_14, AppDatabase.MIGRATION_14_15, AppDatabase.MIGRATION_15_16, AppDatabase.MIGRATION_16_17, AppDatabase.MIGRATION_17_18, AppDatabase.MIGRATION_18_19).allowMainThreadQueries().build()
+            .addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3, AppDatabase.MIGRATION_3_4, AppDatabase.MIGRATION_4_5, AppDatabase.MIGRATION_5_6, AppDatabase.MIGRATION_6_7, AppDatabase.MIGRATION_7_8, AppDatabase.MIGRATION_8_9, AppDatabase.MIGRATION_9_10, AppDatabase.MIGRATION_10_11, AppDatabase.MIGRATION_11_12, AppDatabase.MIGRATION_12_13, AppDatabase.MIGRATION_13_14, AppDatabase.MIGRATION_14_15, AppDatabase.MIGRATION_15_16, AppDatabase.MIGRATION_16_17, AppDatabase.MIGRATION_17_18, AppDatabase.MIGRATION_18_19, AppDatabase.MIGRATION_19_20).allowMainThreadQueries().build()
         try {
             runBlocking {
                 assertEquals(7000L, room.articles().byId(4)!!.starredAt?.toEpochMilli())
@@ -493,6 +493,55 @@ class MigrationTest {
                 assertEquals("https://a.example/feed", c.getString(0))
                 assertEquals(1, c.getInt(1))
                 assertTrue(c.isNull(2))
+            }
+        }
+    }
+
+    /**
+     * Version 20 records how each done article ended. What the older rows can still tell apart is
+     * filled in: sent in an edition, or finished on the phone in one never sent. A skipped one may
+     * have been read in tt-rss, so it's left for the rows to say they can't tell.
+     */
+    @Test
+    fun version20SaysHowEachDeliveredArticleEndedAsFarAsItCanBeTold() {
+        helper.createDatabase(DB, 19).use { db ->
+            db.execSQL(
+                "INSERT INTO sources (id, kind, url, title, position, contentMode, contentModeChosen, fullTextStreak, paused, markReadOnServer, addedAt) " +
+                    "VALUES (1, 'FEED', 'https://a.example/feed', 'A', 0, 'AUTO', 0, 0, 0, 1, 0)",
+            )
+            fun article(id: Int, state: String) = db.execSQL(
+                "INSERT INTO articles (id, sourceId, guid, url, title, discoveredAt, state, reportedRead, paidOnly, paidSkipped) VALUES (?, 1, ?, ?, ?, 0, ?, 0, 0, 0)",
+                arrayOf<Any?>(id, "g$id", "https://a.example/$id", "Article $id", state),
+            )
+            article(1, "DELIVERED") // in the sent edition
+            article(2, "DELIVERED") // finished on the phone in the ready edition
+            article(3, "DELIVERED") // a copy of a sent link: in no edition
+            article(4, "SKIPPED")
+            article(5, "EXPIRED")
+            article(6, "NEW")
+            article(7, "IN_EDITION")
+            article(8, "DELIVERED") // sent, then given back by an edition that took it starred and was let go
+            article(9, "DELIVERED") // finished on the phone in an edition later let go unsent: only in that one
+            db.execSQL("INSERT INTO editions (id, title, createdAt, status, articleCount, minutes) VALUES (1, 'Monday', 0, 'DELIVERED', 2, 6.0), (2, 'Tuesday', 0, 'READY', 2, 6.0), (3, 'Sunday', 0, 'FAILED', 1, 3.0)")
+            db.execSQL(
+                "INSERT INTO edition_articles (id, editionId, articleId, position, title, sourceTitle, minutes, starred) VALUES " +
+                    "(1, 1, 1, 0, 'Article 1', 'A', 3.0, 0), (2, 2, 2, 0, 'Article 2', 'A', 3.0, 0), (3, 2, 7, 1, 'Article 7', 'A', 3.0, 0), " +
+                    "(4, 1, 8, 1, 'Article 8', 'A', 3.0, 0), (5, 3, 8, 0, 'Article 8', 'A', 3.0, 1), (6, 3, 9, 1, 'Article 9', 'A', 3.0, 0), " +
+                    // Its source was removed since: a null among the ids mustn't decide for every other article.
+                    "(7, 1, NULL, 2, 'Removed', 'Gone', 3.0, 0)",
+            )
+        }
+        helper.runMigrationsAndValidate(DB, 20, true, AppDatabase.MIGRATION_19_20).use { db ->
+            db.query("SELECT id, state, ending FROM articles ORDER BY id").use { c ->
+                val rows = generateSequence { if (c.moveToNext()) Triple(c.getInt(0), c.getString(1), if (c.isNull(2)) null else c.getString(2)) else null }.toList()
+                assertEquals(
+                    listOf(
+                        Triple(1, "DELIVERED", "SENT"), Triple(2, "DELIVERED", "READ_HERE"), Triple(3, "DELIVERED", "SENT"),
+                        Triple(4, "SKIPPED", null), Triple(5, "EXPIRED", null), Triple(6, "NEW", null), Triple(7, "IN_EDITION", null),
+                        Triple(8, "DELIVERED", "SENT"), Triple(9, "DELIVERED", "READ_HERE"),
+                    ),
+                    rows,
+                )
             }
         }
     }

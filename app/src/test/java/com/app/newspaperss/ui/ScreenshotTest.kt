@@ -59,6 +59,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.app.newspaperss.core.feed.FeedFinder
 import com.app.newspaperss.core.feed.StarterPacks
 import com.app.newspaperss.data.AppDatabase
+import com.app.newspaperss.data.ArticleEnd
 import com.app.newspaperss.data.ArticleEntity
 import com.app.newspaperss.data.ArticleState
 import com.app.newspaperss.data.EditionArticleEntity
@@ -858,6 +859,11 @@ class ScreenshotTest {
                             notSent -> ArticleState.NEW
                             else -> ArticleState.DELIVERED
                         },
+                        ending = when {
+                            ready -> when (i) { 1 -> ArticleEnd.HEARD_HERE; 3 -> ArticleEnd.SKIPPED; else -> null }
+                            notSent -> null
+                            else -> ArticleEnd.SENT
+                        },
                         starredAt = if (i == 1 && !ready) Instant.parse("2026-09-29T08:00:00Z") else null,
                     ),
                 )
@@ -898,7 +904,7 @@ class ScreenshotTest {
         val file = tmp.newFile("last.epub")
         val article = EditionArticle(title = "The quiet return of the night train", sourceTitle = "The Example Review", url = "https://example.com/night-train", bodyHtml = "<p>Sleeper services are coming back.</p>", minutes = 4.0)
         file.writeEpub(listOf(article), title = "Tuesday Morning Edition")
-        shoot("05c3-article-preview-last-article", ready = { compose.onAllNodes(hasText("Mark as read")).fetchSemanticsNodes().isNotEmpty() }) {
+        shoot("05c3-article-preview-last-article", ready = { compose.onAllNodes(hasText("Done")).fetchSemanticsNodes().isNotEmpty() }) {
             ArticlePreviewScreen(loadFile = { file }, position = 0, title = article.title, onBack = {}, onListen = {}, onFinished = {}, finished = { false })
         }
     }
@@ -1090,18 +1096,21 @@ class ScreenshotTest {
                 "A short history of the night train",
                 "Why city trees are planted in pairs",
                 "The quiet return of the paperback",
+                "Notes from the allotment",
             )
             db.articles().insertNew(titles.mapIndexed { i, t -> ArticleEntity(sourceId = id, guid = "$i", url = "https://www.theguardian.com/$i", title = t, discoveredAt = clock.instant().minusSeconds(3_600L * (i + 1))) })
             val ids = db.articles().buildCandidates().sortedBy { it.guid }.map { it.id }
             repo.setStarred(ids[1], true)
-            db.articles().setState(listOf(ids[2]), ArticleState.SKIPPED)
+            repo.skip(listOf(ids[2]))
             db.articles().setState(listOf(ids[3]), ArticleState.IN_EDITION)
             val today = LocalDate.now(clock).dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH)
             val edition = db.editions().insert(EditionEntity(title = "$today Morning Edition", status = EditionStatus.READY))
             db.editions().insertArticles(listOf(EditionArticleEntity(editionId = edition, articleId = ids[3], position = 0, title = titles[3], sourceTitle = "The Guardian: World", minutes = 6.0)))
-            db.articles().setState(listOf(ids[4]), ArticleState.DELIVERED)
+            db.articles().setDelivered(listOf(ids[4]), ArticleEnd.SENT)
             db.articles().rememberDelivered(listOf(ids[4]), clock.instant().minus(Duration.ofDays(2)))
-            db.articles().setState(listOf(ids[5]), ArticleState.EXPIRED)
+            db.articles().setDelivered(listOf(ids[5]), ArticleEnd.HEARD_HERE)
+            db.articles().rememberDelivered(listOf(ids[5]), clock.instant().minus(Duration.ofDays(1)))
+            db.openHelper.writableDatabase.execSQL("UPDATE articles SET state = 'EXPIRED', ending = 'EXPIRED' WHERE id = ${ids[6]}")
             db.sources().recordSuccess(id, clock.instant(), null, "https://www.theguardian.com", "")
             db.sources().savePublication(PublicationEntity(id, PublicationEntity.OWN, ContentMode.PAGE, FullTextEvidence.PAGE_LONGER, 3))
             id
