@@ -273,7 +273,7 @@ fun SourceDetailScreen(viewModel: SourceDetailViewModel, onBack: () -> Unit, onG
                         building,
                         selection = if (selecting) article.id in selected else null,
                         onStar = { viewModel.setStarred(article.id, it) },
-                        onToggleRead = { viewModel.toggleRead(article.id) },
+                        onToggleDone = { viewModel.toggleDone(article.id) },
                         onSelect = { selected = if (article.id in selected) selected - article.id else selected + article.id },
                         onStartSelecting = {
                             selecting = true
@@ -293,7 +293,7 @@ fun SourceDetailScreen(viewModel: SourceDetailViewModel, onBack: () -> Unit, onG
                     chosen = articles.filter { it.id in selected },
                     building = building,
                     onStar = { ids, starred -> viewModel.setStarred(ids, starred); stopSelecting() },
-                    onMarkRead = { ids -> viewModel.markRead(ids); stopSelecting() },
+                    onSkip = { ids -> viewModel.skip(ids); stopSelecting() },
                     modifier = Modifier.align(Alignment.BottomCenter).onSizeChanged {
                         val height = with(density) { it.height.toDp() }
                         barHeight = height

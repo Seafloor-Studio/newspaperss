@@ -311,14 +311,14 @@ class ArticlePreviewScreenTest {
         }
         pageShown()
         compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Next:", substring = true))
-        compose.onNodeWithText("Mark as read").assertDoesNotExist()
+        compose.onNodeWithText("Done").assertDoesNotExist()
 
         compose.onNodeWithText("Next:", substring = true).performClick()
         onArticle("Two")
-        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Mark as read"))
-        compose.onNodeWithContentDescription("Mark Two as read").performClick()
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Done"))
+        compose.onNodeWithContentDescription("Mark Two as done").performClick()
         assertEquals(listOf(0, 1), finished)
-        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Marked as read ✓"))
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Done ✓"))
     }
 
     /** No line on a sent edition, nor on an edition let go while one is being made; done once it won't come back. */
@@ -340,7 +340,7 @@ class ArticlePreviewScreenTest {
         compose.setContent { ArticlePreviewScreen(loadFile = { file }, position = 1, title = "Two", onBack = {}) }
         pageShown()
         compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("That's all for today.", substring = true))
-        compose.onNodeWithText("Mark as read").assertDoesNotExist()
+        compose.onNodeWithText("Done").assertDoesNotExist()
     }
 
     @Test

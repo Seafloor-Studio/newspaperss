@@ -110,7 +110,7 @@ class EditionBuilder(
         // with nothing free that their source skips: those stay skipped.
         return try {
             // Read only once the edition is BUILDING, which holds off "Mark as read" and unstarring
-            // (see ArticleDao.markReadAll): the articles picked here are written into the book, so a
+            // (see ArticleDao.skipAll): the articles picked here are written into the book, so a
             // change made afterwards would be silently undone when they're marked IN_EDITION.
             // The same link from two sources goes in once, and a starred copy is the one kept, else
             // a saved one: both are the reader asking for that article, even from a feed left out.

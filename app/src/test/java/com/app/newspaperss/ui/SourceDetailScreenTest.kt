@@ -53,6 +53,7 @@ import com.app.newspaperss.data.AppDatabase
 import com.app.newspaperss.core.extract.ContentMode
 import com.app.newspaperss.core.extract.FullTextEvidence
 import com.app.newspaperss.core.episodes.EpisodeKind
+import com.app.newspaperss.data.ArticleEnd
 import com.app.newspaperss.data.ArticleEntity
 import com.app.newspaperss.data.ArticleState
 import com.app.newspaperss.data.SourceRepository
@@ -417,9 +418,16 @@ class SourceDetailScreenTest {
     /** The row itself: its title and details, merged, and what a tap on it does. */
     private fun row(title: String) = compose.onNode(hasText(title) and hasClickAction())
 
-    private fun markRead(title: String) = compose.onNodeWithContentDescription("Mark $title as read")
+    /** The mark, by what its next tap does, which is how TalkBack names it. */
+    private fun markDone(title: String) = compose.onNodeWithContentDescription("Mark $title done")
 
-    private fun markUnread(title: String) = compose.onNodeWithContentDescription("Mark $title as unread")
+    private fun skip(title: String) = compose.onNodeWithContentDescription("Skip $title")
+
+    private fun markNotDone(title: String) = compose.onNodeWithContentDescription("Mark $title not done")
+
+    private fun article(id: Long) = runBlocking { db.articles().byId(id)!! }
+
+    private fun hasMark(label: String) = compose.onAllNodes(hasContentDescription(label)).fetchSemanticsNodes().isNotEmpty()
 
     private fun state(id: Long) = runBlocking { db.articles().byId(id)!!.state }
 
@@ -447,13 +455,15 @@ class SourceDetailScreenTest {
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch))
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Not starred"))
         star("Article unsent").assertDoesNotExist()
-        markRead("Article waiting").assertHasClickAction()
-        markUnread("Article delivered").assertHasClickAction()
+        markDone("Article waiting").assertHasClickAction().assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Not done"))
+        markNotDone("Article delivered").assertHasClickAction().assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Done"))
 
-        // In an unsent edition, the dot still marks it read; brought back, it's in that edition again.
-        markRead("Article unsent").performClick()
-        settle { state(ids.getValue("unsent")) == ArticleState.SKIPPED && compose.onAllNodes(hasContentDescription("Mark Article unsent as unread")).fetchSemanticsNodes().isNotEmpty() }
-        markUnread("Article unsent").performClick()
+        // In an unsent edition, the mark still steps round; brought back, it's in that edition again.
+        markDone("Article unsent").performClick()
+        settle { state(ids.getValue("unsent")) == ArticleState.DELIVERED && hasMark("Skip Article unsent") }
+        skip("Article unsent").performClick()
+        settle { state(ids.getValue("unsent")) == ArticleState.SKIPPED && hasMark("Mark Article unsent not done") }
+        markNotDone("Article unsent").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Skipped or expired")).performClick()
         settle { state(ids.getValue("unsent")) == ArticleState.IN_EDITION }
 
         star("Article delivered").performClick()
@@ -503,18 +513,75 @@ class SourceDetailScreenTest {
         show(id)
         val top = compose.onNodeWithText("Article waiting").fetchSemanticsNode().boundsInRoot.top
 
-        markRead("Article waiting").performClick()
+        markDone("Article waiting").performClick()
 
-        settle { state(waiting) == ArticleState.SKIPPED }
-        settle { visible("· Read") }
+        settle { article(waiting).let { it.state == ArticleState.DELIVERED && it.ending == ArticleEnd.READ_HERE } }
+        settle { visible("· Read on phone") && hasMark("Skip Article waiting") }
         assertEquals("the row doesn't move", top, compose.onNodeWithText("Article waiting").fetchSemanticsNode().boundsInRoot.top)
-        assertNull("marking read clears the star", runBlocking { db.articles().byId(waiting)!!.starredAt })
-        assertFalse("a second tap undoes it, so no snackbar", visible("Undo"))
+        assertNull("done, it isn't going out again: the star goes", article(waiting).starredAt)
+        assertFalse("further taps undo it, so no snackbar", visible("Undo"))
 
-        markUnread("Article waiting").performClick()
+        skip("Article waiting").performClick()
 
-        settle { state(waiting) == ArticleState.NEW }
-        settle { compose.onAllNodes(hasContentDescription("Mark Article waiting as read")).fetchSemanticsNodes().isNotEmpty() }
+        settle { article(waiting).let { it.state == ArticleState.SKIPPED && it.ending == ArticleEnd.SKIPPED } }
+        settle { visible("· Skipped") && hasMark("Mark Article waiting not done") }
+
+        markNotDone("Article waiting").performClick()
+
+        settle { article(waiting).let { it.state == ArticleState.NEW && it.ending == null } }
+        settle { hasMark("Mark Article waiting done") }
+    }
+
+    /**
+     * Every skip by tap passes through ✓, so the second tap takes back what the first did: the
+     * article, the copy of its link in another source, and what's remembered as sent are as a
+     * skip from selection leaves them.
+     */
+    @Test
+    @Config(qualifiers = "w411dp-h1600dp")
+    fun skippedByWayOfDoneIsTheSameAsSkippedStraightOff() {
+        val (id, ids) = sourceWithArticles(moreWaiting = 1)
+        val (tapped, selected) = ids.getValue("waiting") to ids.getValue("more1")
+        val copies = runBlocking {
+            val other = repo.addFeed("https://other.example/feed", "Other")
+            db.articles().insertNew(listOf("waiting", "more1").map { ArticleEntity(sourceId = other, guid = it, url = "https://example.com/$it", title = "Copy of $it", discoveredAt = clock.instant()) })
+            db.articles().allForSource(other).associate { it.guid to it.id }
+        }
+        fun remembered() = runBlocking { db.articles().deliveredAmong(listOf("https://example.com/waiting", "https://example.com/more1")) }
+        show(id)
+
+        markDone("Article waiting").performClick()
+        settle { state(tapped) == ArticleState.DELIVERED }
+        assertEquals("done, its link is used up everywhere", ArticleState.DELIVERED to listOf("https://example.com/waiting"), state(copies.getValue("waiting")) to remembered())
+        settle { hasMark("Skip Article waiting") }
+        skip("Article waiting").performClick()
+        settle { state(tapped) == ArticleState.SKIPPED }
+        runBlocking { repo.skip(listOf(selected)) }
+
+        fun comparable(articleId: Long) = article(articleId).copy(id = 0, guid = "", url = "", title = "", discoveredAt = Instant.EPOCH)
+        assertEquals(comparable(selected), comparable(tapped))
+        assertEquals(comparable(copies.getValue("more1")), comparable(copies.getValue("waiting")))
+        assertEquals(ArticleState.NEW, state(copies.getValue("waiting")))
+        assertEquals("neither link is remembered as sent", emptyList<String>(), remembered())
+    }
+
+    /** What went to the e-reader was never skipped: a sent article's mark only goes between done and not done. */
+    @Test
+    @Config(qualifiers = "w411dp-h1600dp")
+    fun aSentArticlesMarkOnlyGoesBetweenDoneAndNotDone() {
+        val (id, ids) = sourceWithArticles()
+        val sent = ids.getValue("delivered")
+        show(id)
+
+        compose.onNodeWithContentDescription("Skip Article delivered").assertDoesNotExist()
+        markNotDone("Article delivered").performClick()
+        settle { state(sent) == ArticleState.NEW && hasMark("Mark Article delivered done") }
+
+        // Not done, it's like any other: the next taps take it round the whole way.
+        markDone("Article delivered").performClick()
+        settle { article(sent).ending == ArticleEnd.READ_HERE && hasMark("Skip Article delivered") }
+        skip("Article delivered").performClick()
+        settle { state(sent) == ArticleState.SKIPPED }
     }
 
     /** The mark is narrow so titles line up, but a tap near it still lands on it rather than opening the article. */
@@ -523,33 +590,29 @@ class SourceDetailScreenTest {
     fun aTapJustBesideTheMarkStillTogglesIt() {
         val (id, ids) = sourceWithArticles()
         show(id)
-        val mark = markRead("Article waiting").fetchSemanticsNode().boundsInRoot
+        val mark = markDone("Article waiting").fetchSemanticsNode().boundsInRoot
         val nudge = with(compose.density) { 10.dp.toPx() }
 
         compose.onRoot().performTouchInput { click(androidx.compose.ui.geometry.Offset(mark.right + nudge, mark.center.y)) }
 
-        settle { state(ids.getValue("waiting")) == ArticleState.SKIPPED }
+        settle { state(ids.getValue("waiting")) == ArticleState.DELIVERED }
         assertNull(shadowOf(ApplicationProvider.getApplicationContext<Application>()).nextStartedActivity)
     }
 
     /** "Unread" on a sent article: back with the waiting ones, not ahead of them like a star. */
     @Test
     @Config(qualifiers = "w411dp-h1600dp")
-    fun aDeliveredArticleMarkedUnreadWaitsAgainAndATapBackMarksItRead() {
+    fun aSentArticleMarkedNotDoneWaitsAgain() {
         val (id, ids) = sourceWithArticles()
         val delivered = ids.getValue("delivered")
         show(id)
 
-        markUnread("Article delivered").performClick()
+        markNotDone("Article delivered").performClick()
 
         settle { state(delivered) == ArticleState.NEW }
         assertNull("not starred: it waits its turn", runBlocking { db.articles().byId(delivered)!!.starredAt })
         assertTrue(runBlocking { db.articles().buildCandidates() }.any { it.id == delivered })
-        settle { compose.onAllNodes(hasContentDescription("Mark Article delivered as read")).fetchSemanticsNodes().isNotEmpty() }
-
-        markRead("Article delivered").performClick()
-
-        settle { state(delivered) == ArticleState.SKIPPED }
+        settle { hasMark("Mark Article delivered done") }
     }
 
     /**
@@ -578,11 +641,11 @@ class SourceDetailScreenTest {
         assertEquals(
             "side by side at normal size",
             compose.onNodeWithContentDescription("Put 3 articles in your next edition").fetchSemanticsNode().boundsInRoot.top,
-            compose.onNodeWithText("Mark 3 as read").fetchSemanticsNode().boundsInRoot.top,
+            compose.onNodeWithText("Skip 3").fetchSemanticsNode().boundsInRoot.top,
         )
-        compose.onNodeWithText("Mark 3 as read").assertIsEnabled().performClick()
+        compose.onNodeWithText("Skip 3").assertIsEnabled().performClick()
 
-        settle { visible("Marked 3 as read") }
+        settle { visible("Skipped 3") }
         assertFalse("done selecting", visible("selected"))
         assertEquals(ArticleState.SKIPPED, state(ids.getValue("waiting")))
         assertEquals(ArticleState.SKIPPED, state(ids.getValue("more1")))
@@ -668,7 +731,7 @@ class SourceDetailScreenTest {
         row("Article waiting").assertIsOn()
         row("Article more1").assertIsOn()
         row("Article delivered").assertIsOff()
-        compose.onNodeWithText("Mark 2 as read").assertExists()
+        compose.onNodeWithText("Skip 2").assertExists()
     }
 
     /** The counts follow the articles as they are now, not as they were when selected. */
@@ -679,12 +742,12 @@ class SourceDetailScreenTest {
         show(id)
         row("Article waiting").performTouchInput { longClick() }
         row("Article more1").performClick()
-        settle { visible("Mark 2 as read") }
+        settle { visible("Skip 2") }
 
         runBlocking { db.articles().setState(listOf(ids.getValue("more1")), ArticleState.IN_EDITION) }
 
-        compose.onNodeWithText("Mark 2 as read").performClick()
-        settle { visible("Marked 2 as read") }
+        compose.onNodeWithText("Skip 2").performClick()
+        settle { visible("Skipped 2") }
         assertEquals(ArticleState.SKIPPED, state(ids.getValue("more1")))
     }
 
@@ -699,7 +762,7 @@ class SourceDetailScreenTest {
         show(id)
 
         settle { visible(BUILDING_NOTE) }
-        markRead("Article waiting").performClick()
+        markDone("Article waiting").performClick()
         settle { visible(HELD_NOTICE) }
         assertEquals("held, and the tap doesn't open the article instead", ArticleState.NEW, state(ids.getValue("waiting")))
         assertNull(shadowOf(ApplicationProvider.getApplicationContext<Application>()).nextStartedActivity)
@@ -707,7 +770,7 @@ class SourceDetailScreenTest {
         row("Article waiting").performTouchInput { longClick() }
         row("Article delivered").performClick()
         settle { visible("2 selected") }
-        compose.onNodeWithText("Mark 1 as read").assertIsNotEnabled()
+        compose.onNodeWithText("Skip 1").assertIsNotEnabled()
         compose.onNodeWithContentDescription("Put 1 article in your next edition").assertIsEnabled()
         compose.onNodeWithContentDescription("Stop selecting").performClick()
         star("Article waiting").assertIsEnabled().performClick()
@@ -722,7 +785,7 @@ class SourceDetailScreenTest {
         val vm = show(id)
         runBlocking { db.editions().insert(EditionEntity(title = "Being made", createdAt = clock.instant())) }
 
-        vm.markRead(listOf(ids.getValue("waiting")))
+        vm.skip(listOf(ids.getValue("waiting")))
 
         settle { visible("Your edition is being made, so nothing was changed") }
         assertEquals(ArticleState.NEW, state(ids.getValue("waiting")))
@@ -744,11 +807,11 @@ class SourceDetailScreenTest {
 
         row("Article more5").performTouchInput { longClick() }
         row("Article more6").performClick()
-        settle { visible("Mark 2 as read") }
+        settle { visible("Skip 2") }
         assertEquals("the bar lies over the list", before, top())
 
-        compose.onNodeWithText("Mark 2 as read").performClick()
-        settle { visible("Marked 2 as read") && !visible("selected") }
+        compose.onNodeWithText("Skip 2").performClick()
+        settle { visible("Skipped 2") && !visible("selected") }
         assertEquals("the bar going doesn't scroll the list", before, top())
         assertEquals(ArticleState.SKIPPED, state(ids.getValue("more5")))
     }
@@ -813,10 +876,10 @@ class SourceDetailScreenTest {
         compose.onNode(hasScrollAction()).performScrollToNode(hasText("Article waiting") and hasClickAction())
         row("Article waiting").performTouchInput { longClick() }
         row("Article delivered").performClick()
-        settle { visible("Mark 1 as read") }
+        settle { visible("Skip 1") }
 
         val star = compose.onNodeWithContentDescription("Put 2 articles in your next edition").fetchSemanticsNode().boundsInRoot
-        val mark = compose.onNodeWithText("Mark 1 as read").fetchSemanticsNode().boundsInRoot
+        val mark = compose.onNodeWithText("Skip 1").fetchSemanticsNode().boundsInRoot
         assertTrue("stacked", mark.top >= star.bottom)
         assertEquals("full width", star.width, mark.width, 1f)
     }
@@ -828,16 +891,16 @@ class SourceDetailScreenTest {
         val (id, ids) = sourceWithArticles(moreWaiting = 1)
         show(id)
         row("Article waiting").performTouchInput { longClick() }
-        compose.onNodeWithText("Mark 1 as read").performClick()
+        compose.onNodeWithText("Skip 1").performClick()
         settle { visible("Undo") }
 
         row("Article more1").performTouchInput { longClick() }
-        settle { visible("Mark 1 as read") }
+        settle { visible("Skip 1") }
 
         val undo = compose.onNodeWithText("Undo").fetchSemanticsNode().boundsInRoot
-        val mark = compose.onNodeWithText("Mark 1 as read").fetchSemanticsNode().boundsInRoot
+        val mark = compose.onNodeWithText("Skip 1").fetchSemanticsNode().boundsInRoot
         assertTrue("snackbar above the bar", undo.bottom <= mark.top)
-        compose.onNodeWithText("Mark 1 as read").performClick()
+        compose.onNodeWithText("Skip 1").performClick()
         settle { state(ids.getValue("more1")) == ArticleState.SKIPPED }
     }
 
@@ -851,7 +914,7 @@ class SourceDetailScreenTest {
         compose.idleUntil { visible("Article waiting") }
 
         row("Article waiting").performTouchInput { longClick() }
-        compose.onNodeWithText("Mark 1 as read").performClick()
+        compose.onNodeWithText("Skip 1").performClick()
         settle { visible("Undo") }
         shown = false
         settle { vm.undoOffer.value == null }
@@ -859,12 +922,12 @@ class SourceDetailScreenTest {
         shown = true
         compose.waitForIdle()
         assertFalse("no stale Undo when coming back", visible("Undo"))
-        runBlocking { repo.undoMarkRead(MarkedRead(ids.getValue("waiting"), null)) }
+        runBlocking { repo.undoSkip(MarkedRead(ids.getValue("waiting"), null)) }
         settle { state(ids.getValue("waiting")) == ArticleState.NEW }
         row("Article waiting").performTouchInput { longClick() }
         // The action counts what the list shows as waiting, which can trail the database.
-        settle { visible("Mark 1 as read") }
-        compose.onNodeWithText("Mark 1 as read").performClick()
+        settle { visible("Skip 1") }
+        compose.onNodeWithText("Skip 1").performClick()
         settle { visible("Undo") }
     }
 

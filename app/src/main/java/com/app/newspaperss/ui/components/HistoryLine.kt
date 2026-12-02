@@ -1,9 +1,12 @@
 package com.app.newspaperss.ui.components
 
+import com.app.newspaperss.data.ArticleEnd
 import com.app.newspaperss.data.ArticleEntity
 import com.app.newspaperss.data.ArticleHistory
 import com.app.newspaperss.data.ArticleState
 import com.app.newspaperss.data.FeedSync
+import com.app.newspaperss.data.reachedReader
+import com.app.newspaperss.data.sentInEdition
 import java.time.DayOfWeek
 import java.time.Duration
 import java.time.Instant
@@ -14,9 +17,9 @@ import java.util.Locale
 
 /**
  * The few words under an article's title saying what has happened to it: waiting (and for how
- * long more, if it [expires]), in the next edition, in an unsent edition, sent when, read, or not
- * picked. [history] names the day it went out or the edition holding it, where known. A star on
- * a [paused] source's article waits, since editions leave paused sources out.
+ * long more, if it [expires]), in the next edition, in an unsent edition, or how it ended
+ * ([endingLine]). [history] names the day it went out or the edition holding it, where known. A
+ * star on a [paused] source's article waits, since editions leave paused sources out.
  */
 fun historyLine(
     article: ArticleEntity,
@@ -33,11 +36,33 @@ fun historyLine(
     return when (article.state) {
         ArticleState.NEW -> if (expires) "Waiting, ${timeLeft(article.discoveredAt, now)}" else "Waiting"
         ArticleState.IN_EDITION -> editionDay(history?.editionTitle)?.let { "In $it's edition" } ?: "In an unsent edition"
-        ArticleState.DELIVERED -> history?.sentAt?.let { "Sent ${dayOf(it, now, zone, locale)}" } ?: "Sent"
-        ArticleState.SKIPPED -> "Read"
-        // Not "too old": a list's newest-only cap and leaving a feed out expire articles too.
-        ArticleState.EXPIRED -> if (article.paidSkipped) "Skipped: nothing free" else "Not picked"
+        ArticleState.DELIVERED, ArticleState.SKIPPED, ArticleState.EXPIRED ->
+            endingLine(article.state, article.ending, article.paidSkipped, history?.sentAt?.let { dayOf(it, now, zone, locale) })
     }
+}
+
+/** A row's mark: ● still to reach the reader, ✓ it did, ○ done without reaching her. */
+internal fun statusMark(state: ArticleState, ending: ArticleEnd?): String = when {
+    state == ArticleState.NEW || state == ArticleState.IN_EDITION -> "●"
+    reachedReader(state, ending) -> "✓"
+    else -> "○"
+}
+
+/**
+ * How a done article ended, in a few words; [sentDay] is the day its link went out, where known.
+ * "Read" is said only of one the reader did read, so one from before endings were recorded that
+ * was skipped, read in tt-rss or expired for an account that marks those read says it can't tell.
+ */
+internal fun endingLine(state: ArticleState, ending: ArticleEnd?, paidSkipped: Boolean, sentDay: String?): String = when {
+    state == ArticleState.EXPIRED && paidSkipped -> "Skipped: nothing free"
+    sentInEdition(state, ending) -> sentDay?.let { "Sent $it" } ?: "Sent"
+    ending == ArticleEnd.READ_HERE -> "Read on phone"
+    ending == ArticleEnd.HEARD_HERE -> "Heard on phone"
+    ending == ArticleEnd.READ_ELSEWHERE -> "Read in tt-rss"
+    ending == ArticleEnd.SKIPPED -> "Skipped"
+    ending == null && state == ArticleState.SKIPPED -> "Skipped or read elsewhere"
+    // Not "too old": a list's newest-only cap and leaving a feed out expire articles too.
+    else -> "Expired"
 }
 
 /** Counted in whole days, rounding up, so the last day reads as such until the next sync expires it. */

@@ -94,12 +94,43 @@ enum class ArticleState {
     NEW,
     /** In an edition that hasn't been delivered yet; goes back to NEW if it never is. */
     IN_EDITION,
+    /** Used up because it reached the reader: sent in an edition, or finished on the phone ([ArticleEnd] says which). */
     DELIVERED,
-    /** Read, here or in tt-rss, rather than delivered; marked read in tt-rss when read status syncs. */
+    /**
+     * Taken out of the paper without going in an edition: skipped here, read in tt-rss, or expired
+     * for an account that marks those read ([ArticleEnd] says which). Marked read in tt-rss when
+     * read status syncs.
+     */
     SKIPPED,
     /** Never picked, and no longer waiting: older than the keep window, its feed left out, or a paid post skipped. */
     EXPIRED,
 }
+
+/**
+ * How an article that's done ended, which [ArticleState] alone doesn't say. [reachedReader] is
+ * the one place that decides which endings show ✓: the rest show ○. Stored by name, and
+ * the DAO queries spell names out as SQL strings, as for [ArticleState].
+ */
+enum class ArticleEnd(val reachedReader: Boolean) {
+    /** Its link went out in an edition that was sent. */
+    SENT(true),
+    /** Read to its end in the app, or marked done there. */
+    READ_HERE(true),
+    /** Heard through in Listen. */
+    HEARD_HERE(true),
+    /** Marked read in tt-rss while it waited here. */
+    READ_ELSEWHERE(true),
+    /** The reader took it out unread. */
+    SKIPPED(false),
+    /** It waited its time out, or its feed was left out, or it was a paid post with nothing free. */
+    EXPIRED(false),
+}
+
+/** Whether a done article reached the reader. One from before endings were recorded did if it was delivered. */
+fun reachedReader(state: ArticleState, ending: ArticleEnd?): Boolean = ending?.reachedReader ?: (state == ArticleState.DELIVERED)
+
+/** Whether a done article went out in an edition, as far as its row says: one from before endings were recorded counts if it was delivered. */
+fun sentInEdition(state: ArticleState, ending: ArticleEnd?): Boolean = ending == ArticleEnd.SENT || (ending == null && state == ArticleState.DELIVERED)
 
 @Entity(
     tableName = "articles",
@@ -143,6 +174,12 @@ data class ArticleEntity(
      * sync to tell the server what the reader marked read or unread here since.
      */
     @ColumnInfo(defaultValue = "0") val reportedRead: Boolean = false,
+    /**
+     * How it ended, read only while [state] is one of the done ones: an article back in an
+     * edition keeps the last, for [ArticleDao.release] to give back with its state. Null on a
+     * done one from before this was recorded, which the rows word by [state] alone.
+     */
+    val ending: ArticleEnd? = null,
     /**
      * A link post's own page, when [url] is the story it points to (see
      * [com.app.newspaperss.core.feed.LinkPosts]); null for an ordinary article.

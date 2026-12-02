@@ -72,9 +72,9 @@ class EditionDetailViewModel(
         viewModelScope.launch { editions.setStarred(articleId, starred) }
     }
 
-    /** An article's mark tapped: sent on its own, or back for an edition (see [EditionRepository.toggleSent]). */
-    fun toggleSent(articleId: Long) {
-        viewModelScope.launch { editions.toggleSent(id, articleId) }
+    /** An article's mark tapped: done on its own, or back for an edition (see [EditionRepository.toggleDone]). */
+    fun toggleDone(articleId: Long) {
+        viewModelScope.launch { editions.toggleDone(id, articleId) }
     }
 
     private val _deleted = MutableStateFlow(false)

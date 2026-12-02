@@ -51,13 +51,13 @@ class Notifier(private val context: Context) : EditionNotifier {
             },
         )
         system.createNotificationChannel(
-            NotificationChannel(EDITIONS, "Edition delivered", NotificationManager.IMPORTANCE_LOW).apply {
+            NotificationChannel(EDITIONS, "Edition sent", NotificationManager.IMPORTANCE_LOW).apply {
                 description = "Your edition was saved to your folder"
             },
         )
         system.createNotificationChannel(
             NotificationChannel(PROBLEMS, "Problems", NotificationManager.IMPORTANCE_HIGH).apply {
-                description = "An edition couldn't be made or delivered"
+                description = "An edition couldn't be made or sent"
             },
         )
         system.createNotificationChannel(
@@ -110,7 +110,7 @@ class Notifier(private val context: Context) : EditionNotifier {
     override fun editionDelivered(edition: EditionEntity, where: String) = notify(
         NotificationCompat.Builder(context, EDITIONS)
             .addExtras(bundleOf(EXTRA_EDITION to edition.id))
-            .setContentTitle("${edition.title} delivered")
+            .setContentTitle("${edition.title} sent")
             .setContentText("${summary(edition)} · saved to $where"),
     )
 

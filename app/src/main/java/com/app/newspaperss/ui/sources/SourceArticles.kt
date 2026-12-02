@@ -66,7 +66,7 @@ import com.app.newspaperss.data.SourceRepository
 import com.app.newspaperss.data.FeedSync
 import com.app.newspaperss.data.SourceKind
 import com.app.newspaperss.ui.components.ArticleRowFrame
-import com.app.newspaperss.ui.components.ReadToggle
+import com.app.newspaperss.ui.components.DoneToggle
 import com.app.newspaperss.ui.components.EpisodeLabelTag
 import com.app.newspaperss.ui.components.episodeLabel
 import com.app.newspaperss.ui.components.LocalClock
@@ -114,20 +114,20 @@ internal fun ArticlesHeading(selecting: Boolean, onSelect: () -> Unit) {
 
 /**
  * Under the last row, where a legend goes: what the marks mean, what a tap does, and why an
- * article ends up "Not picked", which the rows can't say.
+ * article ends up "Expired", which the rows can't say.
  */
 @Composable
 internal fun ListLegend(kind: SourceKind) {
-    val waits = " An article waits ${plural(FeedSync.KEEP_WAITING.toDays().toInt(), "day")} for a place, then it's not picked."
+    val waits = " An article waits ${plural(FeedSync.KEEP_WAITING.toDays().toInt(), "day")} for a place, then it expires."
     // A curated list's links expire by age like a feed's, and also past its newest few.
     val ending = when (kind) {
         SourceKind.FEED, SourceKind.TTRSS -> waits
         SourceKind.LIST -> "$waits The list keeps its newest ${FeedSync.LIST_KEEP}."
         else -> ""
     }
-    val shown = "● waiting · ✓ sent · ○ read or not picked. Tap a mark to change it, and ☆ to put an article in your next edition.$ending"
+    val shown = "● not done · ✓ sent, read or heard · ○ skipped or expired. Tap a mark to change it: ● to ✓ to ○, and back to ●. Tap ☆ to put an article in your next edition.$ending"
     // TalkBack would read the marks as "black circle" and "white star".
-    val spoken = "A dot means waiting, a tick sent, a circle read or not picked. Tap a mark to change it, and the star to put an article in your next edition.$ending"
+    val spoken = "A dot means not done, a tick sent, read or heard, a circle skipped or expired. Tap a mark to change it: done, then skipped, then not done again. Tap the star to put an article in your next edition.$ending"
     Text(
         shown,
         style = MaterialTheme.typography.bodySmall,
@@ -146,10 +146,10 @@ internal fun SelectionBar(
     chosen: List<ArticleEntity>,
     building: Boolean,
     onStar: (List<Long>, Boolean) -> Unit,
-    onMarkRead: (List<Long>) -> Unit,
+    onSkip: (List<Long>) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    // Waiting, or in an unsent edition: either can be marked read.
+    // Waiting, or in an unsent edition: either can be skipped.
     val waiting = chosen.filter { it.state == ArticleState.NEW || it.state == ArticleState.IN_EDITION }.map { it.id }
     val starrable = chosen.filter { it.state != ArticleState.IN_EDITION }
     val takeOut = starrable.isNotEmpty() && starrable.all { it.starredAt != null }
@@ -167,7 +167,7 @@ internal fun SelectionBar(
                 return@Column
             }
             val starLabel = if (takeOut) "Take out of next edition" else "Next edition"
-            val markLabel = "Mark ${waiting.size} as read"
+            val markLabel = "Skip ${waiting.size}"
             val measurer = rememberTextMeasurer()
             val labelStyle = MaterialTheme.typography.labelLarge
             BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp)) {
@@ -194,9 +194,9 @@ internal fun SelectionBar(
                 }
                 val markButton: @Composable (Modifier) -> Unit = { modifier ->
                     Button(
-                        onClick = { onMarkRead(waiting) },
+                        onClick = { onSkip(waiting) },
                         enabled = !building,
-                        modifier = modifier.heightIn(min = 48.dp).semantics { contentDescription = "Mark ${plural(waiting.size, "article")} as read" },
+                        modifier = modifier.heightIn(min = 48.dp).semantics { contentDescription = "Skip ${plural(waiting.size, "article")}" },
                     ) { Text(markLabel, textAlign = TextAlign.Center) }
                 }
                 if (sideBySide) {
@@ -219,7 +219,7 @@ internal fun SelectionBar(
 private val BUTTON_CHROME = 48.dp
 
 internal fun undoMessage(change: SourceDetailViewModel.Change): String = when (change) {
-    is SourceDetailViewModel.Change.Read -> if (change.marked.size == 1) "Marked as read" else "Marked ${change.marked.size} as read"
+    is SourceDetailViewModel.Change.Skipped -> if (change.marked.size == 1) "Skipped" else "Skipped ${change.marked.size}"
     is SourceDetailViewModel.Change.Stars -> {
         val count = change.batch.changed.size
         if (change.batch.starred) "$count in your next edition" else "$count taken out of your next edition"
@@ -230,8 +230,8 @@ internal val IdSetSaver = Saver<Set<Long>, LongArray>(save = { it.toLongArray() 
 
 /**
  * Tapping the row opens the original and changes nothing; the star beside it puts the article in
- * the next edition. Marking read is in selection mode, or the row's accessibility action. A
- * marked-read row stays where it is, so the list doesn't reflow (a full refresh on e-ink) and the
+ * the next edition. The row's mark says it's done, or skips it, as selection mode does for
+ * several. A row marked stays where it is, so the list doesn't reflow (a full refresh on e-ink) and the
  * reader keeps her place.
  *
  * @param selection whether the row is selected, or null outside selection mode. In it, a tap
@@ -245,7 +245,7 @@ internal fun RecentArticle(
     building: Boolean,
     selection: Boolean?,
     onStar: (Boolean) -> Unit,
-    onToggleRead: () -> Unit,
+    onToggleDone: () -> Unit,
     onSelect: () -> Unit,
     onStartSelecting: () -> Unit,
     /** The posts the source's articles pair with, by guid, for their episode labels. */
@@ -293,7 +293,7 @@ internal fun RecentArticle(
                     tint = if (selection) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             } else {
-                ReadToggle(title, article.state, onToggleRead)
+                DoneToggle(title, article.state, article.ending, onToggleDone)
             }
         },
         title = {
@@ -326,7 +326,7 @@ internal fun RecentArticle(
 /** A star counts unless the article is already in an unsent edition, where it can't change. */
 private fun isStarred(article: ArticleEntity) = article.starredAt != null && article.state != ArticleState.IN_EDITION
 
-/** Dimmed in the list: read, delivered or too old, so what's still to come stands out. Not if starred: it's going out again. */
+/** Dimmed in the list: done, however it ended, so what's still to come stands out. Not if starred: it's going out again. */
 internal fun looksRead(article: ArticleEntity): Boolean =
     article.state in setOf(ArticleState.SKIPPED, ArticleState.DELIVERED, ArticleState.EXPIRED) && article.starredAt == null
 

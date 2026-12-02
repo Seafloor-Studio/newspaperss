@@ -135,7 +135,7 @@ class SourcePageHeaderTest {
         assertEquals("the copy was used up, not sent from here", ArticleState.DELIVERED, runBlocking { db.articles().allForSource(b).single().state })
         assertEquals(emptyList<SentBatch>(), paper(b).sent)
 
-        runBlocking { repo.toggleRead(ids(a).single()) }
+        runBlocking { repo.toggleDone(ids(a).single()) }
         assertEquals(ArticleState.NEW, runBlocking { db.articles().allForSource(a).single().state })
         assertEquals("it still went out on Sunday", listOf(SentBatch(sunday, 1)), paper(a).sent)
     }
@@ -145,7 +145,7 @@ class SourcePageHeaderTest {
     fun theUnsentEditionsCountIsWhatsInItsBook() {
         val id = feed(articles = 2)
         unsent(ids(id))
-        runBlocking { repo.markRead(ids(id).take(1)) }
+        runBlocking { repo.skip(ids(id).take(1)) }
         assertEquals(ArticleState.SKIPPED, runBlocking { db.articles().byId(ids(id).first())!!.state })
         assertEquals(2, paper(id).unsent?.count)
     }
@@ -331,7 +331,7 @@ class SourcePageHeaderTest {
         val id = feed(articles = 3)
         show(id, until = "Article 3")
         compose.onNode(hasScrollAction()).performScrollToNode(hasText("Tap a mark to change it", substring = true))
-        assertTrue(visible("An article waits 7 days for a place, then it's not picked."))
+        assertTrue(visible("An article waits 7 days for a place, then it expires."))
         val legend = compose.onNodeWithText("Tap a mark to change it", substring = true).fetchSemanticsNode().boundsInRoot
         assertTrue("after the last row", legend.top >= compose.onNodeWithText("Article 3").fetchSemanticsNode().boundsInRoot.bottom)
 
@@ -344,6 +344,6 @@ class SourcePageHeaderTest {
         show(list, until = "A pick")
         compose.onNode(hasScrollAction()).performScrollToNode(hasText("Tap a mark to change it", substring = true))
         // Its links expire by age like a feed's, and also past its newest 12.
-        assertTrue(visible("An article waits 7 days for a place, then it's not picked. The list keeps its newest 12."))
+        assertTrue(visible("An article waits 7 days for a place, then it expires. The list keeps its newest 12."))
     }
 }

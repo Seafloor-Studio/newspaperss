@@ -63,7 +63,10 @@ import com.app.newspaperss.ui.components.ArticleRowFrame
 import com.app.newspaperss.ui.components.BUILDING_NOTE
 import com.app.newspaperss.ui.components.EpisodeLabelTag
 import com.app.newspaperss.ui.components.LocalClock
-import com.app.newspaperss.ui.components.SentToggle
+import com.app.newspaperss.ui.components.DoneToggle
+import com.app.newspaperss.ui.components.endingLine
+import com.app.newspaperss.data.reachedReader
+import com.app.newspaperss.data.sentInEdition
 import com.app.newspaperss.ui.components.StarToggle
 import com.app.newspaperss.ui.components.episodeLabel
 import com.app.newspaperss.ui.listen.ListenButton
@@ -286,7 +289,7 @@ fun EditionDetailScreen(
                     reserveStar = anyStar,
                     onOpen = if (current.file != null) { { onReadArticle(content.entry.position) } } else null,
                     editionSent = current.edition?.status == EditionStatus.DELIVERED,
-                    onToggleSent = if (articleId != null && content.state != null) { { viewModel.toggleSent(articleId) } } else null,
+                    onToggleDone = if (articleId != null && content.state != null) { { viewModel.toggleDone(articleId) } } else null,
                 )
                 HorizontalDivider()
             }
@@ -390,21 +393,29 @@ private fun ContentRow(
     reserveStar: Boolean,
     onOpen: (() -> Unit)?,
     editionSent: Boolean = false,
-    onToggleSent: (() -> Unit)? = null,
+    onToggleDone: (() -> Unit)? = null,
 ) {
     val entry = content.entry
     val state = content.state
     // Sent, or anything else that keeps it from coming back for another edition.
-    val sent = state == ArticleState.DELIVERED || state == ArticleState.SKIPPED || state == ArticleState.EXPIRED
-    // Words, not the glyph, so it isn't mistaken for the toggle beside it; past tense, since that
-    // toggle is about the next edition and may be off.
-    val details = listOfNotNull(entry.sourceTitle, minutesLabel(entry.minutes), "You starred it".takeIf { entry.starred }).joinToString(" · ")
-    // Dimmed as on a source's page, so what's left stands out; not in a sent edition, where it's every row.
-    val done = sent && !editionSent && content.starredAt == null
+    val ended = state == ArticleState.DELIVERED || state == ArticleState.SKIPPED || state == ArticleState.EXPIRED
+    val reached = state != null && ended && reachedReader(state, content.ending)
+    // In a sent edition the page already says the articles were sent; only one that wasn't says how it ended.
+    val sentWithIt = editionSent && state != null && sentInEdition(state, content.ending)
+    // "You starred it": words, not the glyph, so it isn't mistaken for the toggle beside it; past
+    // tense, since that toggle is about the next edition and may be off.
+    val details = if (state != null && ended && !sentWithIt) {
+        endingLine(state, content.ending, paidSkipped = false, sentDay = null)
+    } else {
+        listOfNotNull(entry.sourceTitle, minutesLabel(entry.minutes), "You starred it".takeIf { entry.starred }).joinToString(" · ")
+    }
+    // Dimmed as on a source's page, so what's left stands out. In a sent edition that would be
+    // every row, so there only one that didn't go to the reader with it.
+    val done = ended && !(editionSent && reached) && content.starredAt == null
     ArticleRowFrame(
         modifier = if (onOpen != null) Modifier.clickable(onClickLabel = "Read", onClick = onOpen) else Modifier,
         // A waiting one is held while an edition is being made, which may be taking it.
-        leading = if (onToggleSent != null && state != null) { { SentToggle(entry.title, state, onToggleSent, enabled = !(building && state == ArticleState.NEW)) } } else null,
+        leading = if (onToggleDone != null && state != null) { { DoneToggle(entry.title, state, content.ending, onToggleDone, enabled = !(building && state == ArticleState.NEW)) } } else null,
         title = {
             Text(
                 entry.title,

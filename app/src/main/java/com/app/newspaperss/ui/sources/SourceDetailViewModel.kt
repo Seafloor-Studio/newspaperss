@@ -144,7 +144,7 @@ class SourceDetailViewModel(
 
     /** A change the snackbar can undo in one go, however many articles it touched. */
     sealed interface Change {
-        data class Read(val marked: List<MarkedRead>) : Change
+        data class Skipped(val marked: List<MarkedRead>) : Change
         data class Stars(val batch: StarBatch) : Change
     }
 
@@ -165,14 +165,14 @@ class SourceDetailViewModel(
     }
 
     /** No Undo: tapping again undoes it. */
-    fun toggleRead(articleId: Long) {
-        viewModelScope.launch { if (repository.toggleRead(articleId) == SourceRepository.Toggled.HELD) _notice.value = HELD_NOTICE }
+    fun toggleDone(articleId: Long) {
+        viewModelScope.launch { if (repository.toggleDone(articleId) == SourceRepository.Toggled.HELD) _notice.value = HELD_NOTICE }
     }
 
-    fun markRead(articleIds: Collection<Long>) {
+    fun skip(articleIds: Collection<Long>) {
         viewModelScope.launch {
-            val batch = repository.markRead(articleIds)
-            if (batch.marked.isNotEmpty()) _undoOffer.value = UndoOffer(Change.Read(batch.marked), ++offers)
+            val batch = repository.skip(articleIds)
+            if (batch.marked.isNotEmpty()) _undoOffer.value = UndoOffer(Change.Skipped(batch.marked), ++offers)
             if (batch.heldBack > 0) _notice.value = HELD_NOTICE
         }
     }
@@ -190,7 +190,7 @@ class SourceDetailViewModel(
         undoOfferEnded(offer)
         viewModelScope.launch {
             val missed = when (val change = offer.change) {
-                is Change.Read -> change.marked.size - repository.undoMarkRead(change.marked)
+                is Change.Skipped -> change.marked.size - repository.undoSkip(change.marked)
                 is Change.Stars -> repository.undoStars(change.batch)
             }
             // Missed: an edition took them in meanwhile, or a build holds the unstarring.

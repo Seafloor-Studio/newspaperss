@@ -18,14 +18,14 @@ import java.time.Duration
 import java.time.Instant
 import java.time.LocalDate
 
-/** What "Mark as read" changed, so Undo can put it back. */
+/** What a skip or a star changed, so Undo can put it back. */
 data class MarkedRead(val articleId: Long, val starredAt: Instant?)
 
 /**
- * What a batch "Mark as read" did. [heldBack] counts waiting articles left alone because an
+ * What a batch skip did. [heldBack] counts waiting articles left alone because an
  * edition is being made.
  */
-data class MarkReadBatch(val marked: List<MarkedRead>, val heldBack: Int)
+data class SkipBatch(val marked: List<MarkedRead>, val heldBack: Int)
 
 /**
  * What a batch star or unstar changed: each article's star from before, so Undo can put it back.
@@ -189,41 +189,33 @@ class SourceRepository(private val db: AppDatabase, private val clock: Clock = C
     fun observeBuilding(): Flow<Boolean> = db.editions().observeBuilding(clock)
 
     /**
-     * Marks waiting articles, and ones in an unsent edition, as read: they never go in another
+     * Skips waiting articles, and ones in an unsent edition: they never go in another
      * edition (an unsent one's book already holds them), and a tt-rss source marks them read on the
      * server at its next sync, so Undo never has to reach the server. All or none: a build holds
-     * every one or none. Articles already read or delivered are passed over and not counted as held
-     * back.
+     * every one or none. Articles already done are passed over and not counted as held back.
      */
-    suspend fun markRead(articleIds: Collection<Long>): MarkReadBatch = db.withTransaction {
+    suspend fun skip(articleIds: Collection<Long>): SkipBatch = db.withTransaction {
         val waiting = db.articles().byIds(articleIds).filter { it.state == ArticleState.NEW || it.state == ArticleState.IN_EDITION }
-        if (waiting.isEmpty()) return@withTransaction MarkReadBatch(emptyList(), 0)
-        val changed = db.articles().markReadAll(waiting.map { it.id }, clock.instant().minus(BUILD_HOLD))
-        if (changed == 0) MarkReadBatch(emptyList(), waiting.size) else MarkReadBatch(waiting.map { MarkedRead(it.id, it.starredAt) }, 0)
+        if (waiting.isEmpty()) return@withTransaction SkipBatch(emptyList(), 0)
+        val changed = db.articles().skipAll(waiting.map { it.id }, clock.instant().minus(BUILD_HOLD))
+        if (changed == 0) SkipBatch(emptyList(), waiting.size) else SkipBatch(waiting.map { MarkedRead(it.id, it.starredAt) }, 0)
     }
 
     /**
-     * The read toggle on an article: a waiting one, or one in an unsent edition, is marked read (see
-     * [markRead]); a read, expired or delivered one goes back to waiting, or to its unsent edition,
-     * keeping any star. tt-rss hears of either at the next
-     * sync.
+     * The mark on a source's article tapped (see [stepMark]): read on the phone, then skipped,
+     * then back to waiting, or to its unsent edition, keeping any star. tt-rss hears of where it
+     * stands at the next sync.
      */
-    suspend fun toggleRead(articleId: Long): Toggled {
-        val article = db.articles().byId(articleId) ?: return Toggled.UNCHANGED
-        return when (article.state) {
-            ArticleState.NEW, ArticleState.IN_EDITION -> markRead(listOf(articleId)).let { if (it.marked.isNotEmpty()) Toggled.CHANGED else if (it.heldBack > 0) Toggled.HELD else Toggled.UNCHANGED }
-            else -> if (db.articles().markUnread(articleId, clock.instant()) > 0) Toggled.CHANGED else Toggled.UNCHANGED
-        }
-    }
+    suspend fun toggleDone(articleId: Long): Toggled = db.stepMark(articleId, clock.instant())
 
-    /** What [toggleRead] did. HELD: an edition being made holds a waiting article. */
+    /** What [toggleDone] did. HELD: an edition being made holds a waiting article. */
     enum class Toggled { CHANGED, HELD, UNCHANGED }
 
-    /** Puts a marked-read article back to waiting, with its star, unless something has moved it on since. */
-    suspend fun undoMarkRead(marked: MarkedRead): Boolean = db.articles().undoMarkRead(marked.articleId, marked.starredAt) > 0
+    /** Puts a skipped article back to waiting, with its star, unless something has moved it on since. */
+    suspend fun undoSkip(marked: MarkedRead): Boolean = db.articles().undoSkip(marked.articleId, marked.starredAt) > 0
 
-    /** Undoes a whole [markRead] batch. Returns how many came back. */
-    suspend fun undoMarkRead(marked: List<MarkedRead>): Int = db.withTransaction { marked.count { undoMarkRead(it) } }
+    /** Undoes a whole [skip] batch. Returns how many came back. */
+    suspend fun undoSkip(marked: List<MarkedRead>): Int = db.withTransaction { marked.count { undoSkip(it) } }
 
     /**
      * Stars or unstars several articles, skipping those already so and those in an unsent edition.

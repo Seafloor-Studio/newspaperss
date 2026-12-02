@@ -35,10 +35,12 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.app.newspaperss.data.ArticleEnd
 import com.app.newspaperss.data.ArticleState
+import com.app.newspaperss.data.sentInEdition
 
-/** Shown above the articles while unstarring and marking read are held; the dimmed controls alone would be a colour-only cue. */
-const val BUILDING_NOTE = "Your edition is being made. Mark as read and unstarring come back once it's ready."
+/** Shown above the articles while unstarring and marking are held; the dimmed controls alone would be a colour-only cue. */
+const val BUILDING_NOTE = "Your edition is being made. Marking articles and unstarring come back once it's ready."
 
 /** A row icon's size: it grows with the text, to 32dp at 200%, while its touch target stays 48dp. */
 @Composable
@@ -130,49 +132,35 @@ fun StarToggle(title: String, starred: Boolean, onToggle: (Boolean) -> Unit, ena
 }
 
 /**
- * The read toggle: the article's status mark, which marks a waiting article read and brings back
- * a read or delivered one. One in an unsent edition is marked read too: its book can't change,
- * but it won't come back for another edition. No outline: it would box in every row. Narrower than
- * a touch target, so as not to push the titles right; Compose widens its touch area to 48dp. While
- * a build may be writing a waiting one into its book it still takes the tap, which then says to
- * wait, rather than letting it open the article underneath.
+ * An article's mark ([statusMark]), which a tap steps round: ● to ✓ (read on the phone), ✓ to ○
+ * (skipped), ○ back to ●; one sent in an edition only between ✓ and ●. The same on a source's
+ * page and in an edition's contents. Its label says what the next tap does, since TalkBack can
+ * land on it without hearing the row. No outline: it would box in every row. Narrower than a
+ * touch target, so as not to push the titles right; Compose widens its touch area to 48dp.
+ * Held ([enabled] false), it still takes the tap, rather than letting it open the article
+ * underneath.
  */
 @Composable
-fun ReadToggle(title: String, state: ArticleState, onToggle: () -> Unit) {
-    val waiting = state == ArticleState.NEW || state == ArticleState.IN_EDITION
+fun DoneToggle(title: String, state: ArticleState, ending: ArticleEnd?, onToggle: () -> Unit, enabled: Boolean = true) {
+    val mark = statusMark(state, ending)
     // Its own node, not merged into the row's, so TalkBack can reach it apart from opening the article.
-    val toggle = Modifier
-        .clickable(interactionSource = null, indication = ripple(bounded = false, radius = 24.dp), role = Role.Button, onClick = onToggle)
-        .semantics { contentDescription = if (waiting) "Mark $title as read" else "Mark $title as unread" }
-    Box(toggle, contentAlignment = Alignment.Center) {
-        // A shape per state, not a colour, so it reads on e-ink; the words are in the line below.
-        Text(statusMark(state), style = MaterialTheme.typography.bodyLarge, softWrap = false, modifier = Modifier.clearAndSetSemantics {})
-    }
-}
-
-/**
- * An edition's article's mark, the same as on a source's page (● to come, ✓ sent, ○ read or not
- * picked), but a tap on ● marks it sent on its own, as it went out in this edition: it won't
- * come back for another. A tap on ✓ or ○ brings it back. Laid out as [ReadToggle].
- */
-@Composable
-fun SentToggle(title: String, state: ArticleState, onToggle: () -> Unit, enabled: Boolean = true) {
-    val waiting = state == ArticleState.NEW || state == ArticleState.IN_EDITION
-    // Held, it still takes the tap and does nothing, as [ReadToggle] does, rather than let it open
-    // the article underneath.
     val toggle = Modifier
         .clickable(interactionSource = null, indication = ripple(bounded = false, radius = 24.dp), role = Role.Button) { if (enabled) onToggle() }
         .semantics {
-            contentDescription = if (waiting) "Mark $title as sent" else "Mark $title as not sent"
+            contentDescription = when {
+                mark == "●" -> "Mark $title done"
+                mark == "✓" && !sentInEdition(state, ending) -> "Skip $title"
+                else -> "Mark $title not done"
+            }
+            stateDescription = when (mark) {
+                "●" -> "Not done"
+                "✓" -> "Done"
+                else -> "Skipped or expired"
+            }
             if (!enabled) disabled()
         }
     Box(toggle, contentAlignment = Alignment.Center) {
-        Text(statusMark(state), style = MaterialTheme.typography.bodyLarge, softWrap = false, modifier = Modifier.clearAndSetSemantics {})
+        // A shape per state, not a colour, so it reads on e-ink; the words are in the line below.
+        Text(mark, style = MaterialTheme.typography.bodyLarge, softWrap = false, modifier = Modifier.clearAndSetSemantics {})
     }
-}
-
-private fun statusMark(state: ArticleState) = when (state) {
-    ArticleState.NEW, ArticleState.IN_EDITION -> "●"
-    ArticleState.DELIVERED -> "✓"
-    ArticleState.SKIPPED, ArticleState.EXPIRED -> "○"
 }

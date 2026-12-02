@@ -188,7 +188,8 @@ class FeedSync(
         fun linksOf(h: TtrssHeadline, a: ArticleEntity) = listOf(h.link, a.url)
         val delivered = fetched.flatMap { (h, a) -> linksOf(h, a) }.distinct().chunked(500).flatMap { articles.deliveredAmong(it) }.toSet()
         val unreadHere = fetched.map { it.second.guid }.chunked(500).flatMap { articles.unreadGuids(source.id, it) }.toSet()
-        client.markRead(fetched.filter { (h, a) -> a.guid !in unreadHere && linksOf(h, a).any { it in delivered } }.map { it.first.id })
+        val told = toRead.map { it.guid }.toSet()
+        client.markRead(fetched.filter { (h, a) -> a.guid !in unreadHere && a.guid !in told && linksOf(h, a).any { it in delivered } }.map { it.first.id })
     }
 
     private suspend fun syncTtrss(source: SourceEntity): Int? {

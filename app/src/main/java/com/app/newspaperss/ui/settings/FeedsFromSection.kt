@@ -228,7 +228,7 @@ private fun TtrssOptions(
             Text("Sync read status with tt-rss")
             Text(
                 if (source.markReadOnServer) {
-                    "What you read or mark unread here or in tt-rss shows in both. Delivered articles count as read."
+                    "What you read or mark unread here or in tt-rss shows in both. Sent articles count as read."
                 } else {
                     "tt-rss and this app keep their own read and unread"
                 },

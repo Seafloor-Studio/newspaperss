@@ -254,14 +254,15 @@ interface ArticleDao {
 
     /**
      * Uses up other waiting copies of the articles' links, from a second feed, tt-rss or the
-     * reading list, so they aren't delivered again. A tt-rss copy is marked read on the server
-     * with the edition's own articles (see [ttrssInEdition]).
+     * reading list, so they aren't delivered again: each ended as the articles did, by [ending].
+     * A tt-rss copy is marked read on the server with the edition's own articles (see
+     * [ttrssInEdition]).
      */
     @Query(
-        """UPDATE articles SET state = 'DELIVERED' WHERE state = 'NEW'
+        """UPDATE articles SET state = 'DELIVERED', ending = :ending WHERE state = 'NEW'
            AND url IN (SELECT url FROM articles WHERE id IN (:ids) AND url != '')""",
     )
-    suspend fun deliverCopies(ids: List<Long>)
+    suspend fun deliverCopies(ids: List<Long>, ending: ArticleEnd = ArticleEnd.SENT)
 
     /**
      * Clears the stars of other copies of the articles' links, in any source: the link has just
@@ -295,7 +296,7 @@ interface ArticleDao {
      */
     @Query(
         """SELECT id, sourceId, guid, url, title, author, published, NULL AS feedHtml, discoveredAt, state, starredAt,
-           originId, originTitle, pageWords, reportedRead, viaUrl, paidOnly, paidSkipped, unreadable,
+           originId, originTitle, pageWords, reportedRead, ending, viaUrl, paidOnly, paidSkipped, unreadable,
            audioUrl, audioType, audioBytes, audioSeconds, episodeKind, episodePair
            FROM articles WHERE (state = 'NEW' OR (starredAt IS NOT NULL AND state != 'IN_EDITION')) AND unreadable IS NULL""",
     )
@@ -386,6 +387,7 @@ interface ArticleDao {
     @Query(
         """UPDATE articles SET paidOnly = 1,
                paidSkipped = CASE WHEN :skip AND state = 'NEW' AND starredAt IS NULL THEN 1 ELSE paidSkipped END,
+               ending = CASE WHEN :skip AND state = 'NEW' AND starredAt IS NULL THEN 'EXPIRED' ELSE ending END,
                state = CASE WHEN :skip AND state = 'NEW' AND starredAt IS NULL THEN 'EXPIRED' ELSE state END
            WHERE id = :id""",
     )
@@ -453,6 +455,7 @@ interface ArticleDao {
     @Query("SELECT sourceId, MAX(discoveredAt) AS lastNew FROM articles GROUP BY sourceId")
     fun observeActivity(): Flow<List<SourceActivity>>
 
+    /** [ArticleEntity.ending] stays: [release] gives one taken into an edition back with the state it had. */
     @Query("UPDATE articles SET state = :state WHERE id IN (:ids)")
     suspend fun setState(ids: List<Long>, state: ArticleState)
 
@@ -464,18 +467,28 @@ interface ArticleDao {
     @Query("UPDATE articles SET url = viaUrl, viaUrl = NULL WHERE id IN (:ids) AND viaUrl IS NOT NULL")
     suspend fun unlinkFromStory(ids: List<Long>)
 
-    @Query("UPDATE articles SET state = 'DELIVERED', starredAt = NULL WHERE id IN (:ids)")
-    suspend fun setDelivered(ids: List<Long>)
+    /**
+     * Used up, as [ending] says: sent, or finished on the phone. Not one the reader skipped, which
+     * stays skipped though its edition goes out: it was in the book, but she had said she didn't
+     * want it.
+     */
+    @Query(
+        """UPDATE articles SET state = 'DELIVERED', ending = :ending, starredAt = NULL
+           WHERE id IN (:ids) AND NOT (state = 'SKIPPED' AND ending IS 'SKIPPED')""",
+    )
+    suspend fun setDelivered(ids: List<Long>, ending: ArticleEnd = ArticleEnd.SENT)
 
     /**
      * Gives back the articles of an edition that won't be sent, in the state each had before it
-     * went in (waiting, unless it was starred from delivered, marked read or expired). They keep
-     * their stars. Not one also in another unsent edition: after a delivered edition is marked as
-     * not sent, an article starred from it may be in a newer one too.
+     * went in (waiting, unless it was starred from sent, skipped or expired), and a done one with
+     * how it ended. They keep their stars. Not one also in another unsent edition: after a
+     * delivered edition is marked as not sent, an article starred from it may be in a newer one too.
      */
     @Query(
         """UPDATE articles SET state = COALESCE(
-               (SELECT stateBefore FROM edition_articles WHERE editionId = :editionId AND articleId = articles.id), 'NEW')
+               (SELECT stateBefore FROM edition_articles WHERE editionId = :editionId AND articleId = articles.id), 'NEW'),
+               ending = CASE WHEN COALESCE((SELECT stateBefore FROM edition_articles WHERE editionId = :editionId AND articleId = articles.id), 'NEW')
+                             IN ('NEW', 'IN_EDITION') THEN NULL ELSE ending END
            WHERE state = 'IN_EDITION' AND id IN (SELECT articleId FROM edition_articles WHERE editionId = :editionId)
            AND id NOT IN (SELECT ea.articleId FROM edition_articles ea JOIN editions e ON e.id = ea.editionId
                           WHERE ea.editionId != :editionId AND ea.articleId IS NOT NULL AND e.status IN ('READY', 'BUILDING'))""",
@@ -542,40 +555,73 @@ interface ArticleDao {
         (if (starred) starAll(listOf(id), now) else unstarAll(listOf(id), now.minus(BUILD_HOLD))) > 0
 
     /**
-     * Waiting articles, and ones in an unsent edition: its book can't change, but the article
+     * Skips waiting articles, and ones in an unsent edition: its book can't change, but the article
      * won't come back for another if it's never sent. Their stars go with them. Refused during a
      * build, as for [unstarAll].
      */
     @Query(
-        """UPDATE articles SET state = 'SKIPPED', starredAt = NULL WHERE id IN (:ids) AND state IN ('NEW', 'IN_EDITION')
+        """UPDATE articles SET state = 'SKIPPED', ending = 'SKIPPED', starredAt = NULL WHERE id IN (:ids) AND state IN ('NEW', 'IN_EDITION')
            AND NOT EXISTS (SELECT 1 FROM editions WHERE status = 'BUILDING' AND createdAt > :buildingSince)""",
     )
-    suspend fun markReadAll(ids: Collection<Long>, buildingSince: Instant): Int
-
-    /** Keeps a star given since it was marked read. Back in its unsent edition, if it's in one. */
-    @Query(
-        """UPDATE articles SET state = CASE WHEN id IN ($IN_UNSENT) THEN 'IN_EDITION' ELSE 'NEW' END,
-               starredAt = COALESCE(starredAt, :starredAt) WHERE id = :id AND state = 'SKIPPED'""",
-    )
-    suspend fun undoMarkRead(id: Long, starredAt: Instant?): Int
+    suspend fun skipAll(ids: Collection<Long>, buildingSince: Instant): Int
 
     /**
-     * Back to waiting, keeping any star, or back in its unsent edition if it's in one. Found again
-     * [now], so it gets a week like a new article rather than expiring at the next sync. A
-     * delivered one was marked read on tt-rss, so the next sync marks it unread (see
+     * A done article skipped after all, by a further tap on its mark (see [stepMark]): as
+     * [skipAll] leaves a waiting one.
+     */
+    @Query("UPDATE articles SET state = 'SKIPPED', ending = 'SKIPPED', starredAt = NULL WHERE id = :id AND state IN ('DELIVERED', 'SKIPPED')")
+    suspend fun skipDone(id: Long): Int
+
+    /**
+     * The copies of an article's link that marking it done used up ([deliverCopies]) wait again.
+     * Told by their ending: any other copy marked the same way would have used this one up too.
+     */
+    @Query(
+        """UPDATE articles SET state = 'NEW', ending = NULL WHERE id != :id AND state = 'DELIVERED' AND ending = :ending
+           AND url != '' AND url = (SELECT url FROM articles WHERE id = :id)""",
+    )
+    suspend fun bringBackCopies(id: Long, ending: ArticleEnd)
+
+    /**
+     * Forgets that an article's link went out, unless it did: some copy of it is still delivered,
+     * or it was in an edition that was sent.
+     */
+    @Query(
+        """DELETE FROM delivered_urls WHERE url = (SELECT url FROM articles WHERE id = :id)
+           AND NOT EXISTS (SELECT 1 FROM articles a WHERE a.url = delivered_urls.url AND a.state = 'DELIVERED')
+           AND NOT EXISTS (SELECT 1 FROM edition_articles ea JOIN editions e ON e.id = ea.editionId JOIN articles a ON a.id = ea.articleId
+                           WHERE a.url = delivered_urls.url AND e.status = 'DELIVERED')""",
+    )
+    suspend fun forgetUnlessSent(id: Long)
+
+    /** Keeps a star given since it was skipped. Back in its unsent edition, if it's in one. */
+    @Query(
+        """UPDATE articles SET state = CASE WHEN id IN ($IN_UNSENT) THEN 'IN_EDITION' ELSE 'NEW' END, ending = NULL,
+               starredAt = COALESCE(starredAt, :starredAt) WHERE id = :id AND state = 'SKIPPED'""",
+    )
+    suspend fun undoSkip(id: Long, starredAt: Instant?): Int
+
+    /**
+     * A done article, however it ended, back to waiting, keeping any star, or back in its unsent
+     * edition if it's in one. Found again [now], so it gets a week like a new article rather than
+     * expiring at the next sync. A delivered one was marked read on tt-rss, so the next sync marks it unread (see
      * [unreportedUnread]).
      */
     @Query(
         """UPDATE articles SET state = CASE WHEN id IN ($IN_UNSENT) THEN 'IN_EDITION' ELSE 'NEW' END,
-               discoveredAt = :now, paidSkipped = 0,
+               discoveredAt = :now, paidSkipped = 0, ending = NULL,
                reportedRead = CASE WHEN state = 'DELIVERED' THEN 1 ELSE reportedRead END
            WHERE id = :id AND state IN ('SKIPPED', 'EXPIRED', 'DELIVERED')""",
     )
-    suspend fun markUnread(id: Long, now: Instant): Int
+    suspend fun markNotDone(id: Long, now: Instant): Int
 
-    /** A source's articles the reader marked read (and hasn't starred since) that the server hasn't confirmed. */
+    /**
+     * A source's done articles (not starred since) that the server hasn't confirmed as read:
+     * skipped here, or marked done on a source's page, which no worker reports as it does an
+     * edition's.
+     */
     @Query(
-        """SELECT guid, originId FROM articles WHERE sourceId = :sourceId AND state = 'SKIPPED' AND starredAt IS NULL
+        """SELECT guid, originId FROM articles WHERE sourceId = :sourceId AND state IN ('SKIPPED', 'DELIVERED') AND starredAt IS NULL
            AND reportedRead = 0 ORDER BY id LIMIT :limit""",
     )
     suspend fun unreportedRead(sourceId: Long, limit: Int): List<TtrssRef>
@@ -592,9 +638,9 @@ interface ArticleDao {
     @Query("SELECT guid, originId FROM articles WHERE sourceId = :sourceId AND guid IN (:guids) AND state IN ('SKIPPED', 'DELIVERED') AND reportedRead = 1")
     suspend fun confirmedReadAmong(sourceId: Long, guids: List<String>): List<TtrssRef>
 
-    /** Read in tt-rss since the last sync, with nothing changed here: read here too. */
+    /** Read in tt-rss since the last sync, with nothing changed here: out of the paper, as read there. */
     @Query(
-        """UPDATE articles SET state = 'SKIPPED', reportedRead = 1 WHERE sourceId = :sourceId AND guid IN (:guids)
+        """UPDATE articles SET state = 'SKIPPED', ending = 'READ_ELSEWHERE', reportedRead = 1 WHERE sourceId = :sourceId AND guid IN (:guids)
            AND state = 'NEW' AND starredAt IS NULL AND reportedRead = 0""",
     )
     suspend fun readOnServer(sourceId: Long, guids: List<String>)
@@ -605,7 +651,7 @@ interface ArticleDao {
      */
     @Query(
         """UPDATE articles SET state = CASE WHEN id IN ($IN_UNSENT) THEN 'IN_EDITION' ELSE 'NEW' END,
-               reportedRead = 0, discoveredAt = :now WHERE sourceId = :sourceId AND guid IN (:guids)
+               reportedRead = 0, discoveredAt = :now, ending = NULL WHERE sourceId = :sourceId AND guid IN (:guids)
            AND state IN ('SKIPPED', 'DELIVERED') AND reportedRead = 1""",
     )
     suspend fun unreadOnServer(sourceId: Long, guids: List<String>, now: Instant)
@@ -618,11 +664,11 @@ interface ArticleDao {
     suspend fun setReportedRead(sourceId: Long, guids: List<String>, read: Boolean = true)
 
     /** Expires one of an aggregator's feeds' unpicked articles; starred ones stay. */
-    @Query("UPDATE articles SET state = 'EXPIRED' WHERE sourceId = :sourceId AND originId = :originId AND state = 'NEW' AND starredAt IS NULL")
+    @Query("UPDATE articles SET state = 'EXPIRED', ending = 'EXPIRED' WHERE sourceId = :sourceId AND originId = :originId AND state = 'NEW' AND starredAt IS NULL")
     suspend fun expireWaitingFromFeed(sourceId: Long, originId: String)
 
     /** Expires a source's unpicked articles; starred ones are the reader's and stay. */
-    @Query("UPDATE articles SET state = 'EXPIRED' WHERE sourceId = :sourceId AND state = 'NEW' AND starredAt IS NULL")
+    @Query("UPDATE articles SET state = 'EXPIRED', ending = 'EXPIRED' WHERE sourceId = :sourceId AND state = 'NEW' AND starredAt IS NULL")
     suspend fun expireWaiting(sourceId: Long)
 
     /**
@@ -633,7 +679,7 @@ interface ArticleDao {
      * arriving for such an account are marked read by [readOnArrival].
      */
     @Query(
-        """UPDATE articles SET state = CASE WHEN sourceId IN ($MARKS_EXPIRED_READ) THEN 'SKIPPED' ELSE 'EXPIRED' END
+        """UPDATE articles SET state = CASE WHEN sourceId IN ($MARKS_EXPIRED_READ) THEN 'SKIPPED' ELSE 'EXPIRED' END, ending = 'EXPIRED'
            WHERE state = 'NEW' AND starredAt IS NULL AND discoveredAt < :before
            AND sourceId IN (SELECT id FROM sources WHERE kind != 'READING_LIST')""",
     )
@@ -647,7 +693,7 @@ interface ArticleDao {
      * a few at a time. Only new arrivals: one the reader marked unread keeps its week.
      */
     @Query(
-        """UPDATE articles SET state = 'SKIPPED' WHERE sourceId = :sourceId AND guid IN (:guids)
+        """UPDATE articles SET state = 'SKIPPED', ending = 'EXPIRED' WHERE sourceId = :sourceId AND guid IN (:guids)
            AND state = 'NEW' AND starredAt IS NULL AND published < :before""",
     )
     suspend fun readOnArrival(sourceId: Long, guids: List<String>, before: Instant)
@@ -726,7 +772,7 @@ interface ArticleDao {
      * faster than it's read stays bounded. Starred articles are the reader's and stay.
      */
     @Query(
-        """UPDATE articles SET state = 'EXPIRED' WHERE sourceId = :sourceId AND state = 'NEW' AND starredAt IS NULL
+        """UPDATE articles SET state = 'EXPIRED', ending = 'EXPIRED' WHERE sourceId = :sourceId AND state = 'NEW' AND starredAt IS NULL
            AND id NOT IN (SELECT id FROM articles WHERE sourceId = :sourceId AND state = 'NEW' AND starredAt IS NULL
                           ORDER BY discoveredAt DESC, id DESC LIMIT :keep)""",
     )
@@ -819,6 +865,8 @@ data class EditionContent(
     @Embedded val entry: EditionArticleEntity,
     /** The article's current state; null once its source has been removed. */
     val state: ArticleState?,
+    /** How it ended ([ArticleEntity.ending]), meaningful while [state] is a done one. */
+    val ending: ArticleEnd? = null,
     /** The article's current star, as against [EditionArticleEntity.starred], its star when the edition was made. */
     val starredAt: Instant? = null,
     /** Where it came from. All null once its source has been removed, as [EditionArticleEntity.articleId] is. */
@@ -953,7 +1001,7 @@ interface EditionDao {
     fun observeArticles(editionId: Long): Flow<List<EditionArticleEntity>>
 
     @Query(
-        """SELECT edition_articles.*, articles.state AS state, articles.starredAt AS starredAt, articles.episodeKind AS episodeKind,
+        """SELECT edition_articles.*, articles.state AS state, articles.ending AS ending, articles.starredAt AS starredAt, articles.episodeKind AS episodeKind,
                   pair.guid AS pair_guid, pair.title AS pair_title, pair.episodeKind AS pair_episodeKind,
                   articles.audioUrl IS NOT NULL AS hasAudio, pair.audioUrl IS NOT NULL AS pairHasAudio,
                   articles.audioSeconds AS audioSeconds, pair.audioSeconds AS pairAudioSeconds,

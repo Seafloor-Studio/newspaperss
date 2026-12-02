@@ -241,27 +241,70 @@ class SourceRepositoryTest {
     private suspend fun article(id: Long) = db.articles().byId(id)!!
 
     @Test
-    fun anArticleInAnUnsentEditionMarkedReadStaysReadWhenTheEditionIsntSent() = runTest {
+    fun anArticleInAnUnsentEditionSkippedStaysSkippedWhenTheEditionIsntSent() = runTest {
         val ids = articles("going" to ArticleState.IN_EDITION)
         val going = ids.getValue("going")
         val edition = db.editions().insert(com.app.newspaperss.data.EditionEntity(title = "Thursday", status = com.app.newspaperss.data.EditionStatus.READY))
         db.editions().insertArticles(listOf(com.app.newspaperss.data.EditionArticleEntity(editionId = edition, articleId = going, position = 0, title = "going", sourceTitle = "A", minutes = 1.0)))
 
-        assertEquals(SourceRepository.Toggled.CHANGED, repo.toggleRead(going))
-        assertEquals(ArticleState.SKIPPED, article(going).state)
-        // Marked unread again, it's back in the edition, not waiting for another.
-        assertEquals(SourceRepository.Toggled.CHANGED, repo.toggleRead(going))
-        assertEquals(ArticleState.IN_EDITION, article(going).state)
+        suspend fun ended() = article(going).let { it.state to it.ending }
+        assertEquals(SourceRepository.Toggled.CHANGED, repo.toggleDone(going))
+        assertEquals(ArticleState.DELIVERED to ArticleEnd.READ_HERE, ended())
+        assertEquals(SourceRepository.Toggled.CHANGED, repo.toggleDone(going))
+        assertEquals(ArticleState.SKIPPED to ArticleEnd.SKIPPED, ended())
+        // Marked not done again, it's back in the edition, not waiting for another.
+        assertEquals(SourceRepository.Toggled.CHANGED, repo.toggleDone(going))
+        assertEquals(ArticleState.IN_EDITION to null, ended())
 
         // Read on tt-rss, then unread there: back in the edition too.
-        repo.toggleRead(going)
+        repo.skip(listOf(going))
         db.openHelper.writableDatabase.execSQL("UPDATE articles SET reportedRead = 1 WHERE id = $going")
         db.articles().unreadOnServer(article(going).sourceId, listOf("going"), java.time.Instant.now())
         assertEquals(ArticleState.IN_EDITION, article(going).state)
 
-        repo.toggleRead(going)
+        repo.skip(listOf(going))
         db.articles().release(edition)
-        assertEquals("not sent, it doesn't come back for the next edition", ArticleState.SKIPPED, article(going).state)
+        assertEquals("not sent, it doesn't come back for the next edition", ArticleState.SKIPPED to ArticleEnd.SKIPPED, ended())
+    }
+
+    /**
+     * Not done brings back a done article that can't be skipped by a tap, sent or expired, and
+     * forgets how it ended. One read in tt-rss was only read there: a tap skips it first.
+     */
+    @Test
+    fun notDoneBringsBackASentOrExpiredArticleAndForgetsHowItEnded() = runTest {
+        val ids = articles("sent" to ArticleState.DELIVERED, "expired" to ArticleState.EXPIRED, "read there" to ArticleState.SKIPPED)
+        db.articles().setDelivered(listOf(ids.getValue("sent")), ArticleEnd.SENT)
+        db.openHelper.writableDatabase.execSQL("UPDATE articles SET ending = 'EXPIRED' WHERE guid = 'expired'")
+        db.openHelper.writableDatabase.execSQL("UPDATE articles SET ending = 'READ_ELSEWHERE' WHERE guid = 'read there'")
+        suspend fun ended(guid: String) = article(ids.getValue(guid)).let { it.state to it.ending }
+
+        ids.values.forEach { assertEquals(SourceRepository.Toggled.CHANGED, repo.toggleDone(it)) }
+
+        assertEquals(ArticleState.NEW to null, ended("sent"))
+        assertEquals(ArticleState.NEW to null, ended("expired"))
+        assertEquals(ArticleState.SKIPPED to ArticleEnd.SKIPPED, ended("read there"))
+        repo.toggleDone(ids.getValue("read there"))
+        assertEquals(ArticleState.NEW to null, ended("read there"))
+    }
+
+    /** A build may be taking a waiting article, or a done one that's starred: their marks wait. One it can't be taking doesn't. */
+    @Test
+    fun whileAnEditionIsBeingMadeAMarkWaitsOnlyForAnArticleTheBuildMayBeTaking() = runTest {
+        val ids = articles("waiting" to ArticleState.NEW, "read, starred" to ArticleState.DELIVERED, "read" to ArticleState.DELIVERED, "sent" to ArticleState.DELIVERED)
+        db.articles().setDelivered(listOf(ids.getValue("read, starred"), ids.getValue("read")), ArticleEnd.READ_HERE)
+        db.articles().setDelivered(listOf(ids.getValue("sent")), ArticleEnd.SENT)
+        repo.setStarred(ids.getValue("read, starred"), true)
+        db.editions().insert(com.app.newspaperss.data.EditionEntity(title = "Being made", status = com.app.newspaperss.data.EditionStatus.BUILDING))
+
+        assertEquals(SourceRepository.Toggled.HELD, repo.toggleDone(ids.getValue("waiting")))
+        assertEquals(SourceRepository.Toggled.HELD, repo.toggleDone(ids.getValue("read, starred")))
+        assertEquals(ArticleState.NEW, article(ids.getValue("waiting")).state)
+        assertEquals(ArticleState.DELIVERED, article(ids.getValue("read, starred")).state)
+        assertEquals(SourceRepository.Toggled.CHANGED, repo.toggleDone(ids.getValue("read")))
+        assertEquals(ArticleState.SKIPPED, article(ids.getValue("read")).state)
+        assertEquals(SourceRepository.Toggled.CHANGED, repo.toggleDone(ids.getValue("sent")))
+        assertEquals(ArticleState.NEW, article(ids.getValue("sent")).state)
     }
 
     @Test
@@ -269,17 +312,17 @@ class SourceRepositoryTest {
         val starredAt = java.time.Instant.parse("2026-09-01T08:00:00Z")
         val ids = articles("a" to ArticleState.NEW, "b" to ArticleState.NEW, "sent" to ArticleState.DELIVERED, "going" to ArticleState.IN_EDITION, starred = mapOf("b" to starredAt))
 
-        val batch = repo.markRead(ids.values)
+        val batch = repo.skip(ids.values)
 
         assertEquals(setOf(ids["a"], ids["b"], ids["going"]), batch.marked.map { it.articleId }.toSet())
         assertEquals(0, batch.heldBack)
-        assertEquals(ArticleState.SKIPPED, article(ids.getValue("b")).state)
-        assertEquals("marking read takes the star with it", null, article(ids.getValue("b")).starredAt)
+        assertEquals(ArticleState.SKIPPED to ArticleEnd.SKIPPED, article(ids.getValue("b")).let { it.state to it.ending })
+        assertEquals("skipping takes the star with it", null, article(ids.getValue("b")).starredAt)
         assertEquals(ArticleState.DELIVERED, article(ids.getValue("sent")).state)
         assertEquals(ArticleState.SKIPPED, article(ids.getValue("going")).state)
 
-        assertEquals(3, repo.undoMarkRead(batch.marked))
-        assertEquals(ArticleState.NEW, article(ids.getValue("a")).state)
+        assertEquals(3, repo.undoSkip(batch.marked))
+        assertEquals(ArticleState.NEW to null, article(ids.getValue("a")).let { it.state to it.ending })
         // In no edition any more (none was made here), it waits like the others.
         assertEquals(ArticleState.NEW, article(ids.getValue("going")).state)
         assertEquals(starredAt, article(ids.getValue("b")).starredAt)
@@ -291,7 +334,7 @@ class SourceRepositoryTest {
         val ids = articles("a" to ArticleState.NEW, "b" to ArticleState.DELIVERED, starred = mapOf("b" to java.time.Instant.now()))
         db.editions().insert(EditionEntity(title = "Being made", createdAt = java.time.Instant.now()))
 
-        val read = repo.markRead(ids.values)
+        val read = repo.skip(ids.values)
         assertEquals(emptyList<MarkedRead>(), read.marked)
         assertEquals(1, read.heldBack)
         assertEquals(ArticleState.NEW, article(ids.getValue("a")).state)

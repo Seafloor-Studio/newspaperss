@@ -15,7 +15,7 @@ import com.app.newspaperss.data.EditionArticleEntity
 import com.app.newspaperss.data.EditionEntity
 import com.app.newspaperss.data.EditionRepository
 import com.app.newspaperss.data.EditionStatus
-import com.app.newspaperss.data.MarkReadBatch
+import com.app.newspaperss.data.SkipBatch
 import com.app.newspaperss.data.PublicationEntity
 import com.app.newspaperss.data.PaidOnlyCount
 import com.app.newspaperss.data.ReadingListRepository
@@ -617,25 +617,25 @@ class EditionBuilderTest {
         source("a", "a1")
         source("b", "b1")
         editions.setStarred(idOf("b1"), true)
-        var markedDuringBuild: MarkReadBatch? = null
+        var markedDuringBuild: SkipBatch? = null
         var unstarredDuringBuild: Boolean? = null
         val meddling = ArticleContentProvider { a, _, _, _ ->
             if (a.guid == "a1") {
-                markedDuringBuild = sources.markRead(listOf(a.id))
+                markedDuringBuild = sources.skip(listOf(a.id))
                 unstarredDuringBuild = sources.setStarred(idOf("b1"), false)
             }
             ArticleContent(a.title, null, "<p>${a.title}</p>", wordCount = 200)
         }
         val built = EditionBuilder(db, meddling, tmp.root, clock, { ZoneOffset.UTC }).build(EditionSettings(maxPerSource = 5)) as BuildResult.Built
 
-        assertEquals(MarkReadBatch(emptyList(), heldBack = 1), markedDuringBuild)
+        assertEquals(SkipBatch(emptyList(), heldBack = 1), markedDuringBuild)
         assertEquals(false, unstarredDuringBuild)
         assertEquals(2, db.editions().articleIds(built.editionId).size)
         assertEquals(ArticleState.IN_EDITION, stateOf("a1"))
         assertTrue("still starred, as the edition says", starredAt("b1") != null)
 
         editions.delete(built.editionId)
-        assertEquals("allowed again once the build is over", 1, sources.markRead(listOf(idOf("a1"))).marked.size)
+        assertEquals("allowed again once the build is over", 1, sources.skip(listOf(idOf("a1"))).marked.size)
     }
 
     @Test
@@ -671,7 +671,7 @@ class EditionBuilderTest {
     @Test
     fun aStarredArticleThatWasMarkedReadIsStillMarkedReadIfItsEditionIsNeverSentAndItsUnstarred() = runTest {
         source("a", "a1")
-        sources.markRead(listOf(idOf("a1")))
+        sources.skip(listOf(idOf("a1")))
         editions.setStarred(idOf("a1"), true)
         val unsent = builder.build(EditionSettings()) as BuildResult.Built
 
@@ -731,10 +731,10 @@ class EditionBuilderTest {
     @Test
     fun anArticleMarkedReadIsNeverPickedUntilUndone() = runTest {
         source("a", "a1")
-        val marked = sources.markRead(listOf(idOf("a1"))).marked.single()
+        val marked = sources.skip(listOf(idOf("a1"))).marked.single()
         assertEquals(BuildResult.NothingNew, builder.build(EditionSettings()))
 
-        assertTrue(sources.undoMarkRead(marked))
+        assertTrue(sources.undoSkip(marked))
         assertTrue(builder.build(EditionSettings()) is BuildResult.Built)
     }
 
@@ -1170,13 +1170,13 @@ class EditionBuilderTest {
     fun anArticleMarkedReadInAnEditionThatsReleasedComesBackAsWaitingWhenMarkedUnread() = runTest {
         source("a", "a1")
         builder.build(EditionSettings())
-        sources.toggleRead(idOf("a1"))
+        sources.skip(listOf(idOf("a1")))
         assertEquals(ArticleState.SKIPPED, stateOf("a1"))
 
-        // Not sent before the next: read, it isn't taken into it.
+        // Not sent before the next: skipped, it isn't taken into it.
         builder.build(EditionSettings())
         assertEquals(ArticleState.SKIPPED, stateOf("a1"))
-        sources.toggleRead(idOf("a1"))
+        sources.toggleDone(idOf("a1"))
         assertEquals(ArticleState.NEW, stateOf("a1"))
     }
 
@@ -1463,7 +1463,7 @@ class EditionBuilderTest {
         editions.markDelivered(first.editionId)
         assertEquals(ArticleState.EXPIRED, db.articles().byId(idOf("paid"))!!.state)
 
-        db.articles().markUnread(idOf("paid"), clock.instant())
+        db.articles().markNotDone(idOf("paid"), clock.instant())
         assertEquals(0, sources.observePaidOnly(id, PublicationEntity.OWN).first().skipped)
         val next = tuned.build(EditionSettings(minutes = 600, maxPerSource = 10)) as BuildResult.Built
         assertEquals(listOf("Post paid"), editions.observeArticles(next.editionId).first().map { it.title })
