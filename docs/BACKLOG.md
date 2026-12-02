@@ -308,6 +308,15 @@ translation, so it goes to volunteers who read the language. What that needs fir
 - optionally a hosted tool such as Weblate (free for open-source projects; the repo is MIT);
 - then a call for translators in the README.
 
+### A book, a part at a time *(you asked)*
+A Project Gutenberg book as a source ([#391](https://github.com/Seafloor-Studio/newspaperss/issues/391), madCode chose to backlog it on 2 Dec). The proposal on the issue has the design, the mockups and what was measured; in short:
+- You pick a book from a short shelf, or paste a gutenberg.org link. Each edition carries the next part, about 15 minutes by default, last in the paper.
+- The next part is due only once the last one is sent, so a skipped day doesn't pile parts up.
+- The book is downloaded once, when picked. The app never searches gutenberg.org, as its robot policy asks.
+- About four PRs: the splitter, the source kind and add flow, the planner, the book's page.
+- After the done and not done marks, which its parts list shares, and after what's in First up.
+- Standard Ebooks and "a poem in each edition" would follow from the same code.
+
 ### Newsletters *(you asked)*
 Many of the writers worth reading publish as newsletters. Two routes, from easy to heavy:
 - **Their own feeds, first.** Substack (`/feed`), Ghost (`/rss/`), Buttondown (`/rss`) and beehiiv
