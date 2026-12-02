@@ -19,6 +19,7 @@ Grouped by part of the app. The tag says where each item came from: *device* (yo
   - **It isn't:** the voice reads the short post without its furniture, and the recording plays at the end. This holds even when the matching text came in an earlier edition.
   - **Both are in the edition:** the recording plays once. The short post is read without its furniture, and if nothing is left it says nothing. This replaces the audio version's special case and covers "Rule 3's silent stub" below.
   - The four kinds stay as the detector's labels; only Listen loses the special case. Rewrite the rules in `docs/research/episodes-design.md` first, then the code.
+- [ ] **Images and links inside a feed don't reach the phone itself** ([#436](https://github.com/Seafloor-Studio/newspaperss/issues/436), madCode chose (a) on 2 Dec). Refuse loopback (127.x, `::1`) and link-local (169.254.x, `fe80::`) for addresses a feed supplies, checked on each redirect too. Home-network addresses stay allowed on any port, so a feed on your own server keeps its images. Sources and tt-rss addresses the reader types stay unrestricted. Not tt-rss's rule (home addresses only on ports 80 and 443): that guards a server, where the reply can reach a feed's author; on a phone it stays on the phone.
 
 ### From the 16 Oct audit *(audit)*
 Architecture and test health, cycle 6 of the 16 Oct run. Most severe first; "checked" means read against the code, not yet reproduced.
@@ -54,7 +55,7 @@ Cycle G6. Fixed in #363 (CI) and #364 (nested JSON). Measured unless it says "re
   - **A `mailto:` link in an article opens the mail app with fields the feed chose.** You still press send, and nothing can be attached.
   - **Every shared edition is readable by the Kindle app until reboot.** Deliberate, so Send to Kindle works.
   - **`ListenService` takes any media controller.** As media apps do.
-  - **Feed images can point at local-network addresses.** As in any feed reader.
+  - **Feed images can point at home-network addresses.** As in any feed reader; loopback and link-local are refused once the item under First up is built.
   - **tt-rss in Docker uses `:latest` on purpose,** and the emulator's KOReader is F-Droid's latest.
 
 ### From the 30 Oct test audit *(audit)*
