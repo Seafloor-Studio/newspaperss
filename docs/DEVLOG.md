@@ -16,6 +16,14 @@ caught, and what got in the way. Newest first. Times are Pacific.
   3. Once it's published, tell people where readers are (r/rss, r/androidapps): F-Droid's only early exception is "proven to have some users".
 - **Also waiting on you:** on a phone, ⋮ › Save a copy… on a sent edition, saved to Downloads, then opened from Files in an e-reader app (#338). The F-Droid merge request now has a date on it: **not before late December 2026**, three months of active development from this repository's first commit (29 Sep) — the one exception in reach is "proven to have some users", so readers on the GitHub APK are what moves it earlier. `docs/RELEASING.md` has the template's requirements. Also: two weeks of episode labels in real use (report a wrong one with Send for a look), and how the recordings sound in Listen; an `episodes` label on the repo; whether the `handle-issues` skill learns about "Episode label:" issues (claude-playground). [#18](https://github.com/Seafloor-Studio/newspaperss/issues/18), a Dropbox app key (only matters for Kobo). Five rss-to-e-reader PRs (#24–#28) are open for your batch review.
 
+## Wed 2 Dec
+
+### The recurring review's agent can't reach GitHub
+- **Why:** the 21 Oct security review left it for you: the agent read issue text anyone can write, with `gh` allowed to open issues, and its `gh api …/contents/*` rule matched writes too.
+- **Built:** plain steps download the practice and list the titles of open `audit` issues; the agent reads those, with only Read, Grep, Glob, `git log`, `git diff` and a Write to one file; a second job, with no agent, opens the issue from that file as text. Only that job can write issues.
+- **Also:** the action was trading for the Claude app's token, which writes contents, pull requests and issues whatever the job allows. It now gets the job's own read-only one. And the tool list is strict (`--permission-mode default`), where the action's auto mode can pass calls the list leaves out.
+- **Checked:** actionlint and zizmor as CI runs them; the issue step on missing, empty, oversized and hostile files with a stand-in `gh`; the one-file Write rule with the local `claude`. **Not checked:** the workflow itself, which can only run from main. Start it by hand after the merge.
+
 ## Sat 31 Oct
 
 ### #409: posts for subscribers

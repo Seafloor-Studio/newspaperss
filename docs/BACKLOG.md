@@ -49,7 +49,7 @@ Cycle G6. Fixed in #363 (CI) and #364 (nested JSON). Measured unless it says "re
 - [x] **Dependency verification** *(H9)*: `gradle/verification-metadata.xml`, written again on Dependabot's PRs by a workflow
 - [ ] **Robolectric's Android jars aren't verified:** Robolectric downloads them itself, outside Gradle
 - [ ] **Old checksums stay trusted:** Gradle never drops an entry, so the file only grows; a pass that rewrites it from scratch every so often would drop versions no longer used
-- [ ] `recurring-review.yml` steers an agent that can write issues. Its spec comes from claude-playground, and it reads the bodies of open `audit` issues, which anyone can write. Its `gh api repos/madCode/claude-playground/contents/*` allowance also permits PUT and DELETE. Your call whether to narrow it to GET and to issues you opened. *(read)*
+- [x] **`recurring-review.yml`'s reach**: its agent no longer has `gh` or a token that writes. Steps fetch the spec and the titles of open `audit` issues, and a job with no agent opens the issue from the one file the agent wrote. Not run yet: a workflow can't be started from a branch, so the first run after the merge is the check
 - [ ] **Debug builds signed with their own key: the secrets** *(H5, H8)*. CI signs published debug builds with `DEBUG_KEYSTORE_BASE64` and friends once they exist, rotated from the shared key so Android 9+ takes them as an update. madCode adds them after this build has reached the testers' phones, as the morning page says.
 - Checked and left as is:
   - **A `mailto:` link in an article opens the mail app with fields the feed chose.** You still press send, and nothing can be attached.
