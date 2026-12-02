@@ -754,6 +754,37 @@ class TtrssSyncTest {
     }
 
     /**
+     * A sent article taken to not done and back to done before a sync is still one tt-rss has as
+     * read, so marking it unread there afterwards brings it back, as for any sent article.
+     */
+    @Test
+    fun aSentArticleMarkedNotDoneAndDoneAgainStillComesBackWhenMarkedUnreadInTtrss() = runTest {
+        val source = connect()
+        server.add(10, "Sent, then fiddled with", feedId = 1, feedTitle = "Example News")
+        sync.syncAll()
+        val id = db.articles().allForSource(source.id).single { it.guid == "ttrss:10" }.id
+        val editionId = editionWith(source.id, "ttrss:10")
+        tmp.newFile("sent.epub")
+        db.editions().update(db.editions().byId(editionId)!!.copy(fileName = "sent.epub"))
+        EditionRepository(db, tmp.root, Clock.fixed(now, ZoneOffset.UTC)).markDelivered(editionId)
+        assertTrue(ttrss.syncRead(editionId))
+        sync.syncAll()
+        assertEquals(listOf(10L), server.markedRead)
+
+        assertEquals(SourceRepository.Toggled.CHANGED, sources.toggleDone(id))
+        assertEquals(SourceRepository.Toggled.CHANGED, sources.toggleDone(id))
+        assertEquals(ArticleState.DELIVERED to ArticleEnd.SENT, stateOf(source, "ttrss:10") to endingOf(source, "ttrss:10"))
+        repeat(2) { sync.syncAll() }
+        assertTrue("nothing changed, so nothing told", server.markedUnread.isEmpty())
+        assertEquals(ArticleState.DELIVERED, stateOf(source, "ttrss:10"))
+
+        server.unreadThere(10)
+        sync.syncAll()
+        assertEquals("unread there, so waiting here again", ArticleState.NEW, stateOf(source, "ttrss:10"))
+        assertTrue("and left unread there", server.unread.any { it.id == 10L })
+    }
+
+    /**
      * Turning read sync on tells tt-rss nothing of the articles marked not done while it was off,
      * or just before: one of them read in tt-rss meanwhile stays read there, and counts as read here.
      */

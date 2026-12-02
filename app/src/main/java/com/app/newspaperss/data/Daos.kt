@@ -525,8 +525,17 @@ interface ArticleDao {
     @Query("UPDATE articles SET url = viaUrl, viaUrl = NULL WHERE id IN (:ids) AND viaUrl IS NOT NULL")
     suspend fun unlinkFromStory(ids: List<Long>)
 
-    /** Used up, as [ending] says: sent, or finished on the phone. */
-    @Query("UPDATE articles SET state = 'DELIVERED', ending = :ending, starredAt = NULL, usedUpBy = NULL, rememberedAt = NULL, $NOT_TOLD_UNREAD WHERE id IN (:ids)")
+    /**
+     * Used up, as [ending] says: sent, or finished on the phone. One marked done again as sent
+     * keeps what tt-rss was last known to have: nothing tells tt-rss of a sent article but its
+     * edition, so counting it as unread there would leave it never told, and a later unread made
+     * in tt-rss would go unseen.
+     */
+    @Query(
+        """UPDATE articles SET state = 'DELIVERED', ending = :ending, starredAt = NULL, usedUpBy = NULL, rememberedAt = NULL,
+           reportedRead = CASE WHEN tellUnread = 1 AND :ending != 'SENT' THEN 0 ELSE reportedRead END, tellUnread = 0
+           WHERE id IN (:ids)""",
+    )
     suspend fun setDelivered(ids: List<Long>, ending: ArticleEnd = ArticleEnd.SENT)
 
     /**
@@ -555,7 +564,7 @@ interface ArticleDao {
                (SELECT stateBefore FROM edition_articles WHERE editionId = :editionId AND articleId = articles.id), 'NEW'),
                ending = (SELECT endingBefore FROM edition_articles WHERE editionId = :editionId AND articleId = articles.id
                          AND stateBefore IN ('DELIVERED', 'SKIPPED', 'EXPIRED')),
-               usedUpBy = NULL, rememberedAt = NULL
+               usedUpBy = NULL, rememberedAt = NULL, tellUnread = 0
            WHERE state = 'IN_EDITION' AND id IN (SELECT articleId FROM edition_articles WHERE editionId = :editionId)
            AND id NOT IN (SELECT ea.articleId FROM edition_articles ea JOIN editions e ON e.id = ea.editionId
                           WHERE ea.editionId != :editionId AND ea.articleId IS NOT NULL AND e.status IN ('READY', 'BUILDING'))""",
