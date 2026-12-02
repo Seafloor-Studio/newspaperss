@@ -745,5 +745,8 @@ On a clock:
   `TtrssLiveTest` against the latest tt-rss image in Docker.
 - **Live check** (`live-check.yml`, daily): each curated list's live page.
 - **Recurring review** (`recurring-review.yml`, 1st and 15th): two
-  whole-codebase review passes, filed as issues.
+  whole-codebase review passes, filed as issues. The agent that reads the
+  tree has no access to GitHub: steps before it fetch the practice and the
+  titles of open `audit` issues, it writes one findings file, and a second
+  job with no agent opens the issue from that file.
 - **Red main** (`red-main.yml`): a failure on main files an issue.

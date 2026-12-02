@@ -49,7 +49,7 @@ Cycle G6. Fixed in #363 (CI) and #364 (nested JSON). Measured unless it says "re
 - [x] **Dependency verification** *(H9)*: `gradle/verification-metadata.xml`, written again on Dependabot's PRs by a workflow
 - [ ] **Robolectric's Android jars aren't verified:** Robolectric downloads them itself, outside Gradle
 - [ ] **Old checksums stay trusted:** Gradle never drops an entry, so the file only grows; a pass that rewrites it from scratch every so often would drop versions no longer used
-- [ ] `recurring-review.yml` steers an agent that can write issues. Its spec comes from claude-playground, and it reads the bodies of open `audit` issues, which anyone can write. Its `gh api repos/madCode/claude-playground/contents/*` allowance also permits PUT and DELETE. Your call whether to narrow it to GET and to issues you opened. *(read)*
+- [x] **`recurring-review.yml`'s reach**: its agent no longer has `gh` or a token that writes. Steps fetch the spec and the titles of open `audit` issues, and a job with no agent opens the issue from the one file the agent wrote. Not run yet: a workflow can't be started from a branch, so the first run after the merge is the check
 - [ ] **Debug builds signed with their own key: the secrets** *(H5, H8)*. CI signs published debug builds with `DEBUG_KEYSTORE_BASE64` and friends once they exist, rotated from the shared key so Android 9+ takes them as an update. madCode adds them after this build has reached the testers' phones, as the morning page says.
 - Checked and left as is:
   - **A `mailto:` link in an article opens the mail app with fields the feed chose.** You still press send, and nothing can be attached.
@@ -98,7 +98,6 @@ What each screen offers by the edition's state wasn't tested past ready and sent
 - [ ] Substack Notes when a Substack post is read from its page (PAGE mode, or an excerpt): the page shows a placeholder where the Note goes, so it vanishes. The page's data has the whole post (see `SubstackPost`); a free post could be read from there *(found in D1)*
 
 ### Delivery and schedule
-- [ ] Dropbox connection (OAuth PKCE) so Kobo delivery is automatic; waiting on an app key ([#18](https://github.com/Seafloor-Studio/newspaperss/issues/18)) *(personas)*
 - [ ] Boox: offer folder delivery into the Books folder, so editions stay in the library *(personas)*
 - [ ] Folder delivery: tt-rss marks articles read as soon as the file is saved, before Syncthing has synced; old editions pile up in the folder *(personas)*
 - [ ] Verify folder delivery and the chooser from the notification on a real device
@@ -308,6 +307,15 @@ translation, so it goes to volunteers who read the language. What that needs fir
 - optionally a hosted tool such as Weblate (free for open-source projects; the repo is MIT);
 - then a call for translators in the README.
 
+### A book, a part at a time *(you asked)*
+A Project Gutenberg book as a source ([#391](https://github.com/Seafloor-Studio/newspaperss/issues/391), madCode chose to backlog it on 2 Dec). The proposal on the issue has the design, the mockups and what was measured; in short:
+- You pick a book from a short shelf, or paste a gutenberg.org link. Each edition carries the next part, about 15 minutes by default, last in the paper.
+- The next part is due only once the last one is sent, so a skipped day doesn't pile parts up.
+- The book is downloaded once, when picked. The app never searches gutenberg.org, as its robot policy asks.
+- About four PRs: the splitter, the source kind and add flow, the planner, the book's page.
+- After the done and not done marks, which its parts list shares, and after what's in First up.
+- Standard Ebooks and "a poem in each edition" would follow from the same code.
+
 ### Newsletters *(you asked)*
 Many of the writers worth reading publish as newsletters. Two routes, from easy to heavy:
 - **Their own feeds, first.** Substack (`/feed`), Ghost (`/rss/`), Buttondown (`/rss`) and beehiiv
@@ -472,6 +480,10 @@ wherever the reader likes (Drive, Syncthing, a computer), holding everything the
 Restoring onto a phone that already has sources asks first whether to replace or merge.
 
 ### From the competitor research ([docs/research/competitors.md](research/competitors.md))
+- **Kobo through a Dropbox sign-in:** parked by madCode, 2 Dec ([#18](https://github.com/Seafloor-Studio/newspaperss/issues/18)). Hands-off Kobo
+  delivery would need the app to sign in to Dropbox (OAuth PKCE, an app key madCode registers, a stored
+  token), and nobody here has a Kobo to check the last step on. Share to Dropbox, and a folder with
+  KOReader or Calibre, already reach a Kobo. It comes back if a Kobo reader asks.
 - **Kobo through Google Drive.** Kobo syncs a "Rakuten Kobo" Drive folder natively. Drive's SAF provider
   has no folder trees, so this needs the Drive API (an OAuth client, like Dropbox's app key).
 - **Close the loop from the device:** finished on the e-reader means archived; KOReader highlights come back (see Reading notes above).
