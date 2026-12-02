@@ -92,6 +92,17 @@ class ReadingListRepositoryTest {
         assertTrue(db.articles().buildCandidates().isEmpty())
     }
 
+    /** Ticked or archived where it was saved, a link was read, but not here and not sent: its row says so. */
+    @Test
+    fun aLinkTickedOrArchivedElsewhereIsRecordedAsReadElsewhere() = runTest {
+        list.save("https://a.example/1", "Waiting here, then archived there")
+        list.import("- [x] https://a.example/1\n- [x] https://a.example/2\n- [ ] https://a.example/3\n")
+        suspend fun ended(n: Int) = byUrl("https://a.example/$n").let { it.state to it.ending }
+        assertEquals(ArticleState.DELIVERED to ArticleEnd.READ_ELSEWHERE, ended(1))
+        assertEquals(ArticleState.DELIVERED to ArticleEnd.READ_ELSEWHERE, ended(2))
+        assertEquals(ArticleState.NEW to null, ended(3))
+    }
+
     @Test
     fun importedTickedItemsDontComeBackAndExportTicksWhatWasDelivered() = runTest {
         val added = list.import("- [ ] https://a.example/1\n- [x] https://a.example/2\n- [ ] https://a.example/3\n").added

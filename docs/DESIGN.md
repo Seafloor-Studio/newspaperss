@@ -368,19 +368,36 @@ phone restarts.
   `○` "Skipped" (`SKIPPED`), which takes all of that back except the
   star, so a skip reached this way is the same as one from selection. A
   third makes it not done again: waiting, or back in its unsent edition.
+  - Skipping takes back only what that article's own `✓` did. The copies
+    it used up come back, found again now like any article marked not
+    done. Its link is forgotten only if that `✓` is what remembered it: a
+    link that went out before keeps its memory, and the day it went.
+  - A copy that another article's `✓` used up shows the same `✓`. Tapping
+    it skips that copy alone: the article you read stays read, and its
+    link stays remembered.
   - An article in an unsent edition steps round the same way: its book
-    can't change, but done or skipped it won't come back for another, and
-    if the edition is sent a skipped one stays skipped, not sent.
+    can't change, but done or skipped it won't come back for another.
+  - If the edition is then sent, a skipped article in it stays skipped
+    (`○`), not sent, and so does a waiting copy of its link in another
+    source. Its link is remembered, since the book carried it. Tapping it
+    back to `●` afterwards (or an Undo that lands after the send) is asking
+    for it: it waits again and can go out again.
   - One that was sent in an edition only goes between `✓` and `●`: what
-    went to the e-reader was never skipped. So do expired ones, between
-    `○` and `●`. One read in tt-rss can be skipped.
+    went to the e-reader was never skipped. Tapped back to `✓`, it says
+    "Sent" again with the day it went, however it's marked done: by its
+    mark, or by reading or hearing it to the end. So do expired ones go
+    between `○` and `●`. One read in tt-rss can be skipped.
   - Not done, it waits its turn with the others, unlike ★, which
     puts it in the next edition. It counts as found again, so it gets a week
     before it expires.
   - A batch skipped from selection has one Undo.
 - **How it ended** is kept with each done article: sent, read on the
-  phone, heard on the phone, read in tt-rss, skipped or expired. Bringing
-  it back clears it. Articles done before the app recorded this say what
+  phone, heard on the phone, read elsewhere, skipped or expired. Read
+  elsewhere is "Read in tt-rss" for a tt-rss article, and "Read
+  elsewhere" for an imported link that was ticked or archived where it
+  was saved. Bringing it back clears it. An article starred from done
+  and taken into an edition gets it back with its state if that edition
+  is never sent. Articles done before the app recorded this say what
   can still be told: one that was in a sent edition says "Sent", one
   finished in an edition never sent says "Read on phone", and one that
   was skipped, read in tt-rss or expired as read says "Skipped or read
@@ -403,7 +420,8 @@ phone restarts.
   read on the server a couple of minutes or more after delivery (and unread
   again if the edition is marked as not sent), so a send to the wrong app,
   marked as not sent straight away, usually never reaches tt-rss. A sync in
-  those minutes still marks a delivered link read. One category can be taken instead of all unread,
+  those minutes marks it read only if tt-rss still offers it among its
+  feed's newest five unread. One category can be taken instead of all unread,
   chosen in Settings › Where your feeds live; a new account starts
   with all.
   - **Starred in tt-rss goes in the paper** (off by default): what you star
@@ -432,6 +450,14 @@ phone restarts.
     - Changes made here go out first and are read back from tt-rss; only
       what it confirms counts as done. Where a mark stands at the sync is
       what counts: a change of mind before it never reaches tt-rss.
+    - A sync tells tt-rss of what was marked on the phone: read or heard
+      there. Sent articles are left to the marking that follows their
+      edition, so Mark as not sent keeps its couple of minutes; articles
+      sent before the app recorded endings aren't told at all, so turning
+      read sync on doesn't mark years of them read.
+    - An article tt-rss can't be asked about (its feed unsubscribed
+      there, going by the last feed list) isn't told: it could never be
+      confirmed, and would be told again at every sync.
     - Read in tt-rss while waiting here: done here too, so it stays out of
       the paper. Not if it's starred here (a star is deliberate; a read in
       tt-rss may just be opening it), nor if it's in an unsent edition.
@@ -709,18 +735,21 @@ whose Kindle and KOReader answers ask for more on the same page).
   stands out; in a sent one, where nearly every row is `✓`, only a `○`
   one is. A waiting
   article (its edition let go) can't be marked while an edition is being
-  made, which may be taking it. The app marks an article done this way
+  made, which may be taking it: the tap says so ("Your edition is being
+  made, so nothing was changed…"), as on a source's page. The app marks an article done this way
   itself when it's finished on the phone: Listen plays it to its end (not
   ⏭, and not when the voice couldn't say a line of it), which makes it
   "Heard on phone", or its "Next" line
   is followed in the article view, "Read on phone". The last article has no
   "Next" line, so
   it ends in **Done** in its place, which says "Done ✓"
-  once it is. Never the other way: going back to one doesn't
-  bring it back. tt-rss hears about only the article tapped, so a read
+  once it has reached you. One you skipped hasn't: it still offers
+  **Done**, and tapping that, following "Next" or hearing it through
+  makes it read or heard on the phone after all. Never the other way:
+  going back to one doesn't bring it back. tt-rss hears about only the article tapped, so a read
   or unread made there since the last sync stays. Sending the edition
   makes every article in it "Sent", those done on their own included, but
-  not one you skipped. Marking a whole sent
+  not one you skipped (see section 7). Marking a whole sent
   edition as not sent brings back all the articles that went with it.
 - **Episode labels** (debug builds): a post the episode detector judged to be
   more than an article says so under its title, in an edition's contents and a
@@ -1094,7 +1123,8 @@ whose Kindle and KOReader answers ask for more on the same page).
   links just say "Waiting"), "In your next edition" (starred; "Starred,
   source paused" while paused), "In Thursday's edition", "Sent Wednesday"
   (when its link last went out), "Read on phone", "Heard on phone", "Read
-  in tt-rss", "Skipped", "Expired" (it waited a
+  in tt-rss" ("Read elsewhere" for an imported link ticked where it was
+  saved), "Skipped", "Expired" (it waited a
   week, or the list moved on), or "Skipped: nothing free".
   - **Select** (or pressing and holding a row) enters selection mode:
     checkboxes take the status marks' place, the top bar says "N

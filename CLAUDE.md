@@ -105,15 +105,18 @@ Nothing from the Claude GitHub App needs this: its author already says so.
 
 A comment is for what the code can't say itself: **why** it is written
 this way (a constraint, a trade-off, what goes wrong with the obvious
-alternative), **the non-obvious** (a gotcha, an invariant, a surprising
-dependency), or **a summary of complex code**. Not restating the code, and
-not history ("used to", "since the rewrite"): that belongs in the PR or the
-commit message. Public API KDoc stays accurate when signatures change.
+alternative, with a link to the upstream issue when there is one), **the
+non-obvious** (a gotcha, an invariant, a surprising dependency), or **a
+summary of complex code**. Not restating the code, and not history ("used
+to", "since the rewrite"): that belongs in the PR or the commit message. A
+consequence is fine; a changelog is not. One comment above a block that
+shares a reason, not one per line; usually a line or two. Public API KDoc
+stays accurate when signatures change.
 
 ## Tests
 
 A test should be able to catch a plausible regression. Test behaviour, not
-structure. Don't feed code inputs it can never receive, or write a test
+structure, end to end where you can. Don't feed code inputs it can never receive, or write a test
 only to lift coverage. A test that waits for the screen, the database or a
 worker waits for the condition (`idleUntil`), not a fixed time or a short
 deadline. When a change has no behaviour to test, say so in the PR instead
@@ -133,7 +136,8 @@ Docs are for people: keep them readable, current and short.
 - Every few cycles, a documentation pass: check the docs against the code,
   fix what's stale, cut what's grown long or become history. DESIGN.md says
   how the app works now; plans go in BACKLOG.md, history in DEVLOG.md and
-  the PRs.
+  the PRs. The pass also compares this file's shared sections with
+  claude-playground's and brings across what has changed in either.
 - Plain words over jargon, short sections, one idea per bullet.
 
 ## Pull requests
@@ -155,14 +159,16 @@ review the diff. Point it at the risky parts:
   dialogs, typed text, and actions that must happen once.
   `StateRestorationTester` tests the last in Compose.
 - Feeds, pages and links as untrusted input: a hostile feed, a link that
-  isn't to the web.
+  isn't to the web, a huge or hostile document, a slow regex.
 - Other locales: non-Latin digits, international domain names, pages in
   older encodings.
-- E-ink, accessibility, and e-reader firmware that lacks standard
-  Android screens.
+- Accessibility: TalkBack labels and headings, large text, touch targets.
+- E-ink, and e-reader firmware that lacks standard Android screens.
 
 Ask for concrete findings only: file:line and a failure scenario, most
-severe first, no edits. Ask for bugs and gaps against what the change is
+severe first, no edits. For logic over input (a parser, a regex, the
+extractor), ask the reviewer to run it on real inputs in a small harness,
+not only read it: that is what finds the misses and false positives. Ask for bugs and gaps against what the change is
 for, not style or what might be nice: a reviewer asked for gaps finds some,
 and chasing every one adds code nobody needed. Verify each finding before acting on it, and say
 in the PR what the review found and what was fixed or deliberately left.

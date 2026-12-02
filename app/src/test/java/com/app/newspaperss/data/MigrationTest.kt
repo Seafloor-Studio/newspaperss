@@ -521,11 +521,14 @@ class MigrationTest {
             article(6, "NEW")
             article(7, "IN_EDITION")
             article(8, "DELIVERED") // sent, then given back by an edition that took it starred and was let go
+            article(9, "DELIVERED") // finished on the phone in an edition later let go unsent: only in that one
             db.execSQL("INSERT INTO editions (id, title, createdAt, status, articleCount, minutes) VALUES (1, 'Monday', 0, 'DELIVERED', 2, 6.0), (2, 'Tuesday', 0, 'READY', 2, 6.0), (3, 'Sunday', 0, 'FAILED', 1, 3.0)")
             db.execSQL(
                 "INSERT INTO edition_articles (id, editionId, articleId, position, title, sourceTitle, minutes, starred) VALUES " +
                     "(1, 1, 1, 0, 'Article 1', 'A', 3.0, 0), (2, 2, 2, 0, 'Article 2', 'A', 3.0, 0), (3, 2, 7, 1, 'Article 7', 'A', 3.0, 0), " +
-                    "(4, 1, 8, 1, 'Article 8', 'A', 3.0, 0), (5, 3, 8, 0, 'Article 8', 'A', 3.0, 1)",
+                    "(4, 1, 8, 1, 'Article 8', 'A', 3.0, 0), (5, 3, 8, 0, 'Article 8', 'A', 3.0, 1), (6, 3, 9, 1, 'Article 9', 'A', 3.0, 0), " +
+                    // Its source was removed since: a null among the ids mustn't decide for every other article.
+                    "(7, 1, NULL, 2, 'Removed', 'Gone', 3.0, 0)",
             )
         }
         helper.runMigrationsAndValidate(DB, 20, true, AppDatabase.MIGRATION_19_20).use { db ->
@@ -535,7 +538,7 @@ class MigrationTest {
                     listOf(
                         Triple(1, "DELIVERED", "SENT"), Triple(2, "DELIVERED", "READ_HERE"), Triple(3, "DELIVERED", "SENT"),
                         Triple(4, "SKIPPED", null), Triple(5, "EXPIRED", null), Triple(6, "NEW", null), Triple(7, "IN_EDITION", null),
-                        Triple(8, "DELIVERED", "SENT"),
+                        Triple(8, "DELIVERED", "SENT"), Triple(9, "DELIVERED", "READ_HERE"),
                     ),
                     rows,
                 )

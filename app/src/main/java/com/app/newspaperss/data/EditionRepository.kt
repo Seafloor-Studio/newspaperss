@@ -97,39 +97,45 @@ class EditionRepository(
      * for the next. A waiting one (its edition let go unsent) isn't marked while an edition is
      * being made, which may be taking it.
      *
-     * @param onlyMark marks a not-done one done, as [ending] says, and changes nothing else.
-     * @return whether it changed.
+     * @param onlyMark marks one that hasn't reached the reader (not done, skipped or expired)
+     *   done, as [ending] says, and changes nothing else.
+     * @return what the tap did; HELD when an edition being made holds the article.
      */
-    suspend fun toggleDone(editionId: Long, articleId: Long, onlyMark: Boolean = false, ending: ArticleEnd = ArticleEnd.READ_HERE): Boolean {
-        val changed = db.withTransaction {
-            if (articleId !in db.editions().articleIds(editionId)) return@withTransaction false
-            if (!onlyMark) return@withTransaction db.stepMark(articleId, clock.instant()) == SourceRepository.Toggled.CHANGED
-            val article = db.articles().byId(articleId) ?: return@withTransaction false
-            if (article.state == ArticleState.NEW && db.editions().buildingSince(clock.instant().minus(BUILD_HOLD))) return@withTransaction false
-            if (article.state != ArticleState.NEW && article.state != ArticleState.IN_EDITION) return@withTransaction false
-            db.useUp(listOf(articleId), clock.instant(), ending)
-            true
+    suspend fun toggleDone(editionId: Long, articleId: Long, onlyMark: Boolean = false, ending: ArticleEnd = ArticleEnd.READ_HERE): SourceRepository.Toggled {
+        val toggled = db.withTransaction {
+            if (articleId !in db.editions().articleIds(editionId)) return@withTransaction SourceRepository.Toggled.UNCHANGED
+            if (!onlyMark) return@withTransaction db.stepMark(articleId, clock.instant())
+            val article = db.articles().byId(articleId) ?: return@withTransaction SourceRepository.Toggled.UNCHANGED
+            val notDone = article.state == ArticleState.NEW || article.state == ArticleState.IN_EDITION
+            if (!notDone && reachedReader(article.state, article.ending)) return@withTransaction SourceRepository.Toggled.UNCHANGED
+            // What a build may be taking: a waiting one, or a skipped or expired one starred since.
+            val candidate = article.state == ArticleState.NEW || (!notDone && article.starredAt != null)
+            if (candidate && db.editions().buildingSince(clock.instant().minus(BUILD_HOLD))) return@withTransaction SourceRepository.Toggled.HELD
+            db.markDone(article, clock.instant(), ending)
+            SourceRepository.Toggled.CHANGED
         }
+        val changed = toggled == SourceRepository.Toggled.CHANGED
         // A plain feed's article too: sending it may have used up a tt-rss copy of its link.
-        if (!changed || db.articles().ttrssArticle(articleId) == null && db.articles().ttrssSentWithLink(articleId).isEmpty()) return changed
+        if (!changed || db.articles().ttrssArticle(articleId) == null && db.articles().ttrssSentWithLink(articleId).isEmpty()) return toggled
         try {
             onTtrssArticleChanged(articleId)
         } catch (e: Exception) {
             // Changed either way; tt-rss catches up at its next sync.
             Log.w(TAG, "Couldn't schedule marking a tt-rss article: ${e.javaClass.name}")
         }
-        return changed
+        return toggled
     }
 
     /**
      * The article at [position] read to its end on the phone ("Next" followed), or with [heard]
-     * heard through in Listen: done on its own, as [toggleDone] does, unless it's done already.
-     * Never the other way: reading it again doesn't bring it back.
+     * heard through in Listen: done on its own, as [toggleDone] does, unless it reached the reader
+     * already. A skipped or expired one did after all. Never the other way: reading it again
+     * doesn't bring it back.
      */
     suspend fun markFinished(editionId: Long, position: Int, heard: Boolean = false): Boolean {
         val articleId = db.editions().articleIdAt(editionId, position) ?: return false
         // Decided in toggleDone's transaction: Listen and a "Next" tap can finish the same article at once.
-        return toggleDone(editionId, articleId, onlyMark = true, ending = if (heard) ArticleEnd.HEARD_HERE else ArticleEnd.READ_HERE)
+        return toggleDone(editionId, articleId, onlyMark = true, ending = if (heard) ArticleEnd.HEARD_HERE else ArticleEnd.READ_HERE) == SourceRepository.Toggled.CHANGED
     }
 
     private suspend fun delivered(id: Long) = db.editions().byId(id)?.status == EditionStatus.DELIVERED
@@ -157,7 +163,7 @@ class EditionRepository(
             val articleIds = db.editions().articleIds(id)
             // One instant for both: marking it as not sent finds the links it remembered by it.
             val now = clock.instant()
-            db.useUp(articleIds, now, ArticleEnd.SENT)
+            db.sendOut(articleIds, now)
             db.editions().update(edition.copy(status = EditionStatus.DELIVERED, deliveredAt = now, error = null))
             edition.deliveredAt == null
         } ?: return

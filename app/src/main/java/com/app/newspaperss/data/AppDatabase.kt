@@ -326,6 +326,9 @@ abstract class AppDatabase : RoomDatabase() {
         val MIGRATION_19_20 = object : Migration(19, 20) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 db.execSQL("ALTER TABLE articles ADD COLUMN ending TEXT")
+                db.execSQL("ALTER TABLE articles ADD COLUMN usedUpBy INTEGER")
+                db.execSQL("ALTER TABLE articles ADD COLUMN rememberedAt INTEGER")
+                db.execSQL("ALTER TABLE edition_articles ADD COLUMN endingBefore TEXT")
                 // What the rows already tell apart. A delivered article in an edition that was
                 // never sent was finished on the phone; one in no edition at all is a copy of a
                 // sent link, an imported link ticked as done, or from an edition since deleted.

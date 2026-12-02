@@ -506,6 +506,7 @@ erDiagram
         string title "copied"
         string sourceTitle "copied"
         enum stateBefore
+        enum endingBefore
     }
     delivered_urls {
         string url PK
@@ -565,9 +566,15 @@ a done one ended, and so which mark its row shows: `SENT`, `READ_HERE`,
 `ArticleMarks.kt`), the same on a source's page and in an edition. It's null on an article done before version 20
 of the database, which the rows word by its state alone.
 
+Marking one done (`markDone`) uses up the waiting copies of its link, each
+noted with the article that did it (`usedUpBy`), and remembers the link in
+`delivered_urls` if nothing had, noting when (`rememberedAt`). Skipping it
+takes back exactly those: the copies it used up, and a memory it made.
+
 A starred `DELIVERED`, `SKIPPED` or `EXPIRED` article is a candidate too,
 so it can go straight to `IN_EDITION`; if that edition is never sent, it
-returns to the state saved in `edition_articles.stateBefore`.
+returns to the state saved in `edition_articles.stateBefore`, ended as
+`endingBefore` says.
 
 An edition's `status` is `BUILDING`, then `READY` or `FAILED` (with
 nothing new, the row is deleted instead); `READY`
@@ -745,5 +752,8 @@ On a clock:
   `TtrssLiveTest` against the latest tt-rss image in Docker.
 - **Live check** (`live-check.yml`, daily): each curated list's live page.
 - **Recurring review** (`recurring-review.yml`, 1st and 15th): two
-  whole-codebase review passes, filed as issues.
+  whole-codebase review passes, filed as issues. The agent that reads the
+  tree has no access to GitHub: steps before it fetch the practice and the
+  titles of open `audit` issues, it writes one findings file, and a second
+  job with no agent opens the issue from that file.
 - **Red main** (`red-main.yml`): a failure on main files an issue.

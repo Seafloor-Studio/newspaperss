@@ -7,6 +7,7 @@ import com.app.newspaperss.core.extract.ContentMode
 import com.app.newspaperss.core.extract.FullTextEvidence
 import com.app.newspaperss.testutil.DbRule
 import com.app.newspaperss.testutil.TestApp
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -286,6 +287,121 @@ class SourceRepositoryTest {
         assertEquals(ArticleState.SKIPPED to ArticleEnd.SKIPPED, ended("read there"))
         repo.toggleDone(ids.getValue("read there"))
         assertEquals(ArticleState.NEW to null, ended("read there"))
+    }
+
+    /** The same link waiting in two feeds: [marked] is the one she will tap, [copy] the other feed's. */
+    private suspend fun aLinkInTwoFeeds(): Pair<Long, Long> {
+        val a = repo.addFeed("https://a.example/feed", "A")
+        val b = repo.addFeed("https://b.example/feed", "B")
+        val marked = db.articles().insertIgnoring(ArticleEntity(sourceId = a, guid = "a1", url = "https://story.example/1", title = "The story"))
+        val copy = db.articles().insertIgnoring(ArticleEntity(sourceId = b, guid = "b1", url = "https://story.example/1", title = "The story, again"))
+        return marked to copy
+    }
+
+    private suspend fun ended(id: Long) = article(id).let { it.state to it.ending }
+
+    private suspend fun remembered(url: String = "https://story.example/1") = db.articles().deliveredAmong(listOf(url)).isNotEmpty()
+
+    /**
+     * Done uses the link's other copy up with it. A tap on that copy's mark skips the copy and
+     * nothing else: the article she did read stays read, and its link stays remembered, so it
+     * can't go out again.
+     */
+    @Test
+    fun skippingACopyAnotherMarkUsedUpLeavesTheOneThatWasReadAlone() = runTest {
+        val (marked, copy) = aLinkInTwoFeeds()
+        repo.toggleDone(marked)
+        assertEquals(ArticleState.DELIVERED to ArticleEnd.READ_HERE, ended(copy))
+
+        assertEquals(SourceRepository.Toggled.CHANGED, repo.toggleDone(copy))
+
+        assertEquals(ArticleState.SKIPPED to ArticleEnd.SKIPPED, ended(copy))
+        assertEquals("the one she read", ArticleState.DELIVERED to ArticleEnd.READ_HERE, ended(marked))
+        assertTrue("still remembered, while the one that was read is done", remembered())
+
+        // Skipping the one she marked takes its own mark back: the copy she skipped herself stays skipped.
+        repo.toggleDone(marked)
+        assertEquals(ArticleState.SKIPPED to ArticleEnd.SKIPPED, ended(marked))
+        assertEquals(ArticleState.SKIPPED to ArticleEnd.SKIPPED, ended(copy))
+        assertFalse("nothing of the link is done any more", remembered())
+    }
+
+    /**
+     * Skipping the one that was marked brings back the copies its mark used up, as marking
+     * one not done does: found again now, so it doesn't expire at the next sync, and back in an
+     * unsent edition that lists it. A copy marked done itself since is hers, and stays.
+     */
+    @Test
+    fun skippingTheOneMarkedBringsBackOnlyTheCopiesItUsedUpTheWayNotDoneDoes() = runTest {
+        val later = java.time.Instant.parse("2026-10-05T09:00:00Z")
+        val repo = SourceRepository(db, java.time.Clock.fixed(later, java.time.ZoneOffset.UTC))
+        val (marked, copy) = aLinkInTwoFeeds()
+        val c = repo.addFeed("https://c.example/feed", "C")
+        val listed = db.articles().insertIgnoring(ArticleEntity(sourceId = c, guid = "c1", url = "https://story.example/1", title = "Listed in an unsent edition"))
+        val own = db.articles().insertIgnoring(ArticleEntity(sourceId = c, guid = "c2", url = "https://story.example/1", title = "Marked itself"))
+        // Waiting though an unsent edition lists it: brought back from a sent edition that was then marked as not sent.
+        val edition = db.editions().insert(EditionEntity(title = "Thursday", status = EditionStatus.READY))
+        db.editions().insertArticles(listOf(EditionArticleEntity(editionId = edition, articleId = listed, position = 0, title = "Listed", sourceTitle = "C", minutes = 1.0)))
+        repo.toggleDone(marked)
+        assertEquals(listOf(ArticleState.DELIVERED, ArticleState.DELIVERED, ArticleState.DELIVERED), listOf(copy, listed, own).map { article(it).state })
+        // Round to not done and done again: this one she marked herself.
+        repeat(3) { repo.toggleDone(own) }
+        assertEquals(ArticleState.DELIVERED to ArticleEnd.READ_HERE, ended(own))
+
+        repo.toggleDone(marked)
+
+        assertEquals(ArticleState.SKIPPED to ArticleEnd.SKIPPED, ended(marked))
+        assertEquals(ArticleState.NEW to null, ended(copy))
+        assertEquals("found again now", later, article(copy).discoveredAt)
+        assertEquals("back in the edition that lists it", ArticleState.IN_EDITION, article(listed).state)
+        assertEquals("marked itself, it stays read", ArticleState.DELIVERED to ArticleEnd.READ_HERE, ended(own))
+        assertTrue("and so its link stays remembered", remembered())
+    }
+
+    /**
+     * Done and then skipped forgets a link only if that done is what remembered it. One
+     * remembered before (sent in an edition since deleted, read in a feed moved to tt-rss) keeps
+     * its memory, and the day it went out.
+     */
+    @Test
+    fun skippingByWayOfDoneKeepsALinkThatWasRememberedBefore() = runTest {
+        val wentOut = java.time.Instant.parse("2026-09-01T08:00:00Z")
+        val ids = articles("back again" to ArticleState.NEW, "fresh" to ArticleState.NEW)
+        val (again, fresh) = ids.getValue("back again") to ids.getValue("fresh")
+        db.articles().rememberDelivered(listOf(again), wentOut)
+        suspend fun wentOutAt(guid: String) = db.articles().observeHistory(article(ids.getValue(guid)).sourceId).first().singleOrNull { it.articleId == ids.getValue(guid) }?.sentAt
+
+        repo.toggleDone(again)
+        repo.toggleDone(fresh)
+        assertEquals("done doesn't move the day it went out", wentOut, wentOutAt("back again"))
+        repo.toggleDone(again)
+        repo.toggleDone(fresh)
+
+        assertEquals(listOf(ArticleState.SKIPPED, ArticleState.SKIPPED), listOf(again, fresh).map { article(it).state })
+        assertTrue("remembered before the mark, it stays", remembered("https://a.example/back again"))
+        assertFalse("remembered by the mark, it goes with it", remembered("https://a.example/fresh"))
+    }
+
+    /**
+     * An article starred from done and taken into an edition gets back how it had ended when the
+     * edition is let go, whatever was done to it in the edition meanwhile.
+     */
+    @Test
+    fun anArticleGivenBackByAnEditionEndsAsItHadBeforeWhateverHappenedInIt() = runTest {
+        val ids = articles("sent before" to ArticleState.IN_EDITION)
+        val id = ids.getValue("sent before")
+        val edition = db.editions().insert(EditionEntity(title = "Thursday", status = EditionStatus.READY))
+        db.editions().insertArticles(
+            listOf(EditionArticleEntity(editionId = edition, articleId = id, position = 0, title = "x", sourceTitle = "A", minutes = 1.0, starred = true, stateBefore = ArticleState.DELIVERED, endingBefore = ArticleEnd.SENT)),
+        )
+        // Skipped in the edition and brought back by Undo, then round by its mark.
+        assertEquals(1, repo.undoSkip(repo.skip(listOf(id)).marked))
+        repeat(3) { repo.toggleDone(id) }
+        assertEquals(ArticleState.IN_EDITION, article(id).state)
+
+        db.articles().release(edition)
+
+        assertEquals(ArticleState.DELIVERED to ArticleEnd.SENT, ended(id))
     }
 
     /** A build may be taking a waiting article, or a done one that's starred: their marks wait. One it can't be taking doesn't. */

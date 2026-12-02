@@ -9,6 +9,7 @@ import com.app.newspaperss.core.extract.ArticleExtractor
 import com.app.newspaperss.core.extract.ContentMode
 import com.app.newspaperss.core.edition.Reflection
 import com.app.newspaperss.testutil.FakeHttp
+import com.app.newspaperss.data.ArticleEnd
 import com.app.newspaperss.data.ArticleEntity
 import com.app.newspaperss.data.ArticleState
 import com.app.newspaperss.data.EditionArticleEntity
@@ -610,6 +611,23 @@ class EditionBuilderTest {
         assertEquals(ArticleState.DELIVERED, stateOf("b-copy"))
         assertEquals(null, starredAt("b-copy"))
         assertEquals(BuildResult.NothingNew, builder.build(EditionSettings()))
+    }
+
+    /** A sent article starred again goes in the next edition; if that one is never sent, it's sent as before, not just "done". */
+    @Test
+    fun anArticleStarredFromSentIsSentAgainOnceItsNewEditionIsLetGo() = runTest {
+        source("a", "a1")
+        val first = builder.build(EditionSettings()) as BuildResult.Built
+        editions.markDelivered(first.editionId)
+        editions.setStarred(idOf("a1"), true)
+        val second = builder.build(EditionSettings()) as BuildResult.Built
+        assertEquals(ArticleState.IN_EDITION, stateOf("a1"))
+        // Skipped in it and put back: what's done to it there doesn't change how it had ended.
+        assertEquals(1, sources.undoSkip(sources.skip(listOf(idOf("a1"))).marked))
+
+        editions.delete(second.editionId)
+
+        assertEquals(ArticleState.DELIVERED to ArticleEnd.SENT, db.articles().byId(idOf("a1"))!!.let { it.state to it.ending })
     }
 
     @Test

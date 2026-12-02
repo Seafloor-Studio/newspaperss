@@ -82,8 +82,17 @@ class HistoryLineTest {
         assertEquals("Skipped", line(article(ArticleState.SKIPPED).copy(ending = ArticleEnd.SKIPPED)))
         assertEquals("expired for an account that marks those read", "Expired", line(article(ArticleState.SKIPPED).copy(ending = ArticleEnd.EXPIRED)))
         assertEquals("Expired", line(article(ArticleState.EXPIRED).copy(ending = ArticleEnd.EXPIRED)))
-        assertEquals("Read in tt-rss", line(article(ArticleState.SKIPPED).copy(ending = ArticleEnd.READ_ELSEWHERE)))
         assertEquals("a paid post that let in, then got old", "Expired", line(article(ArticleState.EXPIRED).copy(paidOnly = true)))
+    }
+
+    /** Read elsewhere is "in tt-rss" only for a tt-rss article: an imported link was ticked wherever it was saved. */
+    @Test
+    fun oneReadElsewhereNamesTtrssOnlyWhenItCameFromThere() {
+        val readThere = article(ArticleState.SKIPPED).copy(ending = ArticleEnd.READ_ELSEWHERE)
+        val ticked = article(ArticleState.DELIVERED).copy(ending = ArticleEnd.READ_ELSEWHERE)
+        assertEquals("Read in tt-rss", historyLine(readThere, null, expires = true, fromTtrss = true, now = now))
+        assertEquals("Read elsewhere", line(ticked, expires = false))
+        assertEquals("✓", statusMark(ticked.state, ticked.ending))
     }
 
     /** Done before endings were recorded: a skipped one may have been read in tt-rss, and can't say which. */

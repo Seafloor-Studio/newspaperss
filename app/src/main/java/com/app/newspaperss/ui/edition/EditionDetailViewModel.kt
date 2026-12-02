@@ -10,6 +10,8 @@ import com.app.newspaperss.data.EditionContent
 import com.app.newspaperss.data.EditionEntity
 import com.app.newspaperss.data.EditionRepository
 import com.app.newspaperss.data.EditionStatus
+import com.app.newspaperss.data.SourceRepository
+import com.app.newspaperss.ui.sources.HELD_NOTICE
 import com.app.newspaperss.delivery.KindleSend
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -72,9 +74,17 @@ class EditionDetailViewModel(
         viewModelScope.launch { editions.setStarred(articleId, starred) }
     }
 
+    private val _notice = MutableStateFlow<String?>(null)
+    /** Why a tap on a mark changed nothing, or null. The screen shows it once and calls [noticeShown]. */
+    val notice: StateFlow<String?> = _notice.asStateFlow()
+
+    fun noticeShown() {
+        _notice.value = null
+    }
+
     /** An article's mark tapped: done on its own, or back for an edition (see [EditionRepository.toggleDone]). */
     fun toggleDone(articleId: Long) {
-        viewModelScope.launch { editions.toggleDone(id, articleId) }
+        viewModelScope.launch { if (editions.toggleDone(id, articleId) == SourceRepository.Toggled.HELD) _notice.value = HELD_NOTICE }
     }
 
     private val _deleted = MutableStateFlow(false)
