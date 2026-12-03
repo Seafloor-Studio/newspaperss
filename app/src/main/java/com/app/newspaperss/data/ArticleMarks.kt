@@ -6,14 +6,18 @@ import java.time.Instant
 /**
  * An edition's articles sent with it: used up, their links remembered as gone out [now], and other
  * waiting copies of those links used up with them, so a link goes out once. One the reader had
- * skipped stays skipped, and takes the waiting copies of its link with it.
+ * skipped stays skipped, and takes the waiting copies of its link with it. One that had reached
+ * her already (read or heard on the phone) is left as it is, link, copies and all: its own mark
+ * saw to those, and its link keeps the time that mark remembered it, which is what lets "Mark as
+ * not sent" take back the send and nothing else.
  */
 internal suspend fun AppDatabase.sendOut(articleIds: List<Long>, now: Instant) {
-    val skipped = articles().skippedAmong(articleIds)
+    val skipped = articles().skippedAmong(articleIds).toSet()
+    val read = articles().usedUpAmong(articleIds).toSet()
     articles().setSent(articleIds)
-    articles().rememberDelivered(articleIds, now)
-    articles().deliverCopies(articleIds - skipped.toSet())
-    articles().skipCopies(skipped)
+    articles().rememberDelivered(articleIds - read, now)
+    articles().deliverCopies(articleIds - skipped - read)
+    articles().skipCopies(skipped.toList())
     articles().unstarCopies(articleIds)
 }
 
@@ -35,6 +39,16 @@ internal suspend fun AppDatabase.markDone(article: ArticleEntity, now: Instant, 
     }
     articles().useUpCopies(article.id, ended)
     articles().unstarCopies(listOf(article.id))
+}
+
+/**
+ * The mark a tap would leave on an article with this one, as [stepMark] steps it: for a screen to
+ * tell, before the tap is done, what it will make of the edition. Which ✓ it is doesn't matter there.
+ */
+internal fun steppedMark(state: ArticleState, ending: ArticleEnd?): Pair<ArticleState, ArticleEnd?> = when {
+    state == ArticleState.NEW || state == ArticleState.IN_EDITION -> ArticleState.DELIVERED to ArticleEnd.READ_HERE
+    reachedReader(state, ending) && !sentInEdition(state, ending) -> ArticleState.SKIPPED to ArticleEnd.SKIPPED
+    else -> ArticleState.IN_EDITION to null
 }
 
 /**

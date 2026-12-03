@@ -22,9 +22,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.app.newspaperss.data.EditionEntity
 import com.app.newspaperss.data.EditionFinish
 import com.app.newspaperss.data.EditionStatus
 import com.app.newspaperss.delivery.EditionIntents
+import com.app.newspaperss.edition.EditionBuilder
 
 /** An edition's one button: what to do with it next. */
 enum class NextStep(val label: String) {
@@ -62,8 +64,10 @@ data class EditionChoices(val next: NextStep?, val more: List<MoreAction>)
  * @param offerOpen false for a Kindle or Kobo, whose reader gets it by sending it; opening it on
  *   the phone would only look like a way to read it.
  * @param emailsKindle Send opens the mail app to email it to a Kindle.
- * @param finished a ready edition with nothing left to send ([com.app.newspaperss.data.finishOf]):
- *   it has no next step, and everything a ready one offers waits in the menu.
+ * @param finished the edition finished on the phone ([finishShown]). A ready one has no next
+ *   step, and everything a ready one offers waits in the menu. One let go for a newer edition
+ *   since keeps Mark as sent there while its book is here: read or skipped alike, as for a ready
+ *   one, since the book may still have gone out another way.
  */
 fun editionChoices(
     status: EditionStatus,
@@ -110,9 +114,17 @@ fun editionChoices(
                 },
             )
         }
-        EditionStatus.FAILED, EditionStatus.BUILDING, EditionStatus.DELETED -> EditionChoices(null, emptyList())
+        EditionStatus.FAILED -> EditionChoices(null, if (finished && hasFile) listOf(MoreAction.MARK_SENT) else emptyList())
+        EditionStatus.BUILDING, EditionStatus.DELETED -> EditionChoices(null, emptyList())
     }
 }
+
+/**
+ * How an edition finished on the phone, for what it says and offers: a ready one as [ready] has
+ * it ([com.app.newspaperss.data.finishOf]), one let go for a newer edition since by its note.
+ */
+fun finishShown(edition: EditionEntity, ready: EditionFinish?): EditionFinish? =
+    if (edition.status == EditionStatus.READY) ready else EditionBuilder.finishedWhenReleased(edition)
 
 /**
  * The Kindle app's launch intent, or null without it; checked again whenever the screen comes

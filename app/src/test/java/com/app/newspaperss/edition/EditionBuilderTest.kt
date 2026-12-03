@@ -1146,6 +1146,83 @@ class EditionBuilderTest {
         assertEquals(ArticleState.SKIPPED, stateOf("a2"))
     }
 
+    /**
+     * A build that makes no edition leaves a finished one as it was, still saying "Read": only an
+     * edition that takes its place lets it go.
+     */
+    @Test
+    fun aBuildWithNothingNewLeavesAFinishedEditionAsItWas() = runTest {
+        source("a", "a1")
+        val first = builder.build(EditionSettings()) as BuildResult.Built
+        editions.toggleDone(first.editionId, idOf("a1"))
+
+        assertEquals(BuildResult.NothingNew, builder.build(EditionSettings()))
+
+        assertEquals(EditionStatus.READY, db.editions().byId(first.editionId)!!.status)
+        assertEquals(EditionFinish.READ, editions.finished(first.editionId))
+
+        source("b", "b1")
+        builder.build(EditionSettings()) as BuildResult.Built
+        assertEquals(EditionBuilder.READ_NOTE, db.editions().byId(first.editionId)!!.error)
+    }
+
+    /** Nor does a build that fails: nothing took the finished edition's place. */
+    @Test
+    fun aBuildThatFailsLeavesAFinishedEditionAsItWas() = runTest {
+        source("a", "a1")
+        val first = builder.build(EditionSettings()) as BuildResult.Built
+        editions.toggleDone(first.editionId, idOf("a1"))
+        source("b", "b1")
+        unreadable += "b1"
+
+        assertTrue(builder.build(EditionSettings()) is BuildResult.Failed)
+
+        assertEquals(EditionStatus.READY, db.editions().byId(first.editionId)!!.status)
+        assertEquals(EditionFinish.READ, editions.finished(first.editionId))
+    }
+
+    /**
+     * An article of the finished edition starred to come again goes in the next one, which lets
+     * the finished one go: that one still says it was read, not that its articles went back.
+     */
+    @Test
+    fun aFinishedEditionWhoseArticleGoesInTheNextStillSaysItWasRead() = runTest {
+        source("a", "a1")
+        val first = builder.build(EditionSettings()) as BuildResult.Built
+        editions.toggleDone(first.editionId, idOf("a1"))
+        editions.setStarred(idOf("a1"), true)
+
+        val second = builder.build(EditionSettings()) as BuildResult.Built
+
+        assertEquals(listOf(idOf("a1")), db.editions().articleIds(second.editionId))
+        assertEquals(EditionBuilder.READ_NOTE, db.editions().byId(first.editionId)!!.error)
+        assertEquals(ArticleState.IN_EDITION, stateOf("a1"))
+    }
+
+    /**
+     * For a reader who finishes every edition on the phone and never sends one, the sources still
+     * take turns: with room for one and all three featured alike, each edition takes the next,
+     * not the first in her list every time.
+     */
+    @Test
+    fun editionsFinishedOnThePhoneMoveTheSourcesTurnsAlong() = runTest {
+        for (name in listOf("a", "b", "c")) source(name, *(1..6).map { "$name$it" }.toTypedArray())
+        val settings = EditionSettings(minutes = 5, maxPerSource = 1, wordsPerMinute = 200)
+        suspend fun next(): String {
+            val built = builder.build(settings) as BuildResult.Built
+            val articles = editions.observeArticles(built.editionId).first()
+            articles.forEach { editions.toggleDone(built.editionId, it.articleId!!) }
+            assertEquals(EditionFinish.READ, editions.finished(built.editionId))
+            return articles.single().title.substringBefore(' ')
+        }
+
+        val firstRound = List(3) { next() }
+        val secondRound = List(3) { next() }
+
+        assertEquals(setOf("a", "b", "c"), firstRound.toSet())
+        assertEquals("each has its turn again", setOf("a", "b", "c"), secondRound.toSet())
+    }
+
     @Test
     fun anEditionWithEverythingSkippedSaysSoWhenTheNextIsBuilt() = runTest {
         source("a", "a1")
@@ -1190,10 +1267,14 @@ class EditionBuilderTest {
         assertEquals(EditionStatus.DELIVERED, db.editions().byId(first.editionId)!!.status)
         assertEquals(ArticleState.DELIVERED, stateOf("a1"))
 
-        // The second never sent either: it went out in the first, so it doesn't come back.
-        builder.build(EditionSettings())
+        // The second never sent either: it went out in the first, so it doesn't come back, and
+        // the second has nothing left to send.
+        assertEquals(EditionFinish.READ, editions.finished(second.editionId))
+        source("b", "b1")
+        val third = builder.build(EditionSettings()) as BuildResult.Built
         assertEquals(EditionStatus.FAILED, db.editions().byId(second.editionId)!!.status)
         assertEquals(ArticleState.DELIVERED, stateOf("a1"))
+        assertEquals(listOf(idOf("b1")), db.editions().articleIds(third.editionId))
     }
 
     @Test
@@ -1249,7 +1330,9 @@ class EditionBuilderTest {
         assertEquals(ArticleState.SKIPPED, stateOf("a1"))
 
         // Not sent before the next: skipped, it isn't taken into it.
-        builder.build(EditionSettings())
+        source("b", "b1")
+        val next = builder.build(EditionSettings()) as BuildResult.Built
+        assertEquals(listOf(idOf("b1")), db.editions().articleIds(next.editionId))
         assertEquals(ArticleState.SKIPPED, stateOf("a1"))
         sources.toggleDone(idOf("a1"))
         assertEquals(ArticleState.NEW, stateOf("a1"))

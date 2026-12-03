@@ -239,12 +239,22 @@ flowchart LR
 - **Finishing** isn't a delivery and stores nothing: `finishOf`
   (`app/data/Entities.kt`) works out from a `READY` edition's articles
   whether none is still waiting, and so whether it says "Read" or
-  "Skipped". `EditionRepository.observeFinished` feeds Today, the
-  edition's page works it out from the contents it already has, and
-  `AppContainer.dismissFinished` takes the Ready notification down. A row
-  whose article is gone keeps an edition from finishing.
-- **`markNotSent`** is the reverse: it puts the articles back in the
-  edition, forgets the delivered links and asks tt-rss to mark them unread.
+  "Skipped". `EditionRepository.observeAllWithFinished` gives Today the
+  editions and how the ready ones finished from one query, so the two
+  never disagree; the edition's page works it out from the contents it
+  already has, and `AppContainer.dismissFinished` takes the Ready
+  notification down. A row whose article is gone keeps an edition from
+  finishing.
+- **Sending** (`sendOut`, `app/data/ArticleMarks.kt`) marks sent only the
+  articles still waiting: one already used up (read or heard on the
+  phone) and a skipped one keep their rows as they are.
+- **`markNotSent`** is the reverse: it puts the articles the send marked
+  (`ending` `SENT`) back in the edition, forgets their delivered links and
+  asks tt-rss to mark them unread.
+- **Undo of a mark** (`EditionRepository.undoMark`) writes the article's
+  row back from the copy `tapMark` took before the tap, in one
+  transaction, and only while the edition is `READY` and the row is as the
+  tap left it.
 - **`KindleSends`** (`app/delivery/KindleSends.kt`) remembers recent sends
   to a Kindle, by the Kindle app or by email, in memory only, for the "can
   take a few minutes" note.
@@ -587,7 +597,9 @@ An edition's `status` is `BUILDING`, then `READY` or `FAILED` (with
 nothing new, the row is deleted instead); `READY`
 becomes `DELIVERED` (or `FAILED` when a newer build releases it, its
 note saying whether anything went back: `EditionBuilder.NOT_SENT`, or
-`READ_NOTE` / `SKIPPED_NOTE` for one that had finished on the phone), and
+`READ_NOTE` / `SKIPPED_NOTE` for one that had finished on the phone; a
+build releases an unfinished one as it starts, and a finished one only in
+the transaction that makes its own edition `READY`), and
 `DELIVERED` goes back to `READY` when marked not sent. A deleted edition
 stays as a `DELETED` row to keep its title taken.
 
@@ -695,9 +707,9 @@ back to the banner (`FeedMoves.giveUp`).
 - **No changes under a build:** unstarring and marking read are refused in
   SQL while an edition is `BUILDING` (`ArticleDao.unstar`,
   `markReadAll`); starring is still allowed.
-- **Re-check inside transactions:** `markDelivered` and
-  `releaseUndelivered` re-read the edition's status inside their
-  transaction, since a send and a build can race.
+- **Re-check inside transactions:** `markDelivered` and the builder's
+  `release` re-read the edition's status inside their transaction, since
+  a send and a build can race.
 - **Timer changes are serialized** by a mutex in `EditionScheduler`.
 - **Cancellation:** a stopped build marks its edition `FAILED` in
   `NonCancellable` before rethrowing.

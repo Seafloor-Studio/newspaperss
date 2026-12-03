@@ -57,6 +57,7 @@ import com.app.newspaperss.data.EditionEntity
 import com.app.newspaperss.data.EditionFinish
 import com.app.newspaperss.data.EditionStatus
 import com.app.newspaperss.ui.edition.finishLabel
+import com.app.newspaperss.ui.edition.finishShown
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.runtime.LaunchedEffect
 import com.app.newspaperss.edition.EditionBuilder
@@ -180,7 +181,7 @@ fun TodayScreen(
         }
         // A ready edition waiting to be sent comes first; making another is secondary. One that
         // finished on the phone isn't waiting: Today moves on as after a send.
-        val latestFinish = latest?.takeIf { it.status == EditionStatus.READY }?.let { state.finished[it.id] }
+        val latestFinish = latest?.let { finishShown(it, state.finished[it.id]) }
         val readyWaiting = latest?.status == EditionStatus.READY && latestFinish == null
         // A filled button only when there's no edition yet: once one is made, another is optional.
         // A failed edition's card has its own Try again, and a ready one's Send comes before a retry.
@@ -408,7 +409,8 @@ private fun LatestEdition(
             }
             // Only for an edition that is or was on its way: a failed one's articles go back to wait.
             // The card itself opens the contents; a card with no button says so in its last line.
-            if (edition.status == EditionStatus.READY || sent) Headlines(articles, linkLast = choices.next == null)
+            // One finished on the phone and let go since is as it was while it was ready.
+            if (edition.status == EditionStatus.READY || sent || finish != null) Headlines(articles, linkLast = choices.next == null)
             when (edition.status) {
                 // Finished, it's as a sent one: nothing waits on the card, and the rest is in ⋮.
                 EditionStatus.READY -> if (finish == null) {
@@ -438,7 +440,7 @@ private fun LatestEdition(
                     // sending again and the Kindle app are rare, so they're in ⋮.
                     choices.next?.let { NextStepButton(it, enabled = hasFile, onSend, onOpen, Modifier.padding(top = 12.dp)) }
                 }
-                EditionStatus.FAILED -> {
+                EditionStatus.FAILED -> if (finish == null) {
                     val error = edition.error ?: "This edition couldn't be made."
                     // Its own stop too, so it's read just before the button that answers it.
                     if (error != saidAbove) Text(error, color = failureColor(edition.error), modifier = Modifier.padding(top = 8.dp).semantics(mergeDescendants = true) {})
@@ -540,10 +542,11 @@ private fun EditionRow(edition: EditionEntity, finish: EditionFinish?, onClick: 
  * @param finish how a ready edition finished by itself, if it has.
  */
 internal fun summary(edition: EditionEntity, finish: EditionFinish? = null): String {
+    val finished = finishShown(edition, finish)?.let { finishLabel(it).replaceFirstChar(Char::lowercase) }
     val status = when (edition.status) {
-        EditionStatus.READY -> finish?.let { finishLabel(it).replaceFirstChar(Char::lowercase) } ?: "ready to send"
+        EditionStatus.READY -> finished ?: "ready to send"
         EditionStatus.DELIVERED -> "sent"
-        EditionStatus.FAILED -> EditionBuilder.finishedWhenReleased(edition)?.let { finishLabel(it).replaceFirstChar(Char::lowercase) } ?: "not sent"
+        EditionStatus.FAILED -> finished ?: "not sent"
         EditionStatus.BUILDING -> "being made"
         EditionStatus.DELETED -> "deleted"
     }

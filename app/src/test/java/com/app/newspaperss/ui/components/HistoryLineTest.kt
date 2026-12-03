@@ -83,6 +83,8 @@ class HistoryLineTest {
         assertEquals("expired for an account that marks those read", "Expired", line(article(ArticleState.SKIPPED).copy(ending = ArticleEnd.EXPIRED)))
         assertEquals("Expired", line(article(ArticleState.EXPIRED).copy(ending = ArticleEnd.EXPIRED)))
         assertEquals("a paid post that let in, then got old", "Expired", line(article(ArticleState.EXPIRED).copy(paidOnly = true)))
+        assertEquals("Expired", standingWord(ArticleState.EXPIRED, ArticleEnd.EXPIRED, paidSkipped = false))
+        assertEquals("the word its row starts with", "Skipped", standingWord(ArticleState.EXPIRED, ArticleEnd.EXPIRED, paidSkipped = true))
     }
 
     /** Read where it came from is "Read" or "Skipped" as its account counts it, with the mark to match. */

@@ -502,13 +502,13 @@ class EditionDetailScreenTest {
     }
 
     /**
-     * Sending the edition makes its articles sent, one read on the phone first included, and a
-     * waiting copy of a sent link in another source with it. Not one the reader skipped, now or
-     * before the app recorded endings: it was in the book, but it stays skipped, not sent, and a
-     * waiting copy of its link is skipped with it.
+     * Sending the edition makes its waiting articles sent, and a waiting copy of a sent link in
+     * another source with it. Not one read on the phone first, which stays read. Nor one the
+     * reader skipped, now or before the app recorded endings: it was in the book, but it stays
+     * skipped, not sent, and a waiting copy of its link is skipped with it.
      */
     @Test
-    fun sendingAnEditionMakesItsArticlesSentButLeavesASkippedOneSkipped() {
+    fun sendingAnEditionMakesItsWaitingArticlesSentAndLeavesReadAndSkippedOnesAsTheyWere() {
         val (id, articles) = edition(EditionStatus.READY, listOf("Unread", "Read first", "Not wanted", "Skipped long ago"))
         val (copy, skippedCopy) = runBlocking {
             repo.toggleDone(id, articles[1])
@@ -527,15 +527,15 @@ class EditionDetailScreenTest {
         compose.idleUntil { statusOf(id) == EditionStatus.DELIVERED }
         assertEquals(
             listOf(
-                ArticleState.DELIVERED to ArticleEnd.SENT, ArticleState.DELIVERED to ArticleEnd.SENT, ArticleState.SKIPPED to ArticleEnd.SKIPPED,
+                ArticleState.DELIVERED to ArticleEnd.SENT, ArticleState.DELIVERED to ArticleEnd.READ_HERE, ArticleState.SKIPPED to ArticleEnd.SKIPPED,
                 ArticleState.SKIPPED to null, ArticleState.DELIVERED to ArticleEnd.SENT, ArticleState.SKIPPED to ArticleEnd.SKIPPED,
             ),
             runBlocking { (articles + copy + skippedCopy).map { db.articles().byId(it)!!.let { a -> a.state to a.ending } } },
         )
-        // In the sent edition the rows that went with it keep their source; the skipped one says so.
-        compose.idleUntil { compose.onAllNodesWithText("Example News · 4 min").fetchSemanticsNodes().size == 2 }
+        // In the sent edition the row that went with it keeps its source; the others say how they ended.
+        compose.idleUntil { compose.onAllNodesWithText("Example News · 4 min").fetchSemanticsNodes().size == 1 }
         assertEquals("the one skipped in it, and the one skipped before endings were recorded", 2, compose.onAllNodesWithText("Skipped").fetchSemanticsNodes().size)
-        compose.onNodeWithText("Read").assertDoesNotExist()
+        compose.onNodeWithText("Read").assertExists()
     }
 
     /** A waiting article's mark waits for an edition being made, which may be taking it, and says so; one still in its edition doesn't. */

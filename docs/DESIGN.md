@@ -74,7 +74,8 @@ module so it's all unit-tested without Android.
   feed counts as a source), so with more sources than fit, the next edition
   picks up the ones the last one left out. An edition that's never sent
   doesn't count as its sources' turn, except for an article in it the
-  reader marked sent anyway (read or heard on the phone). Taking turns, each source's turn
+  reader marked sent anyway (read or heard on the phone); one finished on
+  the phone moves the turns along as a sent one does. Taking turns, each source's turn
   comes a random few editions later (up to half as many as the turns span),
   so the sources of one edition don't come back together as a group every
   cycle. A source whose waiting articles would all expire before the next
@@ -263,6 +264,9 @@ module so it's all unit-tested without Android.
 - **No edition is never silent.** A timed run with nothing new sends a quiet
   "No new edition"; if every source failed, it's retried twice, then reported
   as a failure pointing to Sources. A build waiting for a connection says so.
+  An edition finished on the phone is an edition like one that was sent: a
+  reader who never sends is told "Nothing new to read since your last
+  one.", not to add sources, and not at all within 12 hours of it.
 - **Fetching is polite and cheap.** An HTTP cache revalidates every feed
   (If-None-Match / If-Modified-Since), so an unchanged feed costs a small
   "not modified" reply. Requests use a browser-like mobile user agent.
@@ -337,18 +341,29 @@ stops asking to be sent:
   tt-rss hears only what each article's own mark tells it. It only ever
   says "Sent" if it left the phone, or you said so.
 - It can still be sent: **Send**, **Mark as sent** and the rest are in its
-  ⋮ menu, and sending it makes it "Sent" like any other.
+  ⋮ menu, read or skipped alike, and sending it makes it "Sent" like any
+  other. Its articles keep how they ended (see "What sending marks").
 - Its Ready notification comes down, as a sent one's does.
 - An edition with an article whose source was since removed doesn't
   finish: that article is in the book, has no mark to say it was read, and
   only sending the book gets it to you. It stays ready to send.
-- When the next edition is made, a finished one gives nothing back. It
-  keeps saying "Read" or "Skipped", with "Everything in this one was read
-  or skipped, so nothing went back for your next edition." in place of the
-  not-sent note, and is otherwise like any edition let go: its book stays
-  while it's among the newest, and it can still be marked sent.
-- A finished edition keeps its book as a ready one does; the next edition
-  made lets it go.
+- A finished edition stays as it is until a new edition takes its place.
+  A timed run with nothing new, or a build that fails, leaves it ready and
+  saying "Read" or "Skipped", its book kept as a ready one's is.
+- When a new edition is made, the finished one is let go and gives nothing
+  back. It still looks finished, not failed: it says "Read" or "Skipped",
+  **Mark as sent** stays in its ⋮ menu while its book is here (greyed out
+  while an edition is being made), and there's no "Sent it another way?"
+  line. Its page adds, in small print, "Everything in this one was read or
+  skipped, so nothing went back for your next edition.": unlike a ready
+  one, a mark put back to `●` there waits for the next edition. Its book
+  stays while it's among the newest.
+
+**What sending marks.** Sending an edition, or marking it sent, marks sent
+only the articles still `●`. One already `✓` on the phone keeps "Read"
+(it doesn't become "Sent"), and a skipped one stays "Skipped", though both
+were in the book. So a sent edition's rows say what happened to each
+article, and marking it as not sent takes back only the send.
 
 **Send to Kindle is slow.** A book can take a few minutes to reach a
 Kindle, so for half an hour after a send the edition (on Today and its own
@@ -363,10 +378,14 @@ remembered while the app is running.
 **A send that didn't arrive can be undone.** A failed Send to Kindle still
 counts as sent, because Android only reports the app you chose.
 **Didn't arrive? Mark as not sent**, in a sent edition's ⋮ menu (while its
-file is still here), asks first, then makes it ready to send again:
-- its articles go back into it, with the stars they went in with;
-- its links are no longer remembered as delivered;
-- its tt-rss articles are marked unread on the server again.
+file is still here), asks first, then takes the send back:
+- the articles it sent go back into it, `●` again, with the stars they
+  went in with;
+- their links are no longer remembered as delivered;
+- those from tt-rss are marked unread on the server again;
+- what was read, heard or skipped on the phone before it went stays as it
+  was. So the edition is ready to send again if anything went back, and
+  "Read" or "Skipped" again if you had finished it on the phone.
 
 Send it again, or leave it and the next edition takes its articles, like any
 unsent one. Other copies of its links that delivery used up stay used. An
@@ -706,7 +725,9 @@ whose Kindle and KOReader answers ask for more on the same page).
     - read or skipped (finished on the phone, see section 6): none, as for
       a sent one. Its line says "8 articles · about 33 min · read", the
       build status and **Make another edition** take the lead as after a
-      send, and TalkBack says the change if it happens while Today is up;
+      send, and TalkBack says the change if it happens while Today is up.
+      The same once a newer edition has let it go: headlines, no note, and
+      **Mark as sent** in its ⋮ menu;
     - sent: **Read** on a Boox. Everyone else reads it on their e-reader,
       so the card has no button and its last line is a link: "and 5 more ›".
   - The rest is in a ⋮ menu at the card's top right ("More options for" the
@@ -729,9 +750,13 @@ whose Kindle and KOReader answers ask for more on the same page).
   status line ("Ready to send", "Sent", "Read", "Skipped", "Not sent") is
   said by TalkBack when it changes. The tap in the contents that leaves
   nothing waiting says so in a snackbar, "Edition read: nothing left to
-  send" or "Edition skipped: nothing left to send", with **Undo**, which
-  puts that article back as it was; finished from anywhere else, the
-  status says it.
+  send" or "Edition skipped: nothing left to send", with **Undo**; TalkBack
+  hears it once, from the snackbar, and finished from anywhere else, from
+  the status.
+  - **Undo** puts that article back exactly as it was, its star included.
+  - It's there only while the tap can be taken back: once the edition is
+    sent or let go, or the article is marked again from anywhere, the
+    snackbar goes, and a tap that still reaches it does nothing.
   Under them, **Listen · about 9 min** reads the edition aloud (see
   Listening, below). Its ⋮
   menu has the card's menu, then **Save a copy…** while the book is on the
@@ -807,7 +832,8 @@ whose Kindle and KOReader answers ask for more on the same page).
   tap skips it, and the one after brings it back: into this edition while
   it's unsent, otherwise for
   the next. In a sent edition the articles that went with it only go
-  between `✓` and `●`. A done row says how it ended in place of its source and
+  between `✓` and `●`; one read on the phone before it went steps round
+  like any other read one. A done row says how it ended in place of its source and
   minutes ("Read", "Skipped"); in a sent
   edition only the rows that didn't go with it do. In a ready edition, done
   rows are dimmed so what's left
@@ -1212,7 +1238,8 @@ whose Kindle and KOReader answers ask for more on the same page).
   - With TalkBack, the mark is its own button, named by what the next
     tap does ("Mark <title> read", "Skip <title>", "Put <title> back to
     waiting"), with the row's word as its state ("Waiting", "Sent",
-    "Read", "Skipped", "Expired").
+    "Read", "Skipped", "Expired"; "Skipped" for a paid post left out with
+    nothing free, as its row says).
   - Nothing moves: a row marked stays in place, and
     entering or leaving selection doesn't shift the list, so e-ink
     doesn't redraw it.

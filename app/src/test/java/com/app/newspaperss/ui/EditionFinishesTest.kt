@@ -33,8 +33,15 @@ import com.app.newspaperss.testutil.idleUntil
 import com.app.newspaperss.ui.edition.EDITION_STATUS
 import com.app.newspaperss.ui.edition.EditionDetailScreen
 import com.app.newspaperss.ui.edition.EditionDetailViewModel
+import androidx.lifecycle.viewModelScope
 import com.app.newspaperss.ui.today.TodayScreen
+import com.app.newspaperss.ui.today.TodayState
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import com.app.newspaperss.ui.today.TodayViewModel
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -72,12 +79,13 @@ class EditionFinishesTest {
         vararg titles: String,
         status: EditionStatus = EditionStatus.READY,
         error: String? = null,
+        paidSkipped: Boolean = false,
         ended: (Int) -> Pair<ArticleState, ArticleEnd?> = { ArticleState.IN_EDITION to null },
     ): Pair<Long, List<Long>> = runBlocking {
         val source = db.sources().insert(SourceEntity(url = "https://example.com/feed", title = "Example News"))
         val ids = titles.mapIndexed { i, title ->
             val (state, ending) = ended(i)
-            db.articles().insertIgnoring(ArticleEntity(sourceId = source, guid = title, url = "https://example.com/$i", title = title, state = state, ending = ending))
+            db.articles().insertIgnoring(ArticleEntity(sourceId = source, guid = title, url = "https://example.com/$i", title = title, state = state, ending = ending, paidOnly = paidSkipped, paidSkipped = paidSkipped))
         }
         editionsDir.resolve("e.epub").writeText("epub")
         val id = db.editions().insert(EditionEntity(title = "Tuesday Morning Edition", status = status, fileName = "e.epub", articleCount = titles.size, minutes = 8.0, error = error))
@@ -85,11 +93,15 @@ class EditionFinishesTest {
         id to ids
     }
 
-    private fun page(id: Long) {
+    private fun page(id: Long): EditionDetailViewModel {
         val vm = viewModels.add(EditionDetailViewModel(repo, id) {})
         compose.setContent { EditionDetailScreen(vm, onBack = {}) }
         compose.idleUntil { vm.detail.value?.contents?.isNotEmpty() == true }
+        return vm
     }
+
+    private fun statusIsLive() =
+        compose.onNodeWithTag(EDITION_STATUS).fetchSemanticsNode().config.getOrNull(SemanticsProperties.LiveRegion) == LiveRegionMode.Polite
 
     private fun today(device: Device = Device.KINDLE) {
         val vm = viewModels.add(TodayViewModel(repo, flowOf(null), settings = flowOf(Settings(device = device))) {})
@@ -178,17 +190,83 @@ class EditionFinishesTest {
         assertEquals(ArticleEnd.SKIPPED, article(articles[1]).ending)
     }
 
-    /** The status is one node whose words change, a polite live region: TalkBack says an edition finishing under the reader's finger. */
+    /**
+     * The status is one node whose words change, a polite live region, so TalkBack says a change
+     * made from anywhere while the page is up. The tap here that finishes the edition is said by
+     * its snackbar, with the Undo: the status leaves those words to it, or they'd be heard twice.
+     */
     @Test
-    fun theStatusIsAnnouncedWhenItChanges() {
-        val (id, _) = edition("Only")
+    fun aFinishIsSpokenOnceByTheSnackbarForATapHereAndByTheStatusOtherwise() {
+        val (id, articles) = edition("Only")
         page(id)
         val before = compose.onNodeWithTag(EDITION_STATUS).fetchSemanticsNode()
-        assertEquals(androidx.compose.ui.semantics.LiveRegionMode.Polite, before.config[androidx.compose.ui.semantics.SemanticsProperties.LiveRegion])
+        assertEquals(true, statusIsLive())
 
         tap("Mark Only read")
         pageSays("Read")
+        compose.idleUntil { shown("Edition read: nothing left to send") }
         assertEquals("the same node", before.id, compose.onNodeWithTag(EDITION_STATUS).fetchSemanticsNode().id)
+        assertEquals("the snackbar says it", false, statusIsLive())
+
+        tap("Skip Only")
+        pageSays("Skipped")
+        compose.idleUntil { shown("Edition skipped: nothing left to send") }
+        assertEquals(false, statusIsLive())
+
+        // No snackbar for going back to ready to send, nor for a finish made anywhere but here.
+        tap("Put Only back to waiting")
+        pageSays("Ready to send")
+        assertEquals(true, statusIsLive())
+        runBlocking { repo.markFinished(id, 0) }
+        compose.idleUntil { article(articles[0]).ending == ArticleEnd.READ_HERE }
+        pageSays("Read")
+        assertEquals("nothing else says it", true, statusIsLive())
+    }
+
+    /**
+     * The Undo goes as soon as the tap can't be taken back: here the edition is marked sent while
+     * it shows. Undone then, the article would leave an edition that went, and go out again.
+     */
+    @Test
+    fun theUndoGoesOnceTheEditionIsSent() {
+        val (id, articles) = edition("First", "Second", ended = { if (it == 0) ArticleState.DELIVERED to ArticleEnd.HEARD_HERE else ArticleState.IN_EDITION to null })
+        val vm = page(id)
+
+        tap("Mark Second read")
+        compose.idleUntil { vm.finishedNotice.value != null && shown("Undo") }
+        compose.onNodeWithContentDescription("More options").performClick()
+        compose.onNodeWithText("Mark as sent").performClick()
+
+        compose.idleUntil { statusOf(id) == EditionStatus.DELIVERED && vm.finishedNotice.value == null && !shown("Undo") }
+        pageSays("Sent")
+        assertEquals("read on the phone before it went, it stays so", ArticleEnd.READ_HERE, article(articles[1]).ending)
+    }
+
+    /** Nor does it wait for the page: with a share sheet over it, the Undo is gone before the page is back. */
+    @Test
+    fun theUndoGoesWithoutThePageInFront() {
+        val (id, articles) = edition("Only")
+        val vm = viewModels.add(EditionDetailViewModel(repo, id) {})
+
+        vm.toggleDone(articles[0])
+        idleUntil { vm.finishedNotice.value != null }
+        runBlocking { repo.markSentByHand(id) }
+
+        idleUntil { vm.finishedNotice.value == null }
+    }
+
+    /**
+     * A paid post left out with nothing free says "Skipped: nothing free" in an edition's contents
+     * as on its source's page, and its mark's state is the word that line starts with.
+     */
+    @Test
+    fun aPaidPostLeftOutSaysSkippedInTheContentsAndOnItsMark() {
+        val (id, _) = edition("Paid", status = EditionStatus.FAILED, error = EditionBuilder.NOT_SENT, paidSkipped = true, ended = { ArticleState.EXPIRED to ArticleEnd.EXPIRED })
+        page(id)
+
+        compose.onNodeWithText("Skipped: nothing free").assertExists()
+        val mark = compose.onNodeWithContentDescription("Put Paid back to waiting").fetchSemanticsNode()
+        assertEquals("Skipped", mark.config[SemanticsProperties.StateDescription])
     }
 
     /**
@@ -218,7 +296,34 @@ class EditionFinishesTest {
         compose.onNodeWithContentDescription("More options for Tuesday Morning Edition").performClick()
         compose.onNodeWithText("Mark as sent").performClick()
         compose.idleUntil { statusOf(id) == EditionStatus.DELIVERED && says("2 articles · about 8 min · sent") }
-        assertEquals(listOf(ArticleEnd.SENT, ArticleEnd.SENT), articles.map { article(it).ending })
+        assertEquals("read and heard on the phone, they keep that", listOf(ArticleEnd.READ_HERE, ArticleEnd.HEARD_HERE), articles.map { article(it).ending })
+    }
+
+    /**
+     * As a finished edition is sent, Today goes from "read" to "sent" and never by way of "ready
+     * to send", with Send in the lead for a frame: on e-ink that is a refresh of its own. The
+     * list and how its editions finished are read together, so no state has one without the other.
+     */
+    @Test
+    fun todayNeverHasAFinishedEditionAsReadyToSendOnItsWayToSent() {
+        val (id, _) = edition("Only", ended = { ArticleState.DELIVERED to ArticleEnd.READ_HERE })
+        val vm = viewModels.add(TodayViewModel(repo, flowOf(null)) {})
+        val seen = mutableListOf<TodayState>()
+        val watching = vm.viewModelScope.launch(Dispatchers.Unconfined) { vm.state.collect { seen += it } }
+        fun status() = vm.state.value.editions?.firstOrNull()?.status
+        idleUntil { status() == EditionStatus.READY }
+
+        // Marked as not sent, it is finished again: there and back, to give a wrong order its chances.
+        repeat(25) {
+            runBlocking { repo.markSentByHand(id) }
+            idleUntil { status() == EditionStatus.DELIVERED }
+            runBlocking { repo.markNotSent(id) }
+            idleUntil { status() == EditionStatus.READY }
+        }
+        watching.cancel()
+
+        val readyToSend = seen.filter { state -> state.editions?.any { it.status == EditionStatus.READY && it.id !in state.finished } == true }
+        assertEquals("states with the finished edition as ready to send", 0, readyToSend.size)
     }
 
     /** One of its articles put back to waiting, on its source's page or anywhere, and Today leads with Send again. */
@@ -270,15 +375,44 @@ class EditionFinishesTest {
         compose.idleUntil { hasButton("Send") && shown("ready to send") }
     }
 
-    /** Let go when a newer edition was made, a finished one still says how it finished, not "Not sent". */
+    /**
+     * Let go when a newer edition was made, a finished one is still a finished one, not one that
+     * wasn't sent: it says how it finished, and Mark as sent waits in its menu, not on a line
+     * asking whether it went another way.
+     */
     @Test
-    fun aFinishedEditionLetGoForANewerOneStillSaysHowItFinished() {
+    fun aFinishedEditionLetGoForANewerOneStillLooksFinished() {
         val (id, _) = edition("Only", status = EditionStatus.FAILED, error = EditionBuilder.READ_NOTE, ended = { ArticleState.DELIVERED to ArticleEnd.READ_HERE })
         page(id)
         pageSays("Read")
         compose.onNodeWithText(EditionBuilder.READ_NOTE).assertExists()
         compose.onNodeWithText("Not sent").assertDoesNotExist()
+        compose.onNodeWithText("Sent it another way?").assertDoesNotExist()
+        compose.onNodeWithText("Mark as sent").assertDoesNotExist()
+
         // Its book is still here, so it can still have gone out another way.
-        compose.onNodeWithText("Mark as sent").assertExists()
+        compose.onNodeWithContentDescription("More options").performClick()
+        compose.onNodeWithText("Mark as sent").performClick()
+        compose.idleUntil { statusOf(id) == EditionStatus.DELIVERED }
+    }
+
+    /**
+     * On Today, the newest edition left being one let go finished (the one made after it was
+     * deleted): the card of a finished edition, with its headlines, no note and no line; all
+     * skipped, it offers what a ready one all skipped does.
+     */
+    @Test
+    fun todaysCardForAFinishedEditionLetGoIsAFinishedCard() {
+        val (id, _) = edition("First", "Second", status = EditionStatus.FAILED, error = EditionBuilder.SKIPPED_NOTE, ended = { ArticleState.SKIPPED to ArticleEnd.SKIPPED })
+        today()
+        compose.idleUntil { says("2 articles · about 8 min · skipped") && shown("First") }
+        compose.onNodeWithText(EditionBuilder.SKIPPED_NOTE).assertDoesNotExist()
+        compose.onNodeWithText("Sent it another way?").assertDoesNotExist()
+        compose.onNodeWithText("Mark as sent").assertDoesNotExist()
+        compose.onNodeWithText("Make another edition").assertExists()
+
+        compose.onNodeWithContentDescription("More options for Tuesday Morning Edition").performClick()
+        compose.onNodeWithText("Mark as sent").performClick()
+        compose.idleUntil { statusOf(id) == EditionStatus.DELIVERED }
     }
 }

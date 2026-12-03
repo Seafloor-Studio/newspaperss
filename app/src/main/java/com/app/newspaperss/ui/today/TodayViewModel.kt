@@ -83,13 +83,14 @@ class TodayViewModel(
 ) : ViewModel() {
     // The latest edition's articles, and whether it has finished, arrive with the list, so its
     // card is drawn once, whole, rather than changing a moment later: on e-ink that would be a
-    // second refresh.
+    // second refresh. The list and how its editions finished are one reading of the database:
+    // from two, a finished edition being sent or let go could show for a moment as ready to send.
     @OptIn(ExperimentalCoroutinesApi::class)
-    private val editionsWithLatest: Flow<Latest> = editions.observeAll().flatMapLatest { list ->
-        val latest = list.firstOrNull() ?: return@flatMapLatest flowOf(Latest(list, emptyList(), emptyMap()))
+    private val editionsWithLatest: Flow<Latest> = editions.observeAllWithFinished().flatMapLatest { (list, finished) ->
+        val latest = list.firstOrNull() ?: return@flatMapLatest flowOf(Latest(list, emptyList(), finished))
         // edition_articles alone for the headlines: a query joining articles reruns on every write
-        // to them, as a sync makes. The finished ones do join them, and only speak on a change.
-        combine(editions.observeArticles(latest.id), editions.observeFinished()) { articles, finished -> Latest(list, articles, finished) }
+        // to them, as a sync makes. The list's does join them, and only speaks on a change.
+        editions.observeArticles(latest.id).map { articles -> Latest(list, articles, finished) }
     }
 
     private data class Latest(val editions: List<EditionEntity>, val articles: List<EditionArticleEntity>, val finished: Map<Long, EditionFinish>)

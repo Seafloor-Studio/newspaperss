@@ -70,7 +70,10 @@ class EditionRun(
             // Quiet, but said: otherwise a timed paper that doesn't come looks like the app broke.
             // Not when one came recently (made by hand just before): that one is the news.
             BuildResult.NothingNew -> if (scheduled) {
-                val made = editions.observeAll().first().filter { it.status == EditionStatus.READY || it.status == EditionStatus.DELIVERED }
+                // One finished on the phone and let go since was made, and read, like one that was sent.
+                val made = editions.observeAll().first().filter {
+                    it.status == EditionStatus.READY || it.status == EditionStatus.DELIVERED || EditionBuilder.finishedWhenReleased(it) != null
+                }
                 val latest = made.firstOrNull()
                 if (latest == null || latest.createdAt.isBefore(now().minus(RECENT))) notifier.nothingNew(firstEver = latest == null)
             }

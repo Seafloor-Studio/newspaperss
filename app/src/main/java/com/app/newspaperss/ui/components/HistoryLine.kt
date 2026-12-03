@@ -57,14 +57,18 @@ internal fun statusMark(state: ArticleState, ending: ArticleEnd?): String = when
 internal fun endingLine(state: ArticleState, ending: ArticleEnd?, paidSkipped: Boolean, sentDay: String?): String = when {
     state == ArticleState.EXPIRED && paidSkipped -> "Skipped: nothing free"
     sentInEdition(state, ending) -> sentDay?.let { "Sent $it" } ?: "Sent"
-    else -> standingWord(state, ending)
+    else -> standingWord(state, ending, paidSkipped)
 }
 
-/** The one word for where an article stands, as its row and its mark's TalkBack state say it. */
-internal fun standingWord(state: ArticleState, ending: ArticleEnd?): String = when {
+/**
+ * The one word for where an article stands, as its row and its mark's TalkBack state say it. A
+ * paid post left out with nothing free ([paidSkipped]) is "Skipped", the word its row starts with.
+ */
+internal fun standingWord(state: ArticleState, ending: ArticleEnd?, paidSkipped: Boolean): String = when {
     state == ArticleState.NEW || state == ArticleState.IN_EDITION -> "Waiting"
     sentInEdition(state, ending) -> "Sent"
     reachedReader(state, ending) -> "Read"
+    state == ArticleState.EXPIRED && paidSkipped -> "Skipped"
     ending == ArticleEnd.SKIPPED || ending == ArticleEnd.SKIPPED_ELSEWHERE || (ending == null && state == ArticleState.SKIPPED) -> "Skipped"
     // Not "too old": a list's newest-only cap and leaving a feed out expire articles too.
     else -> "Expired"
