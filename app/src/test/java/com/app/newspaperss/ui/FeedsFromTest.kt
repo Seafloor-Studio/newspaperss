@@ -299,7 +299,7 @@ class FeedsFromTest {
         assertEquals(true, runBlocking { db.sources().byId(id)!!.markExpiredRead })
 
         // A read in tt-rss counts as read until the reader says it's how she skips.
-        waitFor("shows here as ✓ Read in tt-rss")
+        waitFor("shows here as ✓ Read")
         compose.onNode(hasText("Read") and isSelectable()).assertIsSelected()
         // TalkBack lands on a choice without the line above it: each says what it's a choice of.
         compose.onNode(hasContentDescription("Read in tt-rss counts as read") and isSelectable()).assertIsSelected()

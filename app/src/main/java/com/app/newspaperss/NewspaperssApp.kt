@@ -29,6 +29,7 @@ open class NewspaperssApp : Application() {
         container.appScope.launch { container.feedMoves.resumeIfPending() }
         container.appScope.launch { runCatching { PodcastWorker.dropChargingConstraint(this@NewspaperssApp) } }
         container.notifier.createChannels()
+        container.dismissFinished()
         SyncWorker.schedulePeriodic(this)
         ReadingTimeWorker.schedulePeriodic(this)
         container.selfUpdates.start()

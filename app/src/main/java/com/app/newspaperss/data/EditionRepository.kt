@@ -8,9 +8,20 @@ import com.app.newspaperss.delivery.EditionEmail
 import com.app.newspaperss.edition.EditionBuilder
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.first
 import java.io.File
 import java.time.Clock
+
+/** The editions, newest first, and how the ready ones among them have finished ([EditionRepository.observeAllWithFinished]). */
+data class EditionsNow(val editions: List<EditionEntity>, val finished: Map<Long, EditionFinish>)
+
+/**
+ * A tap on an article's mark in an edition's contents: the article [before] it and as it left it
+ * ([after]), which is what [EditionRepository.undoMark] puts back and checks.
+ */
+data class MarkTap(val before: ArticleEntity, val after: ArticleEntity)
 
 /**
  * @param onDelivered called with an edition's id the first time it's delivered, for work that
@@ -43,6 +54,32 @@ class EditionRepository(
     fun observeContents(id: Long): Flow<List<EditionContent>> = db.editions().observeContents(id)
 
     suspend fun byId(id: Long): EditionEntity? = db.editions().byId(id)
+
+    /**
+     * [observeAll] with [observeFinished], from one reading of the database: each list comes with
+     * how its own ready editions have finished, never with the answer for the list before or
+     * after it. It reads articles, as [observeFinished] does, and speaks only on a change.
+     */
+    fun observeAllWithFinished(): Flow<EditionsNow> = db.editions().observeAllWithMarks().map { rows ->
+        val byEdition = rows.groupBy { it.edition }
+        EditionsNow(
+            editions = byEdition.keys.toList(),
+            finished = byEdition.mapNotNull { (edition, marks) ->
+                finishOf(marks.filter { it.markId != null }.map { EditionMark(edition.id, it.state, it.ending) })?.let { edition.id to it }
+            }.toMap(),
+        )
+    }.distinctUntilChanged()
+
+    /**
+     * The ready editions that have finished by themselves (see [finishOf]), and how. It reads
+     * articles, which a sync writes often, so it only says anything when the answer changes.
+     */
+    fun observeFinished(): Flow<Map<Long, EditionFinish>> = db.editions().observeReadyMarks().map { rows ->
+        rows.groupBy { it.editionId }.mapNotNull { (id, marks) -> finishOf(marks)?.let { id to it } }.toMap()
+    }.distinctUntilChanged()
+
+    /** How edition [id] has finished, or null while it's ready to send, or isn't a ready edition at all. */
+    suspend fun finished(id: Long): EditionFinish? = finishOf(db.editions().readyMarks(id))
 
     /** The [EditionEmail] body for an edition, or null once it's been deleted. */
     fun observeEmailBody(id: Long): Flow<String?> = combine(observe(id), observeArticles(id)) { edition, articles ->
@@ -101,29 +138,51 @@ class EditionRepository(
      *   done, as [ending] says, and changes nothing else.
      * @return what the tap did; HELD when an edition being made holds the article.
      */
-    suspend fun toggleDone(editionId: Long, articleId: Long, onlyMark: Boolean = false, ending: ArticleEnd = ArticleEnd.READ_HERE): SourceRepository.Toggled {
-        val toggled = db.withTransaction {
-            if (articleId !in db.editions().articleIds(editionId)) return@withTransaction SourceRepository.Toggled.UNCHANGED
-            if (!onlyMark) return@withTransaction db.stepMark(articleId, clock.instant())
-            val article = db.articles().byId(articleId) ?: return@withTransaction SourceRepository.Toggled.UNCHANGED
-            val notDone = article.state == ArticleState.NEW || article.state == ArticleState.IN_EDITION
-            if (!notDone && reachedReader(article.state, article.ending)) return@withTransaction SourceRepository.Toggled.UNCHANGED
-            // What a build may be taking: a waiting one, or a skipped or expired one starred since.
-            val candidate = article.state == ArticleState.NEW || (!notDone && article.starredAt != null)
-            if (candidate && db.editions().buildingSince(clock.instant().minus(BUILD_HOLD))) return@withTransaction SourceRepository.Toggled.HELD
-            db.markDone(article, clock.instant(), ending)
-            SourceRepository.Toggled.CHANGED
+    suspend fun toggleDone(editionId: Long, articleId: Long, onlyMark: Boolean = false, ending: ArticleEnd = ArticleEnd.READ_HERE): SourceRepository.Toggled =
+        toggle(editionId, articleId, onlyMark, ending).first
+
+    /**
+     * [toggleDone] for a tap on a mark in the contents, with what [undoMark] needs to take it back
+     * if it changed the article.
+     */
+    suspend fun tapMark(editionId: Long, articleId: Long): Pair<SourceRepository.Toggled, MarkTap?> =
+        toggle(editionId, articleId, onlyMark = false, ending = ArticleEnd.READ_HERE)
+
+    private suspend fun toggle(editionId: Long, articleId: Long, onlyMark: Boolean, ending: ArticleEnd): Pair<SourceRepository.Toggled, MarkTap?> {
+        val (toggled, tap) = db.withTransaction {
+            if (articleId !in db.editions().articleIds(editionId)) return@withTransaction SourceRepository.Toggled.UNCHANGED to null
+            val article = db.articles().byId(articleId) ?: return@withTransaction SourceRepository.Toggled.UNCHANGED to null
+            val toggled = if (!onlyMark) db.stepMark(articleId, clock.instant()) else {
+                val notDone = article.state == ArticleState.NEW || article.state == ArticleState.IN_EDITION
+                // What a build may be taking: a waiting one, or a skipped or expired one starred since.
+                val candidate = article.state == ArticleState.NEW || (!notDone && article.starredAt != null)
+                when {
+                    !notDone && reachedReader(article.state, article.ending) -> SourceRepository.Toggled.UNCHANGED
+                    candidate && db.editions().buildingSince(clock.instant().minus(BUILD_HOLD)) -> SourceRepository.Toggled.HELD
+                    else -> {
+                        db.markDone(article, clock.instant(), ending)
+                        SourceRepository.Toggled.CHANGED
+                    }
+                }
+            }
+            // Without the feed's text, which nothing here reads and an Undo would hold on to.
+            val after = db.articles().byId(articleId)?.takeIf { toggled == SourceRepository.Toggled.CHANGED }
+            toggled to after?.let { MarkTap(article.copy(feedHtml = null), it.copy(feedHtml = null)) }
         }
-        val changed = toggled == SourceRepository.Toggled.CHANGED
+        if (toggled == SourceRepository.Toggled.CHANGED) tellTtrss(articleId)
+        return toggled to tap
+    }
+
+    /** One article's mark changed: tt-rss hears of it, and of the copies of its link that went with it. */
+    private suspend fun tellTtrss(articleId: Long) {
         // A plain feed's article too: sending it may have used up a tt-rss copy of its link.
-        if (!changed || db.articles().ttrssArticle(articleId) == null && db.articles().ttrssSentWithLink(articleId).isEmpty()) return toggled
+        if (db.articles().ttrssArticle(articleId) == null && db.articles().ttrssSentWithLink(articleId).isEmpty()) return
         try {
             onTtrssArticleChanged(articleId)
         } catch (e: Exception) {
             // Changed either way; tt-rss catches up at its next sync.
             Log.w(TAG, "Couldn't schedule marking a tt-rss article: ${e.javaClass.name}")
         }
-        return toggled
     }
 
     /**
@@ -137,6 +196,60 @@ class EditionRepository(
         // Decided in toggleDone's transaction: Listen and a "Next" tap can finish the same article at once.
         return toggleDone(editionId, articleId, onlyMark = true, ending = if (heard) ArticleEnd.HEARD_HERE else ArticleEnd.READ_HERE) == SourceRepository.Toggled.CHANGED
     }
+
+    /**
+     * Undoes a tap on a mark in an edition's contents ([tapMark]): the article as it was, star
+     * and all, and what the tap used up or gave back with it (the waiting copies of its link, the
+     * memory of the link going out). Only while the edition is still ready and the article still
+     * stands as the tap left it: sent or let go since, or marked again, the tap is no longer the
+     * last word and undoing it would take an article out of an edition that went, or over a newer
+     * mark. The stars a ● to ✓ tap cleared on copies of the link stay cleared: nothing remembers them.
+     *
+     * @return CHANGED if it was undone, UNCHANGED if it no longer can be, HELD while an edition is
+     *   being made, which may be taking the article: the same hold a tap has.
+     */
+    suspend fun undoMark(editionId: Long, tap: MarkTap): SourceRepository.Toggled {
+        val before = tap.before
+        val id = before.id
+        val now = clock.instant()
+        if (db.editions().buildingSince(now.minus(BUILD_HOLD))) return SourceRepository.Toggled.HELD
+        val undone = db.withTransaction {
+            if (db.editions().byId(editionId)?.status != EditionStatus.READY || id !in db.editions().articleIds(editionId)) return@withTransaction false
+            val article = db.articles().byId(id) ?: return@withTransaction false
+            if (article.state != tap.after.state || article.ending != tap.after.ending) return@withTransaction false
+            val toNotDone = before.state == ArticleState.NEW || before.state == ArticleState.IN_EDITION
+            // What tt-rss has and is to be told: as before the tap if nothing was told since, else
+            // as marking it not done ([ArticleDao.markNotDone]) or done again leaves them.
+            val (reportedRead, tellUnread) = when {
+                article.reportedRead == tap.after.reportedRead && article.tellUnread == tap.after.tellUnread -> before.reportedRead to before.tellUnread
+                toNotDone -> article.reportedRead to (db.articles().ttrssArticle(id) != null)
+                else -> (article.reportedRead && !article.tellUnread) to false
+            }
+            // Copies the tap used up come back before the article does, and the link is forgotten
+            // after: forgetting looks for a copy still used up.
+            if (toNotDone) db.articles().bringBackCopies(id, now)
+            db.articles().restoreMark(
+                id, before.state, before.ending, before.starredAt, before.discoveredAt, before.paidSkipped,
+                before.usedUpBy, before.rememberedAt, reportedRead, tellUnread,
+            )
+            if (toNotDone) {
+                article.rememberedAt?.let { db.articles().forgetRemembered(id, it) }
+            } else if (before.state == ArticleState.DELIVERED) {
+                // A ✓ to ○ tap gave back what the ✓ had used up ([stepMark]): used up again.
+                if (before.usedUpBy == null) before.ending?.let { db.articles().useUpCopies(id, it) }
+                before.rememberedAt?.takeIf { before.url.isNotEmpty() && db.articles().deliveredAmong(listOf(before.url)).isEmpty() }
+                    ?.let { db.articles().rememberDelivered(listOf(id), it) }
+            }
+            true
+        }
+        if (!undone) return SourceRepository.Toggled.UNCHANGED
+        tellTtrss(id)
+        return SourceRepository.Toggled.CHANGED
+    }
+
+    /** Whether [tap] can still be undone ([undoMark]), as it changes. */
+    fun observeUndoable(editionId: Long, tap: MarkTap): Flow<Boolean> =
+        db.articles().observeMarkStands(editionId, tap.before.id, tap.after.state, tap.after.ending).distinctUntilChanged()
 
     private suspend fun delivered(id: Long) = db.editions().byId(id)?.status == EditionStatus.DELIVERED
 
@@ -185,11 +298,13 @@ class EditionRepository(
     }
 
     /**
-     * The reader says a delivered edition never arrived. It's ready to send again, its articles
-     * back in it with the stars they went in with, so sending it again or letting the next
-     * edition release it works as if it was never marked. Copies of its links that delivery used
-     * up stay used: they may have gone out elsewhere, and nothing records which. So do articles
-     * delivered again since in a newer edition.
+     * The reader says a delivered edition never arrived. It's ready to send again, the articles
+     * that went with it back in it with the stars they went in with, so sending it again or
+     * letting the next edition release it works as if it was never marked. One she had read,
+     * heard or skipped on the phone before it went was never the send's ([sendOut]) and stays as
+     * it is, so an edition she had finished there is finished again, not ready to send. Copies of
+     * its links that delivery used up stay used: they may have gone out elsewhere, and nothing
+     * records which. So do articles delivered again since in a newer edition.
      *
      * @return false if it isn't delivered, or its EPUB is gone so it couldn't be sent again.
      */
@@ -262,7 +377,8 @@ class EditionRepository(
 
     /**
      * Deletes the EPUBs of all but the newest [keep] editions: a daily paper with images is
-     * 5-12 MB, gigabytes a year. Editions still to be sent keep theirs whatever their age.
+     * 5-12 MB, gigabytes a year. Ready editions keep theirs whatever their age, one finished on
+     * the phone too: it can still be sent, and one tap on a mark makes it ready to send again.
      */
     suspend fun pruneFiles(keep: Int = KEEP_FILES) {
         for (edition in db.editions().withFiles().drop(keep)) {

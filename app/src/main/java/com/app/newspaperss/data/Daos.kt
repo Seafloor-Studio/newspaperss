@@ -539,18 +539,24 @@ interface ArticleDao {
     suspend fun setDelivered(ids: List<Long>, ending: ArticleEnd = ArticleEnd.SENT)
 
     /**
-     * An edition's articles, sent with it. Not one the reader skipped, however that was recorded,
-     * which stays skipped though its edition goes out: it was in the book, but she had said she
-     * didn't want it.
+     * An edition's articles, sent with it: those the reader hadn't dealt with herself. Not one she
+     * skipped, however that was recorded, which stays skipped though its edition goes out: it was
+     * in the book, but she had said she didn't want it. Nor one that had reached her already
+     * (read or heard on the phone), which keeps how it ended: marking the edition as not sent
+     * then takes back only what the send did ([undeliver]).
      */
     @Query(
         """UPDATE articles SET state = 'DELIVERED', ending = 'SENT', starredAt = NULL, usedUpBy = NULL, rememberedAt = NULL, $NOT_TOLD_UNREAD
-           WHERE id IN (:ids) AND state != 'SKIPPED'""",
+           WHERE id IN (:ids) AND state NOT IN ('SKIPPED', 'DELIVERED')""",
     )
     suspend fun setSent(ids: List<Long>)
 
     @Query("SELECT id FROM articles WHERE id IN (:ids) AND state = 'SKIPPED'")
     suspend fun skippedAmong(ids: List<Long>): List<Long>
+
+    /** Of [ids], those used up already: they reached the reader before their edition went out. */
+    @Query("SELECT id FROM articles WHERE id IN (:ids) AND state = 'DELIVERED'")
+    suspend fun usedUpAmong(ids: List<Long>): List<Long>
 
     /**
      * Gives back the articles of an edition that won't be sent, in the state each had before it
@@ -573,18 +579,20 @@ interface ArticleDao {
 
     /**
      * Puts a delivered edition's articles back in it, with the stars they went in with: delivery
-     * cleared them. Not ones taken into a newer edition since: still unsent they aren't delivered,
-     * and delivered they went out with it.
+     * cleared them. Only those that were sent ([SENT_NOT_READ]): one read or heard on the phone
+     * stays read, and the star its mark cleared stays cleared, or it would go out again. Not ones
+     * taken into a newer edition since: still unsent they aren't delivered, and delivered they
+     * went out with it.
      */
     @Query(
-        """UPDATE articles SET starredAt = COALESCE(starredAt, :at) WHERE state = 'DELIVERED'
+        """UPDATE articles SET starredAt = COALESCE(starredAt, :at) WHERE state = 'DELIVERED' AND $SENT_NOT_READ
            AND id IN (SELECT articleId FROM edition_articles WHERE editionId = :editionId AND starred = 1)
            AND id NOT IN ($DELIVERED_SINCE)""",
     )
     suspend fun restoreStars(editionId: Long, at: Instant)
 
     @Query(
-        """UPDATE articles SET state = 'IN_EDITION', usedUpBy = NULL, rememberedAt = NULL WHERE state = 'DELIVERED'
+        """UPDATE articles SET state = 'IN_EDITION', usedUpBy = NULL, rememberedAt = NULL WHERE state = 'DELIVERED' AND $SENT_NOT_READ
            AND id IN (SELECT articleId FROM edition_articles WHERE editionId = :editionId)
            AND id NOT IN ($DELIVERED_SINCE)""",
     )
@@ -592,11 +600,13 @@ interface ArticleDao {
 
     /**
      * Forgets that the edition's links went out, matched on the time it was delivered: a link
-     * remembered later went out again in another edition, and still counts.
+     * remembered later went out again in another edition, and still counts. After [undeliver]:
+     * the link of an article still used up (read on the phone, sent again since) stays.
      */
     @Query(
         """DELETE FROM delivered_urls WHERE deliveredAt = :deliveredAt AND url IN (
-               SELECT url FROM articles WHERE id IN (SELECT articleId FROM edition_articles WHERE editionId = :editionId))""",
+               SELECT url FROM articles WHERE state != 'DELIVERED'
+               AND id IN (SELECT articleId FROM edition_articles WHERE editionId = :editionId))""",
     )
     suspend fun forgetDelivered(editionId: Long, deliveredAt: Instant)
 
@@ -654,6 +664,24 @@ interface ArticleDao {
     /** See [ArticleEntity.tellUnread]. */
     @Query("UPDATE articles SET tellUnread = 1 WHERE id = :id AND state = 'SKIPPED'")
     suspend fun setTellUnread(id: Long)
+
+    /** Everything a tap on a mark changes on the article itself, put back as it was ([EditionRepository.undoMark]). */
+    @Query(
+        """UPDATE articles SET state = :state, ending = :ending, starredAt = :starredAt, discoveredAt = :discoveredAt, paidSkipped = :paidSkipped,
+               usedUpBy = :usedUpBy, rememberedAt = :rememberedAt, reportedRead = :reportedRead, tellUnread = :tellUnread
+           WHERE id = :id""",
+    )
+    suspend fun restoreMark(
+        id: Long, state: ArticleState, ending: ArticleEnd?, starredAt: Instant?, discoveredAt: Instant, paidSkipped: Boolean,
+        usedUpBy: Long?, rememberedAt: Instant?, reportedRead: Boolean, tellUnread: Boolean,
+    )
+
+    /** Whether an article of a ready edition still stands as a tap on its mark left it: while it does, the tap can be undone. */
+    @Query(
+        """SELECT EXISTS(SELECT 1 FROM articles a JOIN edition_articles ea ON ea.articleId = a.id JOIN editions e ON e.id = ea.editionId
+           WHERE e.id = :editionId AND e.status = 'READY' AND a.id = :id AND a.state = :state AND a.ending IS :ending)""",
+    )
+    fun observeMarkStands(editionId: Long, id: Long, state: ArticleState, ending: ArticleEnd?): Flow<Boolean>
 
     /**
      * The copies of an article's link that marking it done used up ([useUpCopies]) and that are
@@ -987,6 +1015,12 @@ private const val SKIPPED_BEFORE_TOLD_UNREAD = """tellUnread = CASE WHEN tellUnr
 private const val IN_UNSENT = """SELECT ea.articleId FROM edition_articles ea JOIN editions e ON e.id = ea.editionId
     WHERE ea.articleId IS NOT NULL AND e.status IN ('READY', 'BUILDING')"""
 
+/**
+ * A used-up article that went out in an edition, as against one read or heard on the phone; one
+ * from before endings were recorded counts, as for [sentInEdition].
+ */
+private const val SENT_NOT_READ = """(ending = 'SENT' OR ending IS NULL)"""
+
 /** Articles of edition :editionId delivered again in an edition sent after it. */
 private const val DELIVERED_SINCE = """SELECT ea.articleId FROM edition_articles ea JOIN editions e ON e.id = ea.editionId
     WHERE ea.editionId != :editionId AND ea.articleId IS NOT NULL AND e.status = 'DELIVERED'
@@ -1021,6 +1055,8 @@ data class EditionContent(
     val ending: ArticleEnd? = null,
     /** The article's current star, as against [EditionArticleEntity.starred], its star when the edition was made. */
     val starredAt: Instant? = null,
+    /** Left out as a paid post with nothing free ([ArticleEntity.paidSkipped]), which its line says while it's expired. */
+    val paidSkipped: Boolean = false,
     /** Where it came from. All null once its source has been removed, as [EditionArticleEntity.articleId] is. */
     val sourceId: Long? = null,
     val sourceKind: SourceKind? = null,
@@ -1071,6 +1107,9 @@ data class EditionContent(
  */
 data class ArticleSource(val id: Long, val kind: SourceKind, val feedKey: String?, val title: String, val paused: Boolean)
 
+/** One row of [EditionDao.observeAllWithMarks]: an edition, and one of its rows if it's ready ([markId] null if it has none). */
+data class EditionWithMark(@Embedded val edition: EditionEntity, val markId: Long?, val state: ArticleState?, val ending: ArticleEnd?)
+
 /** A stored article never judged ([ArticleDao.unjudgedForEpisodes]), and whether it kept its audio. */
 data class Unjudged(val guid: String, val hasAudio: Boolean)
 
@@ -1099,13 +1138,15 @@ interface EditionDao {
     @Query("SELECT * FROM editions WHERE status = :status")
     suspend fun withStatus(status: EditionStatus): List<EditionEntity>
 
-    @Query("SELECT COUNT(*) FROM editions WHERE status = 'DELIVERED'")
-    suspend fun countDelivered(): Int
+    /** Editions that used their articles up: delivered, or let go with one of [finishedNotes] (finished on the phone). */
+    @Query("SELECT COUNT(*) FROM editions WHERE status = 'DELIVERED' OR (status = 'FAILED' AND error IN (:finishedNotes))")
+    suspend fun countUsedUp(finishedNotes: List<String>): Int
 
     /**
-     * When each source (and each tt-rss publication) last had an article in a ready or delivered
-     * edition, or one let go unsent that the reader marked sent there anyway (an article sent
-     * from it, or since with another edition, which is counted for that one too). Not read: an
+     * When each source (and each tt-rss publication) last had an article in a delivered edition,
+     * or in one never sent (finished on the phone and still ready, or let go) an article that
+     * reached the reader anyway (read or heard there, or sent since with another edition, which
+     * is counted for that one too). Not read: an
      * article goes to read for reasons that aren't the reader seeing it there. Starred
      * articles don't count: they go in whatever the turns, and counting them would push the
      * source's other articles to the back.
@@ -1113,8 +1154,8 @@ interface EditionDao {
     @Query(
         """SELECT a.sourceId AS sourceId, a.originId AS originId, MAX(e.createdAt) AS createdAt
            FROM edition_articles ea JOIN articles a ON a.id = ea.articleId JOIN editions e ON e.id = ea.editionId
-           WHERE ea.starred = 0 AND (e.status IN ('READY', 'DELIVERED')
-               OR (e.status = 'FAILED' AND a.state = 'DELIVERED'))
+           WHERE ea.starred = 0 AND (e.status = 'DELIVERED'
+               OR (e.status IN ('READY', 'FAILED') AND a.state = 'DELIVERED'))
            GROUP BY a.sourceId, a.originId""",
     )
     suspend fun lastFeatured(): List<Featured>
@@ -1153,7 +1194,8 @@ interface EditionDao {
     fun observeArticles(editionId: Long): Flow<List<EditionArticleEntity>>
 
     @Query(
-        """SELECT edition_articles.*, articles.state AS state, articles.ending AS ending, articles.starredAt AS starredAt, articles.episodeKind AS episodeKind,
+        """SELECT edition_articles.*, articles.state AS state, articles.ending AS ending, articles.starredAt AS starredAt,
+                  COALESCE(articles.paidSkipped, 0) AS paidSkipped, articles.episodeKind AS episodeKind,
                   pair.guid AS pair_guid, pair.title AS pair_title, pair.episodeKind AS pair_episodeKind,
                   articles.audioUrl IS NOT NULL AS hasAudio, pair.audioUrl IS NOT NULL AS pairHasAudio,
                   articles.audioSeconds AS audioSeconds, pair.audioSeconds AS pairAudioSeconds,
@@ -1167,6 +1209,32 @@ interface EditionDao {
            WHERE editionId = :editionId ORDER BY edition_articles.position""",
     )
     fun observeContents(editionId: Long): Flow<List<EditionContent>>
+
+    /**
+     * [observeAll] with each ready edition's rows as their articles stand now ([observeReadyMarks]),
+     * read together: one row per edition, or per article of a ready one.
+     */
+    @Query(
+        """SELECT e.*, ea.id AS markId, a.state AS state, a.ending AS ending FROM editions e
+           LEFT JOIN edition_articles ea ON ea.editionId = e.id AND e.status = 'READY' LEFT JOIN articles a ON a.id = ea.articleId
+           WHERE e.status != 'DELETED' ORDER BY e.createdAt DESC, e.id, ea.position""",
+    )
+    fun observeAllWithMarks(): Flow<List<EditionWithMark>>
+
+    /** Every ready edition's rows as their articles stand now, for [finishOf]: a handful of rows, one edition as a rule. */
+    @Query(
+        """SELECT ea.editionId AS editionId, a.state AS state, a.ending AS ending FROM edition_articles ea
+           JOIN editions e ON e.id = ea.editionId LEFT JOIN articles a ON a.id = ea.articleId WHERE e.status = 'READY'""",
+    )
+    fun observeReadyMarks(): Flow<List<EditionMark>>
+
+    /** [observeReadyMarks] for one edition, now; empty unless it's ready. */
+    @Query(
+        """SELECT ea.editionId AS editionId, a.state AS state, a.ending AS ending FROM edition_articles ea
+           JOIN editions e ON e.id = ea.editionId LEFT JOIN articles a ON a.id = ea.articleId
+           WHERE e.status = 'READY' AND ea.editionId = :editionId""",
+    )
+    suspend fun readyMarks(editionId: Long): List<EditionMark>
 
     @Query("SELECT articleId FROM edition_articles WHERE editionId = :editionId AND articleId IS NOT NULL ORDER BY position")
     suspend fun articleIds(editionId: Long): List<Long>

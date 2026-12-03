@@ -154,6 +154,50 @@ class EditionRunTest {
         assertEquals(listOf("delivered to Kobo", "nothing new"), notices)
     }
 
+    /**
+     * A reader who finishes each edition on the phone and never sends one has had editions: a
+     * timed run with nothing new says so, once the last is no longer recent, and never that
+     * there's nothing to read yet and to add sources.
+     */
+    @Test
+    fun anEditionFinishedOnThePhoneCountsAsOneThatWasMade() = runTest {
+        oneSource()
+        val first = (run.run(scheduled = true) as BuildResult.Built).editionId
+        db.editions().articleIds(first).forEach { editions.toggleDone(first, it) }
+        notices.clear()
+
+        // Just after it was made and read: that one is the news.
+        assertEquals(BuildResult.NothingNew, run.run(scheduled = true))
+        assertEquals(emptyList<String>(), notices)
+
+        clock = clock.plus(java.time.Duration.ofDays(1))
+        assertEquals(BuildResult.NothingNew, run.run(scheduled = true))
+        assertEquals(listOf("nothing new"), notices)
+    }
+
+    /** Let go since for a newer edition, itself deleted: the finished one still counts as made. */
+    @Test
+    fun anEditionFinishedOnThePhoneAndLetGoCountsAsOneThatWasMade() = runTest {
+        oneSource()
+        val first = (run.run(scheduled = true) as BuildResult.Built).editionId
+        db.editions().articleIds(first).forEach { editions.toggleDone(first, it) }
+        http.page("https://example.com/feed", rss("Blog", "1" to "One", "2" to "Two"))
+        val second = (run.run(scheduled = true) as BuildResult.Built).editionId
+        assertEquals(EditionBuilder.READ_NOTE, db.editions().byId(first)!!.error)
+        // Deleted unsent, its one article goes back, and is skipped: nothing is left to make an edition of.
+        val two = db.editions().articleIds(second).single()
+        assertTrue(editions.delete(second))
+        SourceRepository(db).skip(listOf(two))
+        notices.clear()
+
+        assertEquals(BuildResult.NothingNew, run.run(scheduled = true))
+        assertEquals("the finished one was made minutes ago", emptyList<String>(), notices)
+
+        clock = clock.plus(java.time.Duration.ofDays(1))
+        assertEquals(BuildResult.NothingNew, run.run(scheduled = true))
+        assertEquals(listOf("nothing new"), notices)
+    }
+
     @Test
     fun folderDeliveryMarksTheEditionDelivered() = runTest {
         oneSource()

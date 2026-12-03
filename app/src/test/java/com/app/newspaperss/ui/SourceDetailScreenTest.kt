@@ -419,11 +419,11 @@ class SourceDetailScreenTest {
     private fun row(title: String) = compose.onNode(hasText(title) and hasClickAction())
 
     /** The mark, by what its next tap does, which is how TalkBack names it. */
-    private fun markDone(title: String) = compose.onNodeWithContentDescription("Mark $title done")
+    private fun markDone(title: String) = compose.onNodeWithContentDescription("Mark $title read")
 
     private fun skip(title: String) = compose.onNodeWithContentDescription("Skip $title")
 
-    private fun markNotDone(title: String) = compose.onNodeWithContentDescription("Mark $title not done")
+    private fun markNotDone(title: String) = compose.onNodeWithContentDescription("Put $title back to waiting")
 
     private fun article(id: Long) = runBlocking { db.articles().byId(id)!! }
 
@@ -455,15 +455,15 @@ class SourceDetailScreenTest {
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Switch))
             .assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Not starred"))
         star("Article unsent").assertDoesNotExist()
-        markDone("Article waiting").assertHasClickAction().assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Not done"))
-        markNotDone("Article delivered").assertHasClickAction().assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Done"))
+        markDone("Article waiting").assertHasClickAction().assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Waiting"))
+        markNotDone("Article delivered").assertHasClickAction().assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Sent"))
 
         // In an unsent edition, the mark still steps round; brought back, it's in that edition again.
         markDone("Article unsent").performClick()
         settle { state(ids.getValue("unsent")) == ArticleState.DELIVERED && hasMark("Skip Article unsent") }
         skip("Article unsent").performClick()
-        settle { state(ids.getValue("unsent")) == ArticleState.SKIPPED && hasMark("Mark Article unsent not done") }
-        markNotDone("Article unsent").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Skipped or expired")).performClick()
+        settle { state(ids.getValue("unsent")) == ArticleState.SKIPPED && hasMark("Put Article unsent back to waiting") }
+        markNotDone("Article unsent").assert(SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, "Skipped")).performClick()
         settle { state(ids.getValue("unsent")) == ArticleState.IN_EDITION }
 
         star("Article delivered").performClick()
@@ -516,7 +516,7 @@ class SourceDetailScreenTest {
         markDone("Article waiting").performClick()
 
         settle { article(waiting).let { it.state == ArticleState.DELIVERED && it.ending == ArticleEnd.READ_HERE } }
-        settle { visible("· Read on phone") && hasMark("Skip Article waiting") }
+        settle { visible("· Read") && hasMark("Skip Article waiting") }
         assertEquals("the row doesn't move", top, compose.onNodeWithText("Article waiting").fetchSemanticsNode().boundsInRoot.top)
         assertNull("done, it isn't going out again: the star goes", article(waiting).starredAt)
         assertFalse("further taps undo it, so no snackbar", visible("Undo"))
@@ -524,12 +524,12 @@ class SourceDetailScreenTest {
         skip("Article waiting").performClick()
 
         settle { article(waiting).let { it.state == ArticleState.SKIPPED && it.ending == ArticleEnd.SKIPPED } }
-        settle { visible("· Skipped") && hasMark("Mark Article waiting not done") }
+        settle { visible("· Skipped") && hasMark("Put Article waiting back to waiting") }
 
         markNotDone("Article waiting").performClick()
 
         settle { article(waiting).let { it.state == ArticleState.NEW && it.ending == null } }
-        settle { hasMark("Mark Article waiting done") }
+        settle { hasMark("Mark Article waiting read") }
     }
 
     /**
@@ -586,10 +586,10 @@ class SourceDetailScreenTest {
 
         compose.onNodeWithContentDescription("Skip Article delivered").assertDoesNotExist()
         markNotDone("Article delivered").performClick()
-        settle { state(sent) == ArticleState.NEW && hasMark("Mark Article delivered done") }
+        settle { state(sent) == ArticleState.NEW && hasMark("Mark Article delivered read") }
 
         markDone("Article delivered").performClick()
-        settle { article(sent).ending == ArticleEnd.SENT && hasMark("Mark Article delivered not done") }
+        settle { article(sent).ending == ArticleEnd.SENT && hasMark("Put Article delivered back to waiting") }
         compose.onNodeWithContentDescription("Skip Article delivered").assertDoesNotExist()
         settle { visible("Sent yesterday") }
     }
@@ -622,7 +622,7 @@ class SourceDetailScreenTest {
         settle { state(delivered) == ArticleState.NEW }
         assertNull("not starred: it waits its turn", runBlocking { db.articles().byId(delivered)!!.starredAt })
         assertTrue(runBlocking { db.articles().buildCandidates() }.any { it.id == delivered })
-        settle { hasMark("Mark Article delivered done") }
+        settle { hasMark("Mark Article delivered read") }
     }
 
     /**

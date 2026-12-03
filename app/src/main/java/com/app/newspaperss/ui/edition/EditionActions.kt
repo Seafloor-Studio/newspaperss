@@ -22,8 +22,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.app.newspaperss.data.EditionEntity
+import com.app.newspaperss.data.EditionFinish
 import com.app.newspaperss.data.EditionStatus
 import com.app.newspaperss.delivery.EditionIntents
+import com.app.newspaperss.edition.EditionBuilder
 
 /** An edition's one button: what to do with it next. */
 enum class NextStep(val label: String) {
@@ -38,12 +41,16 @@ enum class NextStep(val label: String) {
 /** The rest, in the ⋮ menu of Today's card and of the edition's page. */
 enum class MoreAction(val label: String) {
     SEND("Send"),
+    /** [NextStep.READ], once the edition has finished and has no button. */
+    READ("Read"),
     /** The share sheet, when Send emails the Kindle. */
     SEND_ANOTHER_WAY("Send another way"),
     OPEN_HERE("Open on this phone"),
     OPEN_KINDLE_APP("Open the Kindle app"),
     SEND_AGAIN("Send again"),
     MARK_NOT_SENT(com.app.newspaperss.ui.edition.MARK_NOT_SENT),
+    /** For a finished edition, in place of the line under a ready one's button. */
+    MARK_SENT("Mark as sent"),
 }
 
 data class EditionChoices(val next: NextStep?, val more: List<MoreAction>)
@@ -57,6 +64,10 @@ data class EditionChoices(val next: NextStep?, val more: List<MoreAction>)
  * @param offerOpen false for a Kindle or Kobo, whose reader gets it by sending it; opening it on
  *   the phone would only look like a way to read it.
  * @param emailsKindle Send opens the mail app to email it to a Kindle.
+ * @param finished the edition finished on the phone ([finishShown]). A ready one has no next
+ *   step, and everything a ready one offers waits in the menu. One let go for a newer edition
+ *   since keeps Mark as sent there while its book is here: read or skipped alike, as for a ready
+ *   one, since the book may still have gone out another way.
  */
 fun editionChoices(
     status: EditionStatus,
@@ -66,10 +77,22 @@ fun editionChoices(
     emailsKindle: Boolean,
     kindleAppInstalled: Boolean,
     hasFile: Boolean,
+    finished: Boolean = false,
 ): EditionChoices {
     val kindleApp = kindleReader && kindleAppInstalled
     return when (status) {
-        EditionStatus.READY -> EditionChoices(
+        EditionStatus.READY -> if (finished) EditionChoices(
+            next = null,
+            more = buildList {
+                if (hasFile) {
+                    if (preferOpen) add(MoreAction.READ)
+                    add(MoreAction.SEND)
+                    if (offerOpen && !preferOpen) add(MoreAction.OPEN_HERE)
+                    if (emailsKindle) add(MoreAction.SEND_ANOTHER_WAY)
+                }
+                add(MoreAction.MARK_SENT)
+            },
+        ) else EditionChoices(
             next = if (preferOpen) NextStep.READ else NextStep.SEND,
             more = if (!hasFile) emptyList() else buildList {
                 if (preferOpen) add(MoreAction.SEND) else if (offerOpen) add(MoreAction.OPEN_HERE)
@@ -91,9 +114,17 @@ fun editionChoices(
                 },
             )
         }
-        EditionStatus.FAILED, EditionStatus.BUILDING, EditionStatus.DELETED -> EditionChoices(null, emptyList())
+        EditionStatus.FAILED -> EditionChoices(null, if (finished && hasFile) listOf(MoreAction.MARK_SENT) else emptyList())
+        EditionStatus.BUILDING, EditionStatus.DELETED -> EditionChoices(null, emptyList())
     }
 }
+
+/**
+ * How an edition finished on the phone, for what it says and offers: a ready one as [ready] has
+ * it ([com.app.newspaperss.data.finishOf]), one let go for a newer edition since by its note.
+ */
+fun finishShown(edition: EditionEntity, ready: EditionFinish?): EditionFinish? =
+    if (edition.status == EditionStatus.READY) ready else EditionBuilder.finishedWhenReleased(edition)
 
 /**
  * The Kindle app's launch intent, or null without it; checked again whenever the screen comes
@@ -134,6 +165,15 @@ fun NextStepButton(
         NextStep.READ -> onOpen
     }
     Button(onClick = onClick, enabled = enabled, modifier = modifier) { Text(step.label) }
+}
+
+/**
+ * What a finished edition says where its status goes, and still says once a newer edition has
+ * taken its place: the words its articles use.
+ */
+fun finishLabel(finish: EditionFinish) = when (finish) {
+    EditionFinish.READ -> "Read"
+    EditionFinish.SKIPPED -> "Skipped"
 }
 
 /** For a send this app can't see: one line, its answer a link-sized button beside it. */

@@ -49,6 +49,7 @@ import com.app.newspaperss.core.episodes.EpisodeKind
 import com.app.newspaperss.core.listen.ListenTime
 import com.app.newspaperss.data.ArticleEntity
 import com.app.newspaperss.data.SourceEntity
+import kotlinx.coroutines.launch
 import com.app.newspaperss.data.EditionEntity
 import com.app.newspaperss.data.EditionRepository
 import com.app.newspaperss.data.EditionStatus
@@ -1369,27 +1370,74 @@ class ListenAppTest {
         player.stop()
     }
 
-    /** Heard to its closing page on the phone, the edition can be marked sent there, so its articles don't come back. */
-    @Test
-    fun theClosingPageOffersMarkAsSent() {
+    /** A ready edition of [knots] and [lagos] with articles of its own, and a player that marks what it hears as the app's does. */
+    private fun readyEditionAndItsPlayer(): Triple<Long, List<Long>, ListenPlayer> {
         val id = edition()
-        runBlocking { db.editions().update(db.editions().byId(id)!!.copy(status = EditionStatus.READY)) }
-        startAndWait(id)
-        compose.setContent {
-            ArticlePreviewScreen(
-                loadFile = { repo.byId(id)?.let(repo::fileOf) }, position = 0, title = "An article", onBack = {},
-                onListen = { listening.start(id, ListenPosition(it, 0)) }, editionId = id, listen = listenOf(player),
-                onMarkSent = { runBlocking { repo.markSentByHand(id) } },
-            )
+        val articles = runBlocking {
+            val source = db.sources().insert(SourceEntity(url = "https://example.com/feed", title = "Example News"))
+            val ids = listOf(knots, lagos).map {
+                db.articles().insertIgnoring(ArticleEntity(sourceId = source, guid = it.url, url = it.url, title = it.title, state = com.app.newspaperss.data.ArticleState.IN_EDITION))
+            }
+            db.editions().deleteArticles(id)
+            db.editions().insertArticles(listOf(knots, lagos).mapIndexed { i, a -> EditionArticleEntity(editionId = id, articleId = ids[i], position = i, title = a.title, sourceTitle = a.sourceTitle, minutes = a.minutes) })
+            db.editions().update(db.editions().byId(id)!!.copy(status = EditionStatus.READY))
+            ids
         }
-        compose.idleUntil { shown("Nobody could say", substring = true) > 0 }
-        assertEquals("not on an article", 0, compose.onAllNodesWithText("Mark as sent").fetchSemanticsNodes().size)
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+        val player = ListenPlayer(speaker, progress, open = { ListenBook.open(repo, it) }, scope, onHeard = { e, page -> scope.launch { repo.markFinished(e, page, heard = true) } })
+        return Triple(id, articles, player)
+    }
 
-        player.seek(ListenPosition(2, 0))
-        compose.idleUntil { shown(EpubWriter.END_TITLE, substring = true) > 0 && shown("Mark as sent") > 0 }
-        compose.onNodeWithText("Mark as sent").performScrollTo().performClick()
+    /** Says the page the voice is on to its end. */
+    private fun hear(player: ListenPlayer, page: Int) {
+        compose.idleUntil { player.state.value.at.page == page && player.state.value.script != null && speaker.queue.isNotEmpty() }
+        while (player.state.value.at.page == page) {
+            speaker.sayNext()
+            compose.idleUntil { speaker.queue.isNotEmpty() || player.state.value.at.page != page }
+        }
+    }
 
-        compose.idleUntil { runBlocking { db.editions().byId(id)!!.status } == EditionStatus.DELIVERED }
+    private fun editionPageSays(id: Long, status: String) {
+        val vm = viewModels.add(EditionDetailViewModel(repo, id) {})
+        compose.setContent { EditionDetailScreen(vm, onBack = {}) }
+        compose.idleUntil {
+            compose.onAllNodes(androidx.compose.ui.test.hasTestTag(com.app.newspaperss.ui.edition.EDITION_STATUS) and androidx.compose.ui.test.hasText(status)).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
+    private fun endingOf(articleId: Long) = runBlocking { db.articles().byId(articleId)!!.let { it.state to it.ending } }
+
+    /** Every article heard to its end, the edition has finished by itself: "Read", still unsent, and nothing in it marked sent. */
+    @Test
+    fun anEditionHeardToItsEndFinishesWithoutBeingSent() {
+        val (id, articles, player) = readyEditionAndItsPlayer()
+        player.start(id)
+        hear(player, 0)
+        hear(player, 1)
+        val heard = com.app.newspaperss.data.ArticleState.DELIVERED to com.app.newspaperss.data.ArticleEnd.HEARD_HERE
+        compose.idleUntil { articles.all { endingOf(it) == heard } }
+        player.stop()
+
+        editionPageSays(id, "Read")
+        assertEquals(EditionStatus.READY, runBlocking { db.editions().byId(id)!!.status })
+        assertEquals(0, compose.onAllNodes(androidx.compose.ui.test.hasText("Send") and androidx.compose.ui.test.hasClickAction()).fetchSemanticsNodes().size)
+    }
+
+    /** One article passed with ⏭ wasn't heard: it's still waiting, so the edition is still ready to send. */
+    @Test
+    fun anEditionWithAnArticleSkippedPastInListenStaysReadyToSend() {
+        val (id, articles, player) = readyEditionAndItsPlayer()
+        player.start(id)
+        hear(player, 0)
+        compose.idleUntil { player.state.value.at.page == 1 && player.state.value.script != null }
+        player.next()
+        compose.idleUntil { player.state.value.at.page == 2 }
+        compose.idleUntil { endingOf(articles[0]).second == com.app.newspaperss.data.ArticleEnd.HEARD_HERE }
+        player.stop()
+
+        editionPageSays(id, "Ready to send")
+        assertEquals(com.app.newspaperss.data.ArticleState.IN_EDITION to null, endingOf(articles[1]))
+        compose.onNode(androidx.compose.ui.test.hasText("Send") and androidx.compose.ui.test.hasClickAction()).assertExists()
     }
 
     /** Listen stopped on the closing page, the view goes back to the last article. */

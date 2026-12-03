@@ -83,6 +83,7 @@ import androidx.media3.extractor.DefaultExtractorsFactory
 import kotlinx.coroutines.CoroutineExceptionHandler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
@@ -154,6 +155,16 @@ class AppContainer(
             }
         },
     )
+    /**
+     * Takes down the Ready notification of an edition that finishes on the phone, as a sent one's
+     * comes down: its Send would nag for a paper with nothing left to send. Watched rather than
+     * done where a mark is tapped: an edition finishes from its contents, a source's page, the
+     * article view, Listen and a sync alike.
+     */
+    fun dismissFinished(): Job = appScope.launch {
+        editions.observeFinished().collect { finished -> finished.keys.forEach(notifier::dismissFor) }
+    }
+
     val feedFinder = FeedFinder(http)
     private val ttrssAccounts = TtrssAccountStore(ttrssData, cipher)
     val ttrss = TtrssRepository(db, http, ttrssAccounts, sources)

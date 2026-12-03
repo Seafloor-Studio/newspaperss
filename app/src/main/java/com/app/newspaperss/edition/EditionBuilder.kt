@@ -26,7 +26,9 @@ import com.app.newspaperss.data.ArticleState
 import com.app.newspaperss.data.RowLimits
 import com.app.newspaperss.data.EditionArticleEntity
 import com.app.newspaperss.data.EditionEntity
+import com.app.newspaperss.data.EditionFinish
 import com.app.newspaperss.data.EditionStatus
+import com.app.newspaperss.data.finishOf
 import com.app.newspaperss.data.PublicationEntity
 import com.app.newspaperss.data.SourceEntity
 import com.app.newspaperss.data.SourceKind
@@ -90,7 +92,7 @@ class EditionBuilder(
      */
     suspend fun build(settings: EditionSettings, dueAt: Instant? = null, deadline: Instant? = null, nextEdition: Instant? = null, onProgress: (done: Int) -> Unit = {}): BuildResult {
         failInterrupted()
-        releaseUndelivered()
+        releaseUnsent()
         // tt-rss last, after what's on the phone, as Sources lists them.
         val moved = retiring()
         val sources = db.sources().all().filter { !it.paused || it.id in moved }.sortedBy { it.kind == SourceKind.TTRSS }
@@ -168,9 +170,11 @@ class EditionBuilder(
             sourceOrder = publicationOrder,
             ordering = settings.ordering,
             lastFeatured = db.editions().lastFeatured().associate { publicationOf(it.sourceId, it.originId ?: PublicationEntity.OWN) to it.createdAt },
-            // Delivered ones only: an edition that's never sent gives its articles back, and
-            // mustn't move its sources' turns along either.
-            rotation = db.editions().countDelivered(),
+            // Only editions that used their articles up, sent or finished on the phone: one let
+            // go with articles still waiting gives them back, and mustn't move its sources' turns
+            // along either.
+            rotation = db.editions().countUsedUp(listOf(READ_NOTE, SKIPPED_NOTE)) +
+                db.editions().withStatus(EditionStatus.READY).count { finishOf(db.editions().readyMarks(it.id)) != null },
             random = random,
         )
         var fetched = 0
@@ -261,7 +265,11 @@ class EditionBuilder(
         }
         if (writeError != null) return fail(editionId, UNEXPECTED)
 
-        db.withTransaction {
+        val letGo = db.withTransaction {
+            // Only now is there a newer edition to take a finished one's place. Before this one's
+            // articles are marked as in it: a starred article of the finished one may be among
+            // them, and would make that one look as if it still had something to send.
+            val letGo = db.editions().withStatus(EditionStatus.READY).map { it.id }.filter { release(it, keepFinished = false) }
             // The articles were read at the start, minutes ago: one removed since (its source, a
             // saved link, the tt-rss account) is in the book all the same, and listed as a removed
             // source's past articles are, by title, with no link to an article that's gone.
@@ -281,26 +289,48 @@ class EditionBuilder(
                     articleCount = arranged.size, minutes = totalMinutes,
                 ),
             )
+            letGo
+        }
+        // The edition is made: taking a notification down mustn't fail it.
+        try {
+            letGo.forEach(onReleased)
+        } catch (e: Exception) {
+            Log.w(TAG, "After letting an edition go: ${e.javaClass.name}")
         }
         return BuildResult.Built(editionId)
     }
 
     /**
-     * An edition still READY when the next one is built was never confirmed as
-     * delivered, so its articles go back in the pool, keeping their stars.
+     * An edition still READY when the next one is built was never confirmed as delivered, so its
+     * articles go back in the pool, keeping their stars, for this build to pick from. Not one
+     * that has finished on the phone ([finishOf]): it has nothing to give back, and stays as it
+     * is, saying "Read" or "Skipped", unless this build makes an edition to take its place (see
+     * [fill]). A build that finds nothing new, or fails, leaves it alone.
      */
-    private suspend fun releaseUndelivered() {
-        val editions = db.editions()
-        for (listed in editions.withStatus(EditionStatus.READY)) {
-            val released = db.withTransaction {
-                // Read again inside the transaction: it may have been sent since it was listed.
-                val edition = editions.byId(listed.id)?.takeIf { it.status == EditionStatus.READY } ?: return@withTransaction false
-                db.articles().release(edition.id)
-                editions.update(edition.copy(status = EditionStatus.FAILED, error = NOT_SENT))
-                true
-            }
-            if (released) onReleased(listed.id)
+    private suspend fun releaseUnsent() {
+        for (listed in db.editions().withStatus(EditionStatus.READY)) {
+            if (db.withTransaction { release(listed.id, keepFinished = true) }) onReleased(listed.id)
         }
+    }
+
+    /**
+     * Lets a ready edition go, inside a transaction: its articles still waiting go back, and its
+     * note says whether any did. One with no article left not done gives nothing back, and its
+     * note says that instead: from here on its articles are no longer its own, so how it
+     * finished can't be worked out later.
+     *
+     * @return false if it isn't ready any more (sent since it was listed), or is finished and to be kept.
+     */
+    private suspend fun release(id: Long, keepFinished: Boolean): Boolean {
+        val editions = db.editions()
+        val edition = editions.byId(id)?.takeIf { it.status == EditionStatus.READY } ?: return false
+        val marks = editions.readyMarks(id)
+        if (keepFinished && finishOf(marks) != null) return false
+        // Before its articles go back. Rows whose article is gone can't go back either.
+        val finish = finishOf(marks, goneCounts = false)
+        db.articles().release(id)
+        editions.update(edition.copy(status = EditionStatus.FAILED, error = releaseNote(finish)))
+        return true
     }
 
     // The cover is decoration: an edition without one is still worth delivering. Drawing and
@@ -386,8 +416,26 @@ class EditionBuilder(
         /** NOT_SENT as editions released before its wording changed still have it. */
         const val OLD_NOT_SENT = "Not sent; its articles went back for the next edition."
 
-        /** The note of an edition released as not sent, in either wording. */
-        fun releasedNote(error: String?) = error == NOT_SENT || error == OLD_NOT_SENT
+        /** In NOT_SENT's place for one that had finished on the phone: nothing was left to go back. */
+        const val READ_NOTE = "Everything in this one was read or skipped, so nothing went back for your next edition."
+        /** And for one none of whose articles reached the reader. */
+        const val SKIPPED_NOTE = "Everything in this one was skipped, so nothing went back for your next edition."
+
+        private fun releaseNote(finish: EditionFinish?) = when (finish) {
+            EditionFinish.READ -> READ_NOTE
+            EditionFinish.SKIPPED -> SKIPPED_NOTE
+            null -> NOT_SENT
+        }
+
+        /** How an edition let go for a newer one had finished, as its note says; null for one let go with articles to give back. */
+        fun finishedWhenReleased(edition: EditionEntity): EditionFinish? = when (edition.error.takeIf { edition.status == EditionStatus.FAILED }) {
+            READ_NOTE -> EditionFinish.READ
+            SKIPPED_NOTE -> EditionFinish.SKIPPED
+            else -> null
+        }
+
+        /** The note of an edition let go unsent when a newer one was made, in any wording. */
+        fun releasedNote(error: String?) = error == NOT_SENT || error == OLD_NOT_SENT || error == READ_NOTE || error == SKIPPED_NOTE
 
         /**
          * Released as not sent when a newer edition was made: its articles went back, but its

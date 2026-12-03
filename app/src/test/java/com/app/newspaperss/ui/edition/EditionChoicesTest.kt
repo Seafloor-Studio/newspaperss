@@ -55,6 +55,14 @@ class EditionChoicesTest {
         assertEquals(emptyList<MoreAction>(), choices(EditionStatus.READY, Reader.POCKETBOOK, hasFile = false).more)
     }
 
+    /** Finished on the phone and let go for a newer edition: Mark as sent in the menu while its book is here, read or skipped. */
+    @Test
+    fun aFinishedEditionLetGoKeepsMarkAsSentInItsMenu() {
+        fun letGo(hasFile: Boolean) = editionChoices(EditionStatus.FAILED, preferOpen = false, offerOpen = false, kindleReader = true, emailsKindle = false, kindleAppInstalled = true, hasFile = hasFile, finished = true)
+        assertEquals(EditionChoices(null, listOf(MoreAction.MARK_SENT)), letGo(hasFile = true))
+        assertEquals(EditionChoices(null, emptyList()), letGo(hasFile = false))
+    }
+
     @Test
     fun aFailedOrBuildingEditionOffersNothing() {
         assertEquals(EditionChoices(null, emptyList()), choices(EditionStatus.FAILED, Reader.KINDLE))

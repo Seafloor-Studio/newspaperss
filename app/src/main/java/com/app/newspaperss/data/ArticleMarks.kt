@@ -6,14 +6,18 @@ import java.time.Instant
 /**
  * An edition's articles sent with it: used up, their links remembered as gone out [now], and other
  * waiting copies of those links used up with them, so a link goes out once. One the reader had
- * skipped stays skipped, and takes the waiting copies of its link with it.
+ * skipped stays skipped, and takes the waiting copies of its link with it. One that had reached
+ * her already (read or heard on the phone) is left as it is, link, copies and all: its own mark
+ * saw to those, and its link keeps the time that mark remembered it, which is what lets "Mark as
+ * not sent" take back the send and nothing else.
  */
 internal suspend fun AppDatabase.sendOut(articleIds: List<Long>, now: Instant) {
-    val skipped = articles().skippedAmong(articleIds)
+    val skipped = articles().skippedAmong(articleIds).toSet()
+    val read = articles().usedUpAmong(articleIds).toSet()
     articles().setSent(articleIds)
-    articles().rememberDelivered(articleIds, now)
-    articles().deliverCopies(articleIds - skipped.toSet())
-    articles().skipCopies(skipped)
+    articles().rememberDelivered(articleIds - read, now)
+    articles().deliverCopies(articleIds - skipped - read)
+    articles().skipCopies(skipped.toList())
     articles().unstarCopies(articleIds)
 }
 
@@ -38,9 +42,20 @@ internal suspend fun AppDatabase.markDone(article: ArticleEntity, now: Instant, 
 }
 
 /**
+ * The mark a tap would leave on an article with this one, as [stepMark] steps it: for a screen to
+ * tell, before the tap is done, what it will make of the edition. Which ✓ it is doesn't matter there.
+ */
+internal fun steppedMark(state: ArticleState, ending: ArticleEnd?): Pair<ArticleState, ArticleEnd?> = when {
+    state == ArticleState.NEW || state == ArticleState.IN_EDITION -> ArticleState.DELIVERED to ArticleEnd.READ_HERE
+    reachedReader(state, ending) && !sentInEdition(state, ending) -> ArticleState.SKIPPED to ArticleEnd.SKIPPED
+    else -> ArticleState.IN_EDITION to null
+}
+
+/**
  * A tap on an article's mark, the same on a source's page and in an edition's contents. It steps
- * round: not done (●), read on the phone (✓), skipped (○), not done again. One sent in an edition
- * only goes between ✓ and ●: what went to the e-reader was never skipped.
+ * round: not done (●), read on the phone (✓), skipped (○), not done again. One that went out in a
+ * sent edition, read before it went or not, only goes between ✓ and ●: what went to the e-reader
+ * was never skipped.
  *
  * Every skip by tap passes through ✓, so ✓ to ○ takes back what ● to ✓ did, leaving the article
  * as [ArticleDao.skipAll] would have: the copies it used up come back, and its link is forgotten
@@ -53,7 +68,9 @@ internal suspend fun AppDatabase.markDone(article: ArticleEntity, now: Instant, 
 internal suspend fun AppDatabase.stepMark(articleId: Long, now: Instant): SourceRepository.Toggled = withTransaction {
     val article = articles().byId(articleId) ?: return@withTransaction SourceRepository.Toggled.UNCHANGED
     val notDone = article.state == ArticleState.NEW || article.state == ArticleState.IN_EDITION
-    val toSkip = !notDone && reachedReader(article.state, article.ending) && !sentInEdition(article.state, article.ending)
+    // One read before its edition went keeps that ending, and went to the e-reader all the same.
+    val toSkip = !notDone && reachedReader(article.state, article.ending) && !sentInEdition(article.state, article.ending) &&
+        !articles().inSentEdition(articleId)
     val candidate = article.state == ArticleState.NEW || (toSkip && article.starredAt != null)
     when {
         (notDone || toSkip) && candidate && editions().buildingSince(now.minus(BUILD_HOLD)) -> SourceRepository.Toggled.HELD

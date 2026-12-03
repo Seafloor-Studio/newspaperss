@@ -125,9 +125,9 @@ internal fun ListLegend(kind: SourceKind) {
         SourceKind.LIST -> "$waits The list keeps its newest ${FeedSync.LIST_KEEP}."
         else -> ""
     }
-    val shown = "● not done · ✓ sent, read or heard · ○ skipped or expired. Tap a mark to change it: ● to ✓ to ○, and back to ●. Tap ☆ to put an article in your next edition.$ending"
+    val shown = "● waiting · ✓ sent or read · ○ skipped or expired. Tap a mark to change it: ● to ✓ to ○, and back to ●. Tap ☆ to put an article in your next edition.$ending"
     // TalkBack would read the marks as "black circle" and "white star".
-    val spoken = "A dot means not done, a tick sent, read or heard, a circle skipped or expired. Tap a mark to change it: done, then skipped, then not done again. Tap the star to put an article in your next edition.$ending"
+    val spoken = "A dot means waiting, a tick sent or read, a circle skipped or expired. Tap a mark to change it: read, then skipped, then waiting again. Tap the star to put an article in your next edition.$ending"
     Text(
         shown,
         style = MaterialTheme.typography.bodySmall,
@@ -293,7 +293,7 @@ internal fun RecentArticle(
                     tint = if (selection) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             } else {
-                DoneToggle(title, article.state, article.ending, onToggleDone)
+                DoneToggle(title, article.state, article.ending, article.paidSkipped, onToggle = onToggleDone)
             }
         },
         title = {

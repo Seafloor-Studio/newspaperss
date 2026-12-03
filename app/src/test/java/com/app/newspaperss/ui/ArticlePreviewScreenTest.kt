@@ -312,14 +312,14 @@ class ArticlePreviewScreenTest {
         }
         pageShown()
         compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Next:", substring = true))
-        compose.onNodeWithText("Done").assertDoesNotExist()
+        compose.onNodeWithText("Mark as read").assertDoesNotExist()
 
         compose.onNodeWithText("Next:", substring = true).performClick()
         onArticle("Two")
-        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Done"))
-        compose.onNodeWithContentDescription("Mark Two as done").performClick()
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Mark as read"))
+        compose.onNodeWithContentDescription("Mark Two as read").performClick()
         assertEquals(listOf(0, 1), finished)
-        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Done ✓"))
+        compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Read ✓"))
     }
 
     /**
@@ -350,7 +350,7 @@ class ArticlePreviewScreenTest {
         compose.setContent { ArticlePreviewScreen(loadFile = { file }, position = 1, title = "Two", onBack = {}) }
         pageShown()
         compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("That's all for today.", substring = true))
-        compose.onNodeWithText("Done").assertDoesNotExist()
+        compose.onNodeWithText("Mark as read").assertDoesNotExist()
     }
 
     @Test

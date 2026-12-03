@@ -141,22 +141,18 @@ fun StarToggle(title: String, starred: Boolean, onToggle: (Boolean) -> Unit, ena
  * wait, rather than letting it open the article underneath.
  */
 @Composable
-fun DoneToggle(title: String, state: ArticleState, ending: ArticleEnd?, onToggle: () -> Unit) {
+fun DoneToggle(title: String, state: ArticleState, ending: ArticleEnd?, paidSkipped: Boolean, wentOut: Boolean = false, onToggle: () -> Unit) {
     val mark = statusMark(state, ending)
     // Its own node, not merged into the row's, so TalkBack can reach it apart from opening the article.
     val toggle = Modifier
         .clickable(interactionSource = null, indication = ripple(bounded = false, radius = 24.dp), role = Role.Button, onClick = onToggle)
         .semantics {
             contentDescription = when {
-                mark == "●" -> "Mark $title done"
-                mark == "✓" && !sentInEdition(state, ending) -> "Skip $title"
-                else -> "Mark $title not done"
+                mark == "●" -> "Mark $title read"
+                mark == "✓" && !sentInEdition(state, ending) && !wentOut -> "Skip $title"
+                else -> "Put $title back to waiting"
             }
-            stateDescription = when (mark) {
-                "●" -> "Not done"
-                "✓" -> "Done"
-                else -> "Skipped or expired"
-            }
+            stateDescription = standingWord(state, ending, paidSkipped)
         }
     Box(toggle, contentAlignment = Alignment.Center) {
         // A shape per state, not a colour, so it reads on e-ink; the words are in the line below.

@@ -230,7 +230,7 @@ private fun TtrssOptions(
             Text("Sync read status with tt-rss")
             Text(
                 if (source.markReadOnServer) {
-                    "Articles sent, read or heard here are marked read in tt-rss. What you read or mark unread there is done or not done here."
+                    "Articles sent or read here are marked read in tt-rss. What you read or mark unread there is read or waiting here."
                 } else {
                     "tt-rss and this app keep their own read and unread"
                 },
@@ -244,11 +244,11 @@ private fun TtrssOptions(
     if (source.markReadOnServer) {
         Text("Read in tt-rss counts as", modifier = Modifier.padding(top = 12.dp).semantics { heading() })
         Text(
-            if (source.readThereIsSkipped) "An article you mark read in tt-rss shows here as ○ Skipped" else "An article you mark read in tt-rss shows here as ✓ Read in tt-rss",
+            if (source.readThereIsSkipped) "An article you mark read in tt-rss shows here as ○ Skipped" else "An article you mark read in tt-rss shows here as ✓ Read",
             style = MaterialTheme.typography.bodySmall,
             color = muted,
             modifier = Modifier.semantics {
-                contentDescription = if (source.readThereIsSkipped) "An article you mark read in tt-rss shows here as skipped" else "An article you mark read in tt-rss shows here as read in tt-rss"
+                contentDescription = if (source.readThereIsSkipped) "An article you mark read in tt-rss shows here as skipped" else "An article you mark read in tt-rss shows here as read"
             },
         )
         Row(Modifier.fillMaxWidth().selectableGroup()) {

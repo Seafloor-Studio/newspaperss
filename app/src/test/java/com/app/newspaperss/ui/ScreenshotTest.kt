@@ -512,6 +512,42 @@ class ScreenshotTest {
         shoot("05l-today-not-sent", ready = { vm.state.value.editions?.isNotEmpty() == true }) { TodayScreen(vm) }
     }
 
+    /** The newest edition finished by itself: every article read or skipped here, so nothing waits to be sent. */
+    @Test
+    fun todayEditionRead() = todayFinished("05m-today-edition-read", skipped = false)
+
+    /** And with every article skipped. */
+    @Test
+    fun todayEditionSkipped() = todayFinished("05m2-today-edition-skipped", skipped = true)
+
+    /** Its menu: what a ready edition offers, there for the asking. */
+    @Test
+    fun todayEditionReadMenu() = todayFinished("05m3-today-edition-read-menu", skipped = false) { openMenu("More options for Tuesday Morning Edition") }
+
+    private fun todayFinished(name: String, skipped: Boolean, act: () -> Unit = {}) {
+        val files = tmp.newFolder().apply { resolve("x.epub").writeText("epub") }
+        runBlocking {
+            val now = Instant.parse("2026-09-29T06:30:00Z")
+            db.editions().insert(EditionEntity(title = "Monday Morning Edition", createdAt = now.minusSeconds(86_400), status = EditionStatus.DELIVERED, articleCount = 7, minutes = 31.0))
+            val latest = db.editions().insert(EditionEntity(title = "Tuesday Morning Edition", createdAt = now, status = EditionStatus.READY, fileName = "x.epub", articleCount = 8, minutes = 33.4))
+            val source = db.sources().insert(SourceEntity(url = "https://example.com/feed", title = "The Example Review"))
+            db.editions().insertArticles(
+                sampleArticles(latest).mapIndexed { i, row ->
+                    val skip = skipped || i % 3 == 2
+                    val article = db.articles().insertIgnoring(
+                        ArticleEntity(
+                            sourceId = source, guid = "$i", url = "https://example.com/$i", title = row.title,
+                            state = if (skip) ArticleState.SKIPPED else ArticleState.DELIVERED, ending = if (skip) ArticleEnd.SKIPPED else ArticleEnd.READ_HERE,
+                        ),
+                    )
+                    row.copy(articleId = article)
+                },
+            )
+        }
+        val vm = viewModels.add(TodayViewModel(EditionRepository(db, files, clock), flowOf(null), now = { clock.instant().atZone(clock.zone) }) {})
+        shoot(name, ready = { vm.state.value.finished.isNotEmpty() }, act = act) { TodayScreen(vm) }
+    }
+
     @Test
     fun todaySentKindle() = todaySent("05d-today-sent-kindle", Device.KINDLE, kindleNote = true)
 
@@ -533,6 +569,27 @@ class ScreenshotTest {
     fun editionDetailReadyPartRead() {
         val vm = sentEdition(ready = true)
         shoot("05b3-edition-detail-ready-part-read", ready = { vm.detail.value?.contents?.isNotEmpty() == true }) { EditionDetailScreen(vm, onBack = {}) }
+    }
+
+    /** A ready edition with nothing left waiting: it says "Read", and what a ready one offers is in ⋮. */
+    @Test
+    fun editionDetailRead() {
+        val vm = sentEdition(ready = true, finished = ArticleEnd.READ_HERE)
+        shoot("05b4-edition-detail-read", ready = { vm.detail.value?.contents?.isNotEmpty() == true }) { EditionDetailScreen(vm, onBack = {}) }
+    }
+
+    /** And with every article skipped. */
+    @Test
+    fun editionDetailSkipped() {
+        val vm = sentEdition(ready = true, finished = ArticleEnd.SKIPPED)
+        shoot("05b5-edition-detail-skipped", ready = { vm.detail.value?.contents?.isNotEmpty() == true }) { EditionDetailScreen(vm, onBack = {}) }
+    }
+
+    /** Read on the phone, then let go when a newer edition was made: still "Read", with why nothing went back; Mark as sent is in ⋮. */
+    @Test
+    fun editionDetailReadLetGo() {
+        val vm = sentEdition(ready = true, finished = ArticleEnd.READ_HERE, letGo = true)
+        shoot("05b6-edition-detail-read-let-go", ready = { vm.detail.value?.contents?.isNotEmpty() == true }) { EditionDetailScreen(vm, onBack = {}) }
     }
 
     /** Posts the episode detector judged: a letter and its reading, show notes, a transcript, and an article. */
@@ -748,12 +805,12 @@ class ScreenshotTest {
     @Test
     fun listenPlayingAnEditionWithEpisodesAfterIt() = shootEditionWithEpisodes("11g2-listen-episodes-after", page = 1)
 
-    /** The closing page of an edition not sent yet: Mark as sent under it. */
+    /** The closing page, with the edition's episodes still to come. */
     @Test
-    fun listenOnTheClosingPage() = shootEditionWithEpisodes("11g3-listen-closing-page", page = 3, unsent = true)
+    fun listenOnTheClosingPage() = shootEditionWithEpisodes("11g3-listen-closing-page", page = 3)
 
     /** Three articles, two of them notes posts: the closing page is page 3, their episodes 4 and 5. */
-    private fun shootEditionWithEpisodes(name: String, page: Int, unsent: Boolean = false) {
+    private fun shootEditionWithEpisodes(name: String, page: Int) {
         val files = tmp.newFolder()
         val articles = listOf(
             EditionArticle(title = "Episode 212: The ferry planner", sourceTitle = "The Example Show", url = "https://example.com/212", bodyHtml = "<p>This week, a ferry planner.</p>", minutes = 1.0),
@@ -782,7 +839,7 @@ class ScreenshotTest {
         val title = player.state.value.pages[page].title
         val listen = Listening(player, StoredListenProgress(ApplicationProvider.getApplicationContext()), EditionRepository(db, tmp.newFolder(), clock), reading = MutableStateFlow(now)) {}
         shoot(name, ready = { player.state.value.at.page == page && compose.onAllNodes(hasText("Opening…")).fetchSemanticsNodes().isEmpty() }) {
-            ArticlePreviewScreen(loadFile = { File(files, "e.epub") }, position = page, title = title, onBack = {}, onListen = {}, listen = listen, editionId = id, onMarkSent = if (unsent) ({}) else null)
+            ArticlePreviewScreen(loadFile = { File(files, "e.epub") }, position = page, title = title, onBack = {}, onListen = {}, listen = listen, editionId = id)
         }
     }
 
@@ -841,7 +898,11 @@ class ScreenshotTest {
         }
     }
 
-    private fun sentEdition(notSent: Boolean = false, ready: Boolean = false): EditionDetailViewModel {
+    /**
+     * @param finished with [ready], how the two articles still waiting ended, so the edition has finished.
+     * @param letGo with [finished], a newer edition has taken its place since.
+     */
+    private fun sentEdition(notSent: Boolean = false, ready: Boolean = false, finished: ArticleEnd? = null, letGo: Boolean = false): EditionDetailViewModel {
         val id = runBlocking {
             val source = db.sources().insert(SourceEntity(url = "https://example.com/feed", title = "The Example Review"))
             val titles = listOf(
@@ -855,12 +916,20 @@ class ScreenshotTest {
                     ArticleEntity(
                         sourceId = source, guid = "$i", url = "https://example.com/$i", title = title,
                         state = when {
-                            ready -> when (i) { 1 -> ArticleState.DELIVERED; 3 -> ArticleState.SKIPPED; else -> ArticleState.IN_EDITION }
+                            ready -> when {
+                                i == 3 || finished == ArticleEnd.SKIPPED -> ArticleState.SKIPPED
+                                i == 1 || finished != null -> ArticleState.DELIVERED
+                                else -> ArticleState.IN_EDITION
+                            }
                             notSent -> ArticleState.NEW
                             else -> ArticleState.DELIVERED
                         },
                         ending = when {
-                            ready -> when (i) { 1 -> ArticleEnd.HEARD_HERE; 3 -> ArticleEnd.SKIPPED; else -> null }
+                            ready -> when {
+                                i == 3 || finished == ArticleEnd.SKIPPED -> ArticleEnd.SKIPPED
+                                i == 1 -> ArticleEnd.HEARD_HERE
+                                else -> finished
+                            }
                             notSent -> null
                             else -> ArticleEnd.SENT
                         },
@@ -870,7 +939,9 @@ class ScreenshotTest {
             }
             val now = Instant.parse("2026-09-29T06:30:00Z")
             val edition = db.editions().insert(
-                if (ready) {
+                if (letGo) {
+                    EditionEntity(title = "Tuesday Morning Edition", createdAt = now, status = EditionStatus.FAILED, error = com.app.newspaperss.edition.EditionBuilder.READ_NOTE, fileName = "e.epub", articleCount = 4, minutes = 27.5)
+                } else if (ready) {
                     EditionEntity(title = "Tuesday Morning Edition", createdAt = now, status = EditionStatus.READY, fileName = "e.epub", articleCount = 4, minutes = 27.5)
                 } else if (notSent) {
                     EditionEntity(title = "Tuesday Morning Edition", createdAt = now, status = EditionStatus.FAILED, error = com.app.newspaperss.edition.EditionBuilder.NOT_SENT, fileName = "e.epub", articleCount = 4, minutes = 27.5)
@@ -904,7 +975,7 @@ class ScreenshotTest {
         val file = tmp.newFile("last.epub")
         val article = EditionArticle(title = "The quiet return of the night train", sourceTitle = "The Example Review", url = "https://example.com/night-train", bodyHtml = "<p>Sleeper services are coming back.</p>", minutes = 4.0)
         file.writeEpub(listOf(article), title = "Tuesday Morning Edition")
-        shoot("05c3-article-preview-last-article", ready = { compose.onAllNodes(hasText("Done")).fetchSemanticsNodes().isNotEmpty() }) {
+        shoot("05c3-article-preview-last-article", ready = { compose.onAllNodes(hasText("Mark as read")).fetchSemanticsNodes().isNotEmpty() }) {
             ArticlePreviewScreen(loadFile = { file }, position = 0, title = article.title, onBack = {}, onListen = {}, onFinished = {}, finished = { false })
         }
     }
