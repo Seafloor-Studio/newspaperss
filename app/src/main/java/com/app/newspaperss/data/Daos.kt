@@ -1168,6 +1168,21 @@ interface EditionDao {
     )
     fun observeContents(editionId: Long): Flow<List<EditionContent>>
 
+    /** Every ready edition's rows as their articles stand now, for [finishOf]: a handful of rows, one edition as a rule. */
+    @Query(
+        """SELECT ea.editionId AS editionId, a.state AS state, a.ending AS ending FROM edition_articles ea
+           JOIN editions e ON e.id = ea.editionId LEFT JOIN articles a ON a.id = ea.articleId WHERE e.status = 'READY'""",
+    )
+    fun observeReadyMarks(): Flow<List<EditionMark>>
+
+    /** [observeReadyMarks] for one edition, now; empty unless it's ready. */
+    @Query(
+        """SELECT ea.editionId AS editionId, a.state AS state, a.ending AS ending FROM edition_articles ea
+           JOIN editions e ON e.id = ea.editionId LEFT JOIN articles a ON a.id = ea.articleId
+           WHERE e.status = 'READY' AND ea.editionId = :editionId""",
+    )
+    suspend fun readyMarks(editionId: Long): List<EditionMark>
+
     @Query("SELECT articleId FROM edition_articles WHERE editionId = :editionId AND articleId IS NOT NULL ORDER BY position")
     suspend fun articleIds(editionId: Long): List<Long>
 

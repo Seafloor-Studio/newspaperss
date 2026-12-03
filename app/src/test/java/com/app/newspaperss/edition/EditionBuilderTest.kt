@@ -37,6 +37,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
+import com.app.newspaperss.data.EditionFinish
 import com.app.newspaperss.data.RowLimits
 import com.app.newspaperss.data.insertNew
 import org.junit.Rule
@@ -1118,6 +1119,62 @@ class EditionBuilderTest {
 
         assertEquals(EditionStatus.FAILED, db.editions().byId(first.editionId)!!.status)
         assertEquals(listOf(idOf("a1"), idOf("a2")).sorted(), db.editions().articleIds(second.editionId).sorted())
+    }
+
+    /**
+     * An edition finished on the phone gives nothing back when the next is built, and doesn't say
+     * its articles went back: its note says how it finished, and it's still one let go, whose
+     * book stays and which can be marked sent.
+     */
+    @Test
+    fun anEditionFinishedOnThePhoneGivesNothingBackAndSaysHowItFinished() = runTest {
+        source("a", "a1", "a2")
+        val first = builder.build(EditionSettings(maxPerSource = 5)) as BuildResult.Built
+        editions.toggleDone(first.editionId, idOf("a1"))
+        repeat(2) { editions.toggleDone(first.editionId, idOf("a2")) }
+        assertEquals(EditionFinish.READ, editions.finished(first.editionId))
+        source("b", "b1")
+
+        val second = builder.build(EditionSettings(maxPerSource = 5)) as BuildResult.Built
+
+        val released = db.editions().byId(first.editionId)!!
+        assertEquals(EditionBuilder.READ_NOTE, released.error)
+        assertTrue(EditionBuilder.released(released))
+        assertEquals(EditionFinish.READ, EditionBuilder.finishedWhenReleased(released))
+        assertEquals("nothing of the first is in the second", listOf(idOf("b1")), db.editions().articleIds(second.editionId))
+        assertEquals(ArticleState.DELIVERED, stateOf("a1"))
+        assertEquals(ArticleState.SKIPPED, stateOf("a2"))
+    }
+
+    @Test
+    fun anEditionWithEverythingSkippedSaysSoWhenTheNextIsBuilt() = runTest {
+        source("a", "a1")
+        val first = builder.build(EditionSettings()) as BuildResult.Built
+        repeat(2) { editions.toggleDone(first.editionId, idOf("a1")) }
+        source("b", "b1")
+
+        builder.build(EditionSettings())
+
+        assertEquals(EditionBuilder.SKIPPED_NOTE, db.editions().byId(first.editionId)!!.error)
+        assertEquals(ArticleState.SKIPPED, stateOf("a1"))
+    }
+
+    /**
+     * An article that is gone keeps a ready edition from finishing, but it can't go back for the
+     * next either: let go with everything else done, the edition doesn't claim its articles went back.
+     */
+    @Test
+    fun anEditionWithAnArticleGoneIsNotFinishedButGivesNothingBackWhenLetGo() = runTest {
+        source("a", "a1", "a2")
+        val first = builder.build(EditionSettings(maxPerSource = 5)) as BuildResult.Built
+        editions.toggleDone(first.editionId, idOf("a1"))
+        db.articles().delete(idOf("a2"))
+        assertEquals("ready to send still", null, editions.finished(first.editionId))
+        source("b", "b1")
+
+        builder.build(EditionSettings())
+
+        assertEquals(EditionBuilder.READ_NOTE, db.editions().byId(first.editionId)!!.error)
     }
 
     @Test

@@ -5,7 +5,11 @@ import android.net.Uri
 import android.provider.DocumentsContract
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.app.newspaperss.data.ArticleEnd
 import com.app.newspaperss.data.ArticleState
+import com.app.newspaperss.data.EditionFinish
+import com.app.newspaperss.data.EditionMark
+import com.app.newspaperss.data.finishOf
 import com.app.newspaperss.data.EditionContent
 import com.app.newspaperss.data.EditionEntity
 import com.app.newspaperss.data.EditionRepository
@@ -47,6 +51,22 @@ data class EditionDetail(
             content.state != null && content.state != ArticleState.IN_EDITION
 
     fun isStarred(content: EditionContent): Boolean = canStar(content) && content.starredAt != null
+
+    /** How a ready edition finished by itself, from the contents on screen, or null while it's ready to send. */
+    val finish: EditionFinish? =
+        if (edition?.status == EditionStatus.READY) finishOf(contents.map { EditionMark(edition.id, it.state, it.ending) }) else null
+}
+
+/**
+ * A tap in the contents left the edition with nothing to send: said once, with an Undo that puts
+ * the article tapped back as it was ([ending] as [EditionRepository.undoMark] takes it). [seq]
+ * makes each its own, even of the same article twice.
+ */
+data class FinishedNotice(val finish: EditionFinish, val articleId: Long, val ending: ArticleEnd?, val seq: Long) {
+    val text: String get() = when (finish) {
+        EditionFinish.READ -> "Edition read: nothing left to send"
+        EditionFinish.SKIPPED -> "Edition skipped: nothing left to send"
+    }
 }
 
 class EditionDetailViewModel(
@@ -82,9 +102,41 @@ class EditionDetailViewModel(
         _notice.value = null
     }
 
+    private var notices = 0L
+    private val _finished = MutableStateFlow<FinishedNotice?>(null)
+    /** The edition just finished by a tap here, to say with its Undo; the screen calls [finishedNoticeEnded]. */
+    val finishedNotice: StateFlow<FinishedNotice?> = _finished.asStateFlow()
+
+    fun finishedNoticeEnded(notice: FinishedNotice) {
+        if (_finished.value == notice) _finished.value = null
+    }
+
     /** An article's mark tapped: done on its own, or back for an edition (see [EditionRepository.toggleDone]). */
     fun toggleDone(articleId: Long) {
-        viewModelScope.launch { if (editions.toggleDone(id, articleId) == SourceRepository.Toggled.HELD) _notice.value = HELD_NOTICE }
+        // As the reader saw them when tapping: that's what Undo goes back to.
+        val shown = detail.value
+        val row = shown?.contents?.firstOrNull { it.entry.articleId == articleId }
+        viewModelScope.launch {
+            when (editions.toggleDone(id, articleId)) {
+                SourceRepository.Toggled.HELD -> _notice.value = HELD_NOTICE
+                SourceRepository.Toggled.CHANGED -> {
+                    val finish = editions.finished(id)
+                    val state = row?.state
+                    // Only the tap that changed what the edition says; any other takes a waiting Undo down.
+                    _finished.value = if (finish != null && finish != shown?.finish && state != null) {
+                        val wasDone = state != ArticleState.NEW && state != ArticleState.IN_EDITION
+                        FinishedNotice(finish, articleId, row.ending.takeIf { wasDone }, ++notices)
+                    } else null
+                }
+                SourceRepository.Toggled.UNCHANGED -> {}
+            }
+        }
+    }
+
+    fun undoFinish(notice: FinishedNotice) {
+        viewModelScope.launch {
+            if (editions.undoMark(id, notice.articleId, notice.ending) == SourceRepository.Toggled.HELD) _notice.value = HELD_NOTICE
+        }
     }
 
     private val _deleted = MutableStateFlow(false)

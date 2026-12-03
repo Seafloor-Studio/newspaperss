@@ -54,7 +54,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.app.newspaperss.data.EditionArticleEntity
 import com.app.newspaperss.data.EditionEntity
+import com.app.newspaperss.data.EditionFinish
 import com.app.newspaperss.data.EditionStatus
+import com.app.newspaperss.ui.edition.finishLabel
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.runtime.LaunchedEffect
 import com.app.newspaperss.edition.EditionBuilder
 import com.app.newspaperss.delivery.EditionEmail
 import com.app.newspaperss.delivery.EditionIntents
@@ -174,8 +178,10 @@ fun TodayScreen(
                 )
             }
         }
-        // A ready edition waiting to be sent comes first; making another is secondary.
-        val readyWaiting = latest?.status == EditionStatus.READY
+        // A ready edition waiting to be sent comes first; making another is secondary. One that
+        // finished on the phone isn't waiting: Today moves on as after a send.
+        val latestFinish = latest?.takeIf { it.status == EditionStatus.READY }?.let { state.finished[it.id] }
+        val readyWaiting = latest?.status == EditionStatus.READY && latestFinish == null
         // A filled button only when there's no edition yet: once one is made, another is optional.
         // A failed edition's card has its own Try again, and a ready one's Send comes before a retry.
         // One released as not sent wasn't a failure: making another is offered as after a sent one.
@@ -199,6 +205,7 @@ fun TodayScreen(
                 val hasFile = remember(latest.fileName, latest.status) { viewModel.fileOf(latest) != null }
                 LatestEdition(
                     latest,
+                    finish = latestFinish,
                     articles = state.latestArticles,
                     first = editions.size == 1,
                     saidAbove = saidAbove,
@@ -245,7 +252,7 @@ fun TodayScreen(
                 )
             }
             items(editions.drop(1), key = { it.id }) { edition ->
-                EditionRow(edition, onClick = { onOpenEdition(edition.id) })
+                EditionRow(edition, state.finished[edition.id], onClick = { onOpenEdition(edition.id) })
                 HorizontalDivider()
             }
         }
@@ -335,6 +342,7 @@ private fun BuildPanel(build: BuildState, announcer: BuildAnnouncer, make: MakeB
 @Composable
 private fun LatestEdition(
     edition: EditionEntity,
+    finish: EditionFinish?,
     articles: List<EditionArticleEntity>,
     first: Boolean,
     saidAbove: String?,
@@ -357,8 +365,16 @@ private fun LatestEdition(
     val kindleApp = rememberKindleApp()
     val choices = editionChoices(
         edition.status, preferOpen, offerOpen, kindleReader, emailsKindle,
-        kindleAppInstalled = kindleApp.value != null, hasFile = hasFile,
+        kindleAppInstalled = kindleApp.value != null, hasFile = hasFile, finished = finish != null,
     )
+    // The card's own words change with nothing tapped on it (Listen heard the last article), and
+    // it's one TalkBack stop that a live region would have read out whole.
+    val view = LocalView.current
+    var saidFor by remember(edition.id) { mutableStateOf(finish) }
+    LaunchedEffect(finish) {
+        if (finish != null && finish != saidFor) view.announceForAccessibility("${edition.title}: ${finishLabel(finish)}")
+        saidFor = finish
+    }
     // An outline as well as the tint, which is almost white on e-ink. The whole card opens the
     // edition; the buttons inside it take their own taps.
     Card(
@@ -372,7 +388,7 @@ private fun LatestEdition(
                     Text(edition.title, style = MaterialTheme.typography.headlineSmall)
                     // An empty failed edition's summary is just "Not sent", which its error already says.
                     if (!(edition.status == EditionStatus.FAILED && edition.articleCount == 0 && edition.error != null && edition.error != saidAbove)) {
-                        Text(summary(edition), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp))
+                        Text(summary(edition, finish), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp))
                     }
                 }
                 // Pulled into the card's padding, so the glyph lines up with the card's edge while
@@ -382,8 +398,9 @@ private fun LatestEdition(
                         when (action) {
                             MoreAction.SEND, MoreAction.SEND_AGAIN -> onSend()
                             MoreAction.SEND_ANOTHER_WAY -> onSendAnotherWay()
-                            MoreAction.OPEN_HERE -> onOpen()
+                            MoreAction.OPEN_HERE, MoreAction.READ -> onOpen()
                             MoreAction.OPEN_KINDLE_APP -> startKindle(context, kindleApp)
+                            MoreAction.MARK_SENT -> onSent()
                             MoreAction.MARK_NOT_SENT -> {}
                         }
                     }
@@ -393,7 +410,8 @@ private fun LatestEdition(
             // The card itself opens the contents; a card with no button says so in its last line.
             if (edition.status == EditionStatus.READY || sent) Headlines(articles, linkLast = choices.next == null)
             when (edition.status) {
-                EditionStatus.READY -> {
+                // Finished, it's as a sent one: nothing waits on the card, and the rest is in ⋮.
+                EditionStatus.READY -> if (finish == null) {
                     if (first) {
                         Text(
                             if (preferOpen) "Your first edition is ready. Tap Read to start reading."
@@ -509,19 +527,23 @@ private fun EditionMenu(title: String, actions: List<MoreAction>, modifier: Modi
 }
 
 @Composable
-private fun EditionRow(edition: EditionEntity, onClick: () -> Unit) {
+private fun EditionRow(edition: EditionEntity, finish: EditionFinish?, onClick: () -> Unit) {
     Column(Modifier.fillMaxWidth().clickable(onClickLabel = "See what's inside", onClick = onClick).padding(vertical = 12.dp)) {
         Text(edition.title, style = MaterialTheme.typography.titleMedium)
-        Text(summary(edition), style = MaterialTheme.typography.bodySmall)
+        Text(summary(edition, finish), style = MaterialTheme.typography.bodySmall)
     }
 }
 
-/** No date: the title has it, for when the edition is due rather than when it was made. */
-internal fun summary(edition: EditionEntity): String {
+/**
+ * No date: the title has it, for when the edition is due rather than when it was made.
+ *
+ * @param finish how a ready edition finished by itself, if it has.
+ */
+internal fun summary(edition: EditionEntity, finish: EditionFinish? = null): String {
     val status = when (edition.status) {
-        EditionStatus.READY -> "ready to send"
+        EditionStatus.READY -> finish?.let { finishLabel(it).replaceFirstChar(Char::lowercase) } ?: "ready to send"
         EditionStatus.DELIVERED -> "sent"
-        EditionStatus.FAILED -> "not sent"
+        EditionStatus.FAILED -> EditionBuilder.finishedWhenReleased(edition)?.let { finishLabel(it).replaceFirstChar(Char::lowercase) } ?: "not sent"
         EditionStatus.BUILDING -> "being made"
         EditionStatus.DELETED -> "deleted"
     }

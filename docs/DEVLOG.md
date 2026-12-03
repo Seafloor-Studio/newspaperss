@@ -16,6 +16,23 @@ caught, and what got in the way. Newest first. Times are Pacific.
   3. Once it's published, tell people where readers are (r/rss, r/androidapps): F-Droid's only early exception is "proven to have some users".
 - **Also waiting on you:** on a phone, ⋮ › Save a copy… on a sent edition, saved to Downloads, then opened from Files in an e-reader app (#338). The F-Droid merge request now has a date on it: **not before late December 2026**, three months of active development from this repository's first commit (29 Sep) — the one exception in reach is "proven to have some users", so readers on the GitHub APK are what moves it earlier. `docs/RELEASING.md` has the template's requirements. Also: two weeks of episode labels in real use (report a wrong one with Send for a look), and how the recordings sound in Listen; an `episodes` label on the repo; whether the `handle-issues` skill learns about "Episode label:" issues (claude-playground). [#18](https://github.com/Seafloor-Studio/newspaperss/issues/18), a Dropbox app key (only matters for Kobo). Five rss-to-e-reader PRs (#24–#28) are open for your batch review.
 
+## Thu 3 Dec
+
+### An edition finishes by itself, and five words for where things stand
+- **Why:** an edition whose every article had been read, heard or skipped on the phone still said "Ready to send", with Send as Today's main button. And the rows said where an article stood in too many ways ("Read on phone", "Heard on phone", "Read in tt-rss", "Skipped or read elsewhere", "done", "not done").
+- **Built:**
+  - A ready edition with no `●` left says **Read** (at least one `✓`) or **Skipped** (all `○`) where it said "Ready to send". Today moves on as after a send: no button on the card, the build status and **Make another edition** in the lead. Send, Mark as sent and the rest wait in its ⋮ menu, and sending it makes it "Sent" as ever. A mark tapped back to `●` makes it ready to send again.
+  - Worked out from the edition's articles (`finishOf`), not stored: no new status, no migration. Nothing is marked sent, and tt-rss is told nothing new.
+  - The tap in the contents that leaves nothing waiting says "Edition read: nothing left to send" (or "Edition skipped: …") with **Undo**.
+  - Its Ready notification comes down (`AppContainer.dismissFinished` watches, since an edition finishes from five places).
+  - The next build lets a finished edition go with "Everything in this one was read or skipped, so nothing went back for your next edition." in place of the note that claimed its articles went back; it keeps saying "Read" or "Skipped", not "Not sent". That note is the one thing stored, at the moment its articles stop being its own.
+  - An edition with an article whose source was removed doesn't finish: that row has no mark and nothing says it was read.
+  - Listen's closing page no longer offers **Mark as sent**: heard through, the edition has finished by itself, and with an article still waiting it stays ready to send.
+  - **Five words:** Waiting (`●`), Sent and Read (`✓`), Skipped and Expired (`○`), for articles and editions alike. "Read" covers read or heard on the phone and read in tt-rss; the record underneath still keeps them apart for what tt-rss is told. The last article's line is **Mark as read**, then "Read ✓". TalkBack's marks say "Mark … read", "Skip …", "Put … back to waiting", with the row's word as their state.
+- **Left as it is:** a finished edition keeps its book like a ready one (one tap makes it sendable again, and the next build lets it go); "You've heard the whole edition." and the episodes' "12 min heard" are about playback, not where an article stands; "Done" on the two category pickers and "Done. tt-rss has only the last two weeks unread now." are a different word.
+- **Checked:** `./gradlew :core:test :app:testDebugUnitTest :app:lintDebug --continue` (core 1,696 tests, 346 of them skipped as on main; app 1,310; none failed; lint clean of new issues) and `:app:screenshotTest --rerun` (138 shots: 5 new, for Today and the edition page read and skipped and Today's menu; 15 changed with the words, the closing page among them). Each new test seen to fail with the code it covers broken, in five runs, restored with git.
+- **Not covered:** TalkBack's announcement on Today when an edition finishes while Today is up (Robolectric doesn't deliver `announceForAccessibility`); the watcher being started at app start (the test app leaves start-up work out, so the test starts it itself). Undo after the finishing tap doesn't give back a star the tap cleared, as stepping the mark round never has. No fresh-eyes review yet: due before a pull request.
+
 ## Wed 2 Dec
 
 ### tt-rss hears "read" only of what reached you

@@ -57,7 +57,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -218,8 +217,6 @@ fun ArticlePreviewScreen(
     /** Listen; while its player has [editionId] open, its controls sit under the page and the page follows the voice. */
     listen: Listening? = null,
     editionId: Long? = null,
-    /** Marks the edition sent, offered on the closing page; null once it's sent, or for one that can't be. */
-    onMarkSent: (() -> Unit)? = null,
     /** An article read to its end: its "Next" line followed. */
     onFinished: (article: Int) -> Unit = {},
     /**
@@ -416,12 +413,9 @@ fun ArticlePreviewScreen(
                         voice = listening?.takeIf { it.at.page == onScreen.article },
                         guessedFrom = guessedFrom,
                         onReadFrom = { line -> player?.seek(ListenPosition(onScreen.article, line)) },
-                        // Heard to the end on the phone, it's as good as sent: its articles shouldn't
-                        // come back for the next edition.
-                        footer = onMarkSent?.takeIf { listening?.pages?.getOrNull(onScreen.article)?.end == true }?.let { mark -> { MarkSentAtTheEnd(mark) } }
-                            ?: finished(onScreen.article)?.takeIf { onScreen.article == open.articles - 1 }?.let { done ->
-                                { DoneAtTheEnd(onScreen.title.orEmpty(), done, textSize ?: PreviewTextSize.DEFAULT) { onFinished(onScreen.article) } }
-                            },
+                        footer = finished(onScreen.article)?.takeIf { onScreen.article == open.articles - 1 }?.let { done ->
+                            { DoneAtTheEnd(onScreen.title.orEmpty(), done, textSize ?: PreviewTextSize.DEFAULT) { onFinished(onScreen.article) } }
+                        },
                     )
                 }
             }
@@ -575,29 +569,16 @@ private fun DoneAtTheEnd(title: String, done: Boolean, textSize: PreviewTextSize
     val style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Serif).sized(textSize)
     // One node either way, so TalkBack keeps its place on it and says the change.
     Text(
-        if (done) "Done ✓" else "Done",
+        if (done) "Read ✓" else "Mark as read",
         style = if (done) style else style.copy(textDecoration = TextDecoration.Underline),
         color = if (done) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
             .clickable(enabled = !done, role = Role.Button, onClickLabel = null, onClick = onMark)
             .semantics {
-                contentDescription = if (done) "Done" else if (title.isEmpty()) "Mark as done" else "Mark $title as done"
+                contentDescription = if (done) "Read" else if (title.isEmpty()) "Mark as read" else "Mark $title as read"
                 liveRegion = LiveRegionMode.Polite
             },
     )
-}
-
-/** On Listen's closing page: done with the edition here, so it needn't go to the e-reader. */
-@Composable
-private fun MarkSentAtTheEnd(onMarkSent: () -> Unit) {
-    Column(Modifier.padding(top = 24.dp)) {
-        Text(
-            "Heard it all here? Mark it as sent, and its articles won't come back in the next edition.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        OutlinedButton(onClick = onMarkSent, modifier = Modifier.padding(top = 8.dp)) { Text("Mark as sent") }
-    }
 }
 
 private object ShareQuote

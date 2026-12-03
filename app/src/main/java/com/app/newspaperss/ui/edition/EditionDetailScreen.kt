@@ -50,6 +50,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.app.newspaperss.data.ArticleState
 import com.app.newspaperss.data.EditionContent
 import com.app.newspaperss.data.EditionEntity
+import com.app.newspaperss.data.EditionFinish
 import com.app.newspaperss.data.EditionStatus
 import com.app.newspaperss.delivery.EditionEmail
 import com.app.newspaperss.delivery.EditionIntents
@@ -65,10 +66,13 @@ import com.app.newspaperss.ui.components.EpisodeLabelTag
 import com.app.newspaperss.ui.components.LocalClock
 import com.app.newspaperss.ui.components.DoneToggle
 import com.app.newspaperss.ui.components.showWhileStarted
-import com.app.newspaperss.data.SourceKind
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.liveRegion
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.app.newspaperss.ui.components.endingLine
 import com.app.newspaperss.data.reachedReader
@@ -153,7 +157,7 @@ fun EditionDetailScreen(
     val choices = detail?.edition?.let {
         editionChoices(
             it.status, preferOpen, offerOpen, kindleReader, emailsKindle,
-            kindleAppInstalled = kindleApp.value != null, hasFile = detail?.file != null,
+            kindleAppInstalled = kindleApp.value != null, hasFile = detail?.file != null, finished = detail?.finish != null,
         )
     }
 
@@ -175,6 +179,18 @@ fun EditionDetailScreen(
         }
     }
 
+    val finishedNotice by viewModel.finishedNotice.collectAsStateWithLifecycle()
+    LaunchedEffect(finishedNotice) {
+        val said = finishedNotice ?: return@LaunchedEffect
+        // Ended however the snackbar goes, so a stale Undo never comes back; the marks still do it.
+        try {
+            val result = snackbar.showWhileStarted(lifecycle, said.text, actionLabel = "Undo", duration = SnackbarDuration.Long)
+            if (result == SnackbarResult.ActionPerformed) viewModel.undoFinish(said)
+        } finally {
+            viewModel.finishedNoticeEnded(said)
+        }
+    }
+
     val deleted by viewModel.deleted.collectAsStateWithLifecycle()
     LaunchedEffect(deleted) { if (deleted) onBack() }
     var deleting by rememberSaveable { mutableStateOf(false) }
@@ -185,7 +201,8 @@ fun EditionDetailScreen(
             text = {
                 Text(
                     when (edition.status) {
-                        EditionStatus.READY -> "It hasn't been sent, so its articles go into your next edition."
+                        EditionStatus.READY -> if (detail?.finish != null) "It hasn't been sent, and nothing in it is left for your next edition."
+                        else "It hasn't been sent, so its articles go into your next edition."
                         EditionStatus.DELIVERED -> "Its articles won't come back. The copy on your e-reader stays."
                         else -> "The file on this phone is deleted too."
                     },
@@ -219,8 +236,9 @@ fun EditionDetailScreen(
                                         when (action) {
                                             MoreAction.SEND, MoreAction.SEND_AGAIN -> send()
                                             MoreAction.SEND_ANOTHER_WAY -> sendAnotherWay()
-                                            MoreAction.OPEN_HERE -> open()
+                                            MoreAction.OPEN_HERE, MoreAction.READ -> open()
                                             MoreAction.OPEN_KINDLE_APP -> startKindle(context, kindleApp)
+                                            MoreAction.MARK_SENT -> viewModel.markSent()
                                             MoreAction.MARK_NOT_SENT -> markingNotSent = true
                                         }
                                     })
@@ -261,6 +279,7 @@ fun EditionDetailScreen(
             item {
                 Header(
                     edition,
+                    finish = current.finish,
                     fileMissing = current.file == null,
                     building = building,
                     sentToKindle = sentToKindle,
@@ -335,6 +354,7 @@ fun EditionDetailScreen(
 @Composable
 private fun Header(
     edition: EditionEntity,
+    finish: EditionFinish?,
     fileMissing: Boolean,
     building: Boolean,
     sentToKindle: KindleSend?,
@@ -349,7 +369,13 @@ private fun Header(
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp)) {
         Text(edition.title, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.semantics { heading() })
         Text(dateOf(edition.createdAt, zone), style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 4.dp))
-        Text(statusOf(edition, zone), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 8.dp))
+        // The same node whatever it says, so TalkBack says a change made while the page is up:
+        // an edition finishing, or going back to ready to send, at a tap further down.
+        Text(
+            statusOf(edition, zone, finish),
+            style = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.padding(top = 8.dp).testTag(EDITION_STATUS).semantics { liveRegion = LiveRegionMode.Polite },
+        )
         if (edition.status == EditionStatus.FAILED) {
             Text(edition.error ?: "This edition couldn't be made.", color = failureColor(edition.error))
         }
@@ -369,8 +395,9 @@ private fun Header(
         }
         // A ready one, or one released as not sent when a newer one was made: it may have gone out
         // another way. A released one waits while an edition is being made, which may be taking its articles.
+        // A finished one has it in ⋮, with the rest of what a ready one offers.
         val notSent = EditionBuilder.released(edition) && !fileMissing
-        if (edition.status == EditionStatus.READY || notSent) {
+        if ((edition.status == EditionStatus.READY && finish == null) || notSent) {
             MarkAsSentLine(preferOpen, onSent, Modifier.padding(top = 4.dp), waiting = notSent && building)
         }
         listen?.invoke(Modifier.padding(top = 8.dp))
@@ -425,7 +452,7 @@ private fun ContentRow(
     // "You starred it": words, not the glyph, so it isn't mistaken for the toggle beside it; past
     // tense, since that toggle is about the next edition and may be off.
     val details = if (state != null && ended && !sentWithIt) {
-        endingLine(state, content.ending, paidSkipped = false, sentDay = null, fromTtrss = content.sourceKind == SourceKind.TTRSS)
+        endingLine(state, content.ending, paidSkipped = false, sentDay = null)
     } else {
         listOfNotNull(entry.sourceTitle, minutesLabel(entry.minutes), "You starred it".takeIf { entry.starred }).joinToString(" · ")
     }
@@ -465,10 +492,12 @@ private fun ContentRow(
 private fun dateOf(instant: Instant, zone: ZoneId): String =
     instant.atZone(zone).toLocalDate().format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL))
 
-private fun statusOf(edition: EditionEntity, zone: ZoneId): String = when (edition.status) {
-    EditionStatus.READY -> "Ready to send"
+internal const val EDITION_STATUS = "editionStatus"
+
+private fun statusOf(edition: EditionEntity, zone: ZoneId, finish: EditionFinish?): String = when (edition.status) {
+    EditionStatus.READY -> finish?.let(::finishLabel) ?: "Ready to send"
     EditionStatus.DELIVERED -> edition.deliveredAt?.takeIf { dateOf(it, zone) != dateOf(edition.createdAt, zone) }?.let { "Sent on ${dateOf(it, zone)}" } ?: "Sent"
-    EditionStatus.FAILED -> "Not sent"
+    EditionStatus.FAILED -> EditionBuilder.finishedWhenReleased(edition)?.let(::finishLabel) ?: "Not sent"
     EditionStatus.BUILDING -> "Being made"
     EditionStatus.DELETED -> "Deleted"
 }

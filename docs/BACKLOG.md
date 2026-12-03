@@ -101,7 +101,7 @@ What each screen offers by the edition's state wasn't tested past ready and sent
 - [ ] Boox: offer folder delivery into the Books folder, so editions stay in the library *(personas)*
 - [ ] Folder delivery: tt-rss marks articles read as soon as the file is saved, before Syncthing has synced; old editions pile up in the folder *(personas)*
 - [ ] Verify folder delivery and the chooser from the notification on a real device
-- [x] **An edition listened to the end counts as read** *(you asked)*: the closing page offers **Mark as sent**.
+- [x] **An edition listened to the end counts as read** *(you asked)*: it finishes by itself and says "Read" (3 Dec; the closing page's **Mark as sent**, which did this by hand, is gone).
 - [ ] If lead time isn't enough on a real device, wake timed editions with an exact alarm (Doze defers WorkManager; expedited work can silently restart a long build). Measured on the emulator (#352, `doze.sh timed`): in deep sleep the timer is held until the next maintenance window, about a minute late there because the emulator grants one at once. On a phone overnight it's however long the next window takes, which the 30-minute lead may or may not cover; a phone's overnight run is what decides this
 
 ### tt-rss, for a returning reader *(personas)*

@@ -266,6 +266,64 @@ class MainActivityTest {
         shows("The older story")
     }
 
+    /**
+     * Read to its end in the app (each "Next" followed, then the last article's own line), a
+     * ready edition finishes by itself: back on Today it says "read" and no longer leads with
+     * Send, it's still unsent with nothing in it marked sent, and its Ready notification, whose
+     * Send would keep asking, has come down.
+     */
+    @Test
+    // Tall enough that the edition's contents and each short article's last line are drawn without scrolling.
+    @Config(qualifiers = "w411dp-h891dp")
+    fun anEditionReadToItsEndInTheAppFinishesAndTodayMovesOn() {
+        val db = app.container.db
+        val dir = File(app.filesDir, "editions").apply { mkdirs() }
+        val book = File(dir, "r.epub")
+        book.writeEpub(listOf("One", "Two").map { EditionArticle(title = it, sourceTitle = "Example News", url = "https://example.com/$it", bodyHtml = "<p>x</p>", minutes = 4.0) })
+        val (id, articles) = runBlocking {
+            val source = db.sources().insert(SourceEntity(url = "https://example.com/feed", title = "Example News"))
+            val ids = listOf("One", "Two").map { db.articles().insertIgnoring(ArticleEntity(sourceId = source, guid = it, url = "https://example.com/$it", title = it, state = ArticleState.IN_EDITION)) }
+            val id = db.editions().insert(EditionEntity(title = "Tuesday Morning Edition", status = EditionStatus.READY, fileName = "r.epub", articleCount = 2, minutes = 8.0))
+            db.editions().insertArticles(ids.mapIndexed { i, a -> EditionArticleEntity(editionId = id, articleId = a, position = i, title = listOf("One", "Two")[i], sourceTitle = "Example News", minutes = 4.0) })
+            id to ids
+        }
+        org.robolectric.Shadows.shadowOf(app).grantPermissions(android.Manifest.permission.POST_NOTIFICATIONS)
+        app.container.notifier.createChannels()
+        app.container.notifier.editionReady(runBlocking { db.editions().byId(id)!! }, book)
+        val notifications = org.robolectric.Shadows.shadowOf(app.getSystemService(android.app.NotificationManager::class.java))
+        assertEquals(1, notifications.allNotifications.size)
+        // What the app starts with; the test app leaves start-up work out.
+        val watching = app.container.dismissFinished()
+        try {
+            launchWith(onboarded = true)
+            shows("ready to send")
+            compose.onNode(hasText("Send") and hasClickAction()).assertExists()
+            assertEquals("still waiting to be sent", 1, notifications.allNotifications.size)
+
+            compose.onNodeWithText("Tuesday Morning Edition").performClick()
+            shows("Contents")
+            compose.onNodeWithText("One").performClick()
+            shows("Next:")
+            compose.onNodeWithText("Next:", substring = true).performClick()
+            compose.idleUntil { compose.onAllNodesWithText("Mark as read").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithContentDescription("Mark Two as read").performClick()
+            compose.idleUntil { runBlocking { db.articles().byIds(articles) }.all { it.state == ArticleState.DELIVERED && it.ending == com.app.newspaperss.data.ArticleEnd.READ_HERE } }
+
+            compose.idleUntil { notifications.allNotifications.isEmpty() }
+            assertEquals("finished, not sent", EditionStatus.READY, runBlocking { db.editions().byId(id)!!.status })
+
+            // Back to the edition's page, then Today.
+            compose.onNodeWithContentDescription("Back").performClick()
+            compose.idleUntil { compose.onAllNodes(androidx.compose.ui.test.hasTestTag(com.app.newspaperss.ui.edition.EDITION_STATUS) and hasText("Read")).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithContentDescription("Back").performClick()
+            compose.idleUntil { compose.onAllNodesWithText("2 articles · about 8 min · read").fetchSemanticsNodes().isNotEmpty() }
+            assertEquals(0, compose.onAllNodes(hasText("Send") and hasClickAction()).fetchSemanticsNodes().size)
+            compose.onNodeWithText("Make another edition").assertExists()
+        } finally {
+            watching.cancel()
+        }
+    }
+
     @Test
     fun onceOnboardedTheAppOpensOnToday() {
         launchWith(onboarded = true)

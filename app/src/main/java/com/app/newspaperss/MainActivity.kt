@@ -320,10 +320,6 @@ private fun App(
                 val editionTitle by produceState<String?>(null, id) { value = container.editions.byId(id)?.title }
                 val edition by remember(id) { container.editions.observe(id) }.collectAsStateWithLifecycle(initialValue = null)
                 val building by remember { container.editions.observeBuilding() }.collectAsStateWithLifecycle(initialValue = false)
-                // A released one waits while an edition is being made, as on its page: a tap then would do nothing.
-                val markable = remember(edition, building) {
-                    edition?.let { it.status == EditionStatus.READY || (!building && container.editions.notSent(it)) } == true
-                }
                 val textSize by remember { container.settings.settings.map { it.previewTextSize } }.collectAsStateWithLifecycle(initialValue = null)
                 val recordings by remember { container.settings.settings.map { it.recordings } }.collectAsStateWithLifecycle(initialValue = com.app.newspaperss.settings.Recordings())
                 // What Listen would do with each page, worked out as it would open the edition: the
@@ -376,7 +372,6 @@ private fun App(
                     },
                     listen = container.listening,
                     editionId = id,
-                    onMarkSent = if (markable) ({ container.appScope.launch { container.editions.markSentByHand(id) } }) else null,
                     onFinished = { article -> container.appScope.launch { container.editions.markFinished(id, article) } },
                     finished = { article -> markedAtTheEnd(contents.getOrNull(article), edition?.status, building) },
                 )

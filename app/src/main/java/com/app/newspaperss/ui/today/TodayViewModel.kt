@@ -6,6 +6,7 @@ import androidx.work.WorkInfo
 import com.app.newspaperss.core.ReadingTime
 import com.app.newspaperss.data.EditionArticleEntity
 import com.app.newspaperss.data.EditionEntity
+import com.app.newspaperss.data.EditionFinish
 import com.app.newspaperss.data.EditionRepository
 import com.app.newspaperss.delivery.KindleSend
 import com.app.newspaperss.settings.KindleEmail
@@ -65,6 +66,8 @@ data class TodayState(
     val kindleEmail: KindleEmail? = null,
     /** The latest edition's articles, in the book's order. */
     val latestArticles: List<EditionArticleEntity> = emptyList(),
+    /** The ready editions with nothing left to send, and how each finished. */
+    val finished: Map<Long, EditionFinish> = emptyMap(),
 )
 
 class TodayViewModel(
@@ -78,22 +81,26 @@ class TodayViewModel(
     sentToKindle: Flow<Map<Long, KindleSend>> = flowOf(emptyMap()),
     private val startBuild: () -> Unit,
 ) : ViewModel() {
-    // The latest edition's articles arrive with the list, so its card is drawn once, whole, rather
-    // than growing a moment later: on e-ink that would be a second refresh.
+    // The latest edition's articles, and whether it has finished, arrive with the list, so its
+    // card is drawn once, whole, rather than changing a moment later: on e-ink that would be a
+    // second refresh.
     @OptIn(ExperimentalCoroutinesApi::class)
-    private val editionsWithLatest: Flow<Pair<List<EditionEntity>, List<EditionArticleEntity>>> = editions.observeAll().flatMapLatest { list ->
-        val latest = list.firstOrNull() ?: return@flatMapLatest flowOf(list to emptyList())
-        // edition_articles alone: a query joining articles would rerun on every write to them, as a sync makes.
-        editions.observeArticles(latest.id).map { list to it }
+    private val editionsWithLatest: Flow<Latest> = editions.observeAll().flatMapLatest { list ->
+        val latest = list.firstOrNull() ?: return@flatMapLatest flowOf(Latest(list, emptyList(), emptyMap()))
+        // edition_articles alone for the headlines: a query joining articles reruns on every write
+        // to them, as a sync makes. The finished ones do join them, and only speak on a change.
+        combine(editions.observeArticles(latest.id), editions.observeFinished()) { articles, finished -> Latest(list, articles, finished) }
     }
+
+    private data class Latest(val editions: List<EditionEntity>, val articles: List<EditionArticleEntity>, val finished: Map<Long, EditionFinish>)
 
     private val editionsAndKindle = combine(editionsWithLatest, sentToKindle, ::Pair)
 
     val state: StateFlow<TodayState> = combine(editionsAndKindle, work, settings, online, editions.observeStarredWaiting()) { (withLatest, kindle), info, s, isOnline, starred ->
-        val (list, latestArticles) = withLatest
         TodayState(
-            editions = list,
-            latestArticles = latestArticles,
+            editions = withLatest.editions,
+            latestArticles = withLatest.articles,
+            finished = withLatest.finished,
             sentToKindle = kindle,
             build = buildStateOf(info, isOnline),
             next = nextEdition(s, now(), lastDue(), lastStart()),

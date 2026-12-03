@@ -236,6 +236,13 @@ flowchart LR
   notification a small activity (`SendEditionActivity`) does, since a
   receiver can't start an activity from a notification. If the app is
   gone, or none was chosen, it's the share sheet with the same email.
+- **Finishing** isn't a delivery and stores nothing: `finishOf`
+  (`app/data/Entities.kt`) works out from a `READY` edition's articles
+  whether none is still waiting, and so whether it says "Read" or
+  "Skipped". `EditionRepository.observeFinished` feeds Today, the
+  edition's page works it out from the contents it already has, and
+  `AppContainer.dismissFinished` takes the Ready notification down. A row
+  whose article is gone keeps an edition from finishing.
 - **`markNotSent`** is the reverse: it puts the articles back in the
   edition, forgets the delivered links and asks tt-rss to mark them unread.
 - **`KindleSends`** (`app/delivery/KindleSends.kt`) remembers recent sends
@@ -578,7 +585,9 @@ returns to the state saved in `edition_articles.stateBefore`, ended as
 
 An edition's `status` is `BUILDING`, then `READY` or `FAILED` (with
 nothing new, the row is deleted instead); `READY`
-becomes `DELIVERED` (or `FAILED` when a newer build releases it), and
+becomes `DELIVERED` (or `FAILED` when a newer build releases it, its
+note saying whether anything went back: `EditionBuilder.NOT_SENT`, or
+`READ_NOTE` / `SKIPPED_NOTE` for one that had finished on the phone), and
 `DELIVERED` goes back to `READY` when marked not sent. A deleted edition
 stays as a `DELETED` row to keep its title taken.
 

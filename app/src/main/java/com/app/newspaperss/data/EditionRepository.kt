@@ -8,6 +8,8 @@ import com.app.newspaperss.delivery.EditionEmail
 import com.app.newspaperss.edition.EditionBuilder
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.first
 import java.io.File
 import java.time.Clock
@@ -43,6 +45,17 @@ class EditionRepository(
     fun observeContents(id: Long): Flow<List<EditionContent>> = db.editions().observeContents(id)
 
     suspend fun byId(id: Long): EditionEntity? = db.editions().byId(id)
+
+    /**
+     * The ready editions that have finished by themselves (see [finishOf]), and how. It reads
+     * articles, which a sync writes often, so it only says anything when the answer changes.
+     */
+    fun observeFinished(): Flow<Map<Long, EditionFinish>> = db.editions().observeReadyMarks().map { rows ->
+        rows.groupBy { it.editionId }.mapNotNull { (id, marks) -> finishOf(marks)?.let { id to it } }.toMap()
+    }.distinctUntilChanged()
+
+    /** How edition [id] has finished, or null while it's ready to send, or isn't a ready edition at all. */
+    suspend fun finished(id: Long): EditionFinish? = finishOf(db.editions().readyMarks(id))
 
     /** The [EditionEmail] body for an edition, or null once it's been deleted. */
     fun observeEmailBody(id: Long): Flow<String?> = combine(observe(id), observeArticles(id)) { edition, articles ->
@@ -136,6 +149,25 @@ class EditionRepository(
         val articleId = db.editions().articleIdAt(editionId, position) ?: return false
         // Decided in toggleDone's transaction: Listen and a "Next" tap can finish the same article at once.
         return toggleDone(editionId, articleId, onlyMark = true, ending = if (heard) ArticleEnd.HEARD_HERE else ArticleEnd.READ_HERE) == SourceRepository.Toggled.CHANGED
+    }
+
+    /**
+     * Undoes a tap on a mark in an edition's contents: the article back to the mark it had.
+     * Round the rest of the way, as further taps would take it, so what the tap used up comes
+     * back by the same rules.
+     *
+     * @param ending how it had ended when it was done (✓), or null when it was not done.
+     */
+    suspend fun undoMark(editionId: Long, articleId: Long, ending: ArticleEnd?): SourceRepository.Toggled {
+        if (ending != null) return toggleDone(editionId, articleId, onlyMark = true, ending = ending)
+        // At most ✓ to ○ and ○ to ●.
+        repeat(2) {
+            val article = db.articles().byId(articleId) ?: return SourceRepository.Toggled.UNCHANGED
+            if (article.state == ArticleState.NEW || article.state == ArticleState.IN_EDITION) return SourceRepository.Toggled.CHANGED
+            val stepped = toggleDone(editionId, articleId)
+            if (stepped != SourceRepository.Toggled.CHANGED) return stepped
+        }
+        return SourceRepository.Toggled.CHANGED
     }
 
     private suspend fun delivered(id: Long) = db.editions().byId(id)?.status == EditionStatus.DELIVERED
@@ -262,7 +294,8 @@ class EditionRepository(
 
     /**
      * Deletes the EPUBs of all but the newest [keep] editions: a daily paper with images is
-     * 5-12 MB, gigabytes a year. Editions still to be sent keep theirs whatever their age.
+     * 5-12 MB, gigabytes a year. Ready editions keep theirs whatever their age, one finished on
+     * the phone too: it can still be sent, and one tap on a mark makes it ready to send again.
      */
     suspend fun pruneFiles(keep: Int = KEEP_FILES) {
         for (edition in db.editions().withFiles().drop(keep)) {

@@ -407,6 +407,31 @@ enum class EditionStatus {
     DELETED,
 }
 
+/**
+ * How a ready edition finished by itself, with nothing in it left to send: at least one of its
+ * articles reached the reader on the phone, or none did. Never stored while the edition is ready:
+ * [finishOf] works it out from its articles, so marking one not done makes it ready to send again.
+ */
+enum class EditionFinish { READ, SKIPPED }
+
+/** One row of an edition's contents as its article stands now; [state] is null once the article is gone. */
+data class EditionMark(val editionId: Long, val state: ArticleState?, val ending: ArticleEnd?)
+
+/**
+ * Whether an edition with these rows has finished: none of its articles is still not done.
+ *
+ * @param goneCounts a row whose article is gone (its source was removed) keeps the edition from
+ *   finishing: it's in the book, nothing says it was read, and it has no mark to say so with. Only
+ *   sending the book gets it to the reader, so Send stays the edition's next step. False once the
+ *   edition is let go, when the question is only whether anything went back.
+ */
+fun finishOf(marks: List<EditionMark>, goneCounts: Boolean = true): EditionFinish? {
+    val here = marks.filter { it.state != null }
+    if (here.isEmpty() || (goneCounts && here.size < marks.size)) return null
+    if (here.any { it.state == ArticleState.NEW || it.state == ArticleState.IN_EDITION }) return null
+    return if (here.any { reachedReader(it.state!!, it.ending) }) EditionFinish.READ else EditionFinish.SKIPPED
+}
+
 @Entity(tableName = "editions")
 data class EditionEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,

@@ -49,7 +49,7 @@ This document describes how the app works today. What's planned is in
 | **Edition settings** | One recipe: size (minutes), per-source cap, order (take turns / in order / shuffle), and the time and days it should be ready. |
 | **Edition** | One built issue: a dated title ("Tuesday Morning Edition, Sep 29"), its articles, the EPUB and its status: building, ready, delivered, failed or deleted. |
 | **Article state** | `NEW`, then `IN_EDITION`, then `DELIVERED`; or `SKIPPED` (taken out of the paper), or `EXPIRED` (older than the source keeps articles). |
-| **Done, not done** | What a row shows. `●` not done: still to reach you (`NEW`, `IN_EDITION`). `✓` done, it reached you: sent in an edition, read or heard on the phone, or read in tt-rss. `○` done, it never reached you: skipped or expired. Each done article records which of these ended it. A tap on the mark steps it round, `●` to `✓` to `○` and back. |
+| **Where it stands** | Five words, for an article and an edition alike. `●` **Waiting**: still to reach you (`NEW`, `IN_EDITION`). `✓` **Sent** in an edition, or **Read**: read or heard on the phone, or read in tt-rss. `○` **Skipped** or **Expired**: it never reached you. The app records which of these ended an article (read, heard and read in tt-rss apart, for what tt-rss is told), but a row says only the five. A tap on the mark steps it round, `●` to `✓` to `○` and back. |
 | **Star** | "Put this in my next edition." A flag beside the state, not a state: unstarring leaves the article as it was. |
 
 ## 4. Making an edition
@@ -320,6 +320,36 @@ greyed out meanwhile, saying "Unavailable while a new edition is being
 made", and records it afterwards. Editions released under the note's
 older wording are treated the same.
 
+**An edition finishes by itself.** A ready edition whose articles have all
+been read, heard or skipped on the phone has nothing left to send, so it
+stops asking to be sent:
+
+| The edition says | When |
+|---|---|
+| Ready to send | at least one of its articles is still `●` |
+| Sent | it was sent, or **Mark as sent** was tapped |
+| Read | no `●` is left and at least one of its articles is `✓` |
+| Skipped | no `●` is left and every one is `○` |
+
+- It's worked out from its articles each time, not stored: put one back to
+  `●` and the edition is ready to send again, its button back.
+- Finishing marks nothing as sent: not the edition, not its articles, and
+  tt-rss hears only what each article's own mark tells it. It only ever
+  says "Sent" if it left the phone, or you said so.
+- It can still be sent: **Send**, **Mark as sent** and the rest are in its
+  ⋮ menu, and sending it makes it "Sent" like any other.
+- Its Ready notification comes down, as a sent one's does.
+- An edition with an article whose source was since removed doesn't
+  finish: that article is in the book, has no mark to say it was read, and
+  only sending the book gets it to you. It stays ready to send.
+- When the next edition is made, a finished one gives nothing back. It
+  keeps saying "Read" or "Skipped", with "Everything in this one was read
+  or skipped, so nothing went back for your next edition." in place of the
+  not-sent note, and is otherwise like any edition let go: its book stays
+  while it's among the newest, and it can still be marked sent.
+- A finished edition keeps its book as a ready one does; the next edition
+  made lets it go.
+
 **Send to Kindle is slow.** A book can take a few minutes to reach a
 Kindle, so for half an hour after a send the edition (on Today and its own
 page) says so: "Sent to Kindle. It can take a few minutes to show up in
@@ -362,12 +392,12 @@ phone restarts.
   skipped. A paused source holds its stars; removing a
   source removes them.
 - **The mark steps round.** A tap on a waiting article's `●` says you've
-  read it: `✓` "Read on phone". It never goes in an edition, its star
+  read it: `✓` "Read". It never goes in an edition, its star
   goes, its link is remembered as sent and other waiting copies of it are
   used up, as when an edition goes out. A second tap skips it instead:
   `○` "Skipped" (`SKIPPED`), which takes all of that back except the
   star, so a skip reached this way is the same as one from selection. A
-  third makes it not done again: waiting, or back in its unsent edition.
+  third puts it back to waiting, or back in its unsent edition.
   - Skipping takes back only what that article's own `✓` did. The copies
     it used up come back, found again now like any article marked not
     done. Its link is forgotten only if that `✓` is what remembered it: a
@@ -392,16 +422,15 @@ phone restarts.
     before it expires.
   - A batch skipped from selection has one Undo.
 - **How it ended** is kept with each done article: sent, read on the
-  phone, heard on the phone, read elsewhere, skipped or expired. Read
-  elsewhere is "Read in tt-rss" for a tt-rss article, and "Read
-  elsewhere" for an imported link that was ticked or archived where it
-  was saved. Bringing it back clears it. An article starred from done
+  phone, heard on the phone, read elsewhere, skipped or expired. The row
+  says "Sent", "Read" (for read, heard and read elsewhere alike),
+  "Skipped" or "Expired"; the finer record is for what tt-rss is told.
+  Bringing it back clears it. An article starred from done
   and taken into an edition gets it back with its state if that edition
   is never sent. Articles done before the app recorded this say what
   can still be told: one that was in a sent edition says "Sent", one
-  finished in an edition never sent says "Read on phone", and one that
-  was skipped, read in tt-rss or expired as read says "Skipped or read
-  elsewhere".
+  finished in an edition never sent says "Read", and one that
+  was skipped, read in tt-rss or expired as read says "Skipped".
 - **While an edition is being made** you can star articles but not unstar
   them, nor change the mark of one the build may be taking (a waiting one,
   or a starred one that's done): it may already have put them in
@@ -496,7 +525,7 @@ phone restarts.
       the paper. Not if it's starred here (a star is deliberate; a read in
       tt-rss may just be opening it), nor if it's in an unsent edition.
     - **Read in tt-rss counts as** (shown with read sync on) says how such
-      an article shows: **Read** (the default), `✓` "Read in tt-rss", or
+      an article shows: **Read** (the default), `✓` "Read", or
       **Skipped**, `○` "Skipped", for a reader who marks things read there
       to be rid of them. It's for reads that arrive from then on; what's
       already recorded stays. Either way tt-rss has it read, so it isn't
@@ -674,6 +703,10 @@ whose Kindle and KOReader answers ask for more on the same page).
   - Every card has at most one button, the next step:
     - ready: **Send**, or **Read** on a Boox, where reading it the first
       time is the delivery; under it, "Sent it another way? **Mark as sent**";
+    - read or skipped (finished on the phone, see section 6): none, as for
+      a sent one. Its line says "8 articles · about 33 min · read", the
+      build status and **Make another edition** take the lead as after a
+      send, and TalkBack says the change if it happens while Today is up;
     - sent: **Read** on a Boox. Everyone else reads it on their e-reader,
       so the card has no button and its last line is a link: "and 5 more ›".
   - The rest is in a ⋮ menu at the card's top right ("More options for" the
@@ -681,7 +714,10 @@ whose Kindle and KOReader answers ask for more on the same page).
     **Open on this phone** (not for Kindle or Kobo, who get the book by
     sending it), **Send** on a Boox, **Send another way** (the share sheet,
     when Send emails a Kindle), and once sent **Send again**, **Didn't
-    arrive? Mark as not sent** and **Open the Kindle app**.
+    arrive? Mark as not sent** and **Open the Kindle app**. A finished
+    edition's has everything a ready one offers: **Read** (on a Boox),
+    **Send**, **Open on this phone**, **Send another way** and **Mark as
+    sent**.
 
   **Make an edition now** is the main button only before the first edition;
   after that it's a quiet **Make another edition**, since today's paper is
@@ -689,7 +725,13 @@ whose Kindle and KOReader answers ask for more on the same page).
   went wrong. One released as not sent wasn't a failure: its card offers
   **Mark as sent** while its book is here, as its page does, and **Make
   another edition** below. Earlier editions are listed below.
-- **Edition:** the same button as Today's card, and its contents.
+- **Edition:** the same button as Today's card, and its contents. Its
+  status line ("Ready to send", "Sent", "Read", "Skipped", "Not sent") is
+  said by TalkBack when it changes. The tap in the contents that leaves
+  nothing waiting says so in a snackbar, "Edition read: nothing left to
+  send" or "Edition skipped: nothing left to send", with **Undo**, which
+  puts that article back as it was; finished from anywhere else, the
+  status says it.
   Under them, **Listen · about 9 min** reads the edition aloud (see
   Listening, below). Its ⋮
   menu has the card's menu, then **Save a copy…** while the book is on the
@@ -751,11 +793,12 @@ whose Kindle and KOReader answers ask for more on the same page).
   the episode corpus. Large pictures that stand
   alone fill the width (small ones keep their size).
   **Delete edition** is in the ⋮ menu, and asks by name, saying what happens
-  to the articles (an unsent edition's go back for the next one). An article that went in because it was starred says
+  to the articles (an unsent edition's go back for the next one; a
+  finished one has none left to go back). An article that went in because it was starred says
   "You starred it". On delivered editions each article has a trailing **☆** to
   bring it back ("Didn't get to one? Tap ☆ to bring it back.").
 - Each article in an edition's contents has the same mark as on a
-  source's page (`●` not done, `✓` done, `○` skipped), and a tap steps it
+  source's page (`●` waiting, `✓` sent or read, `○` skipped or expired), and a tap steps it
   round the same way. On `●` it marks the article **done on its own**: read
   on the phone in this edition.
   It won't come back, its link is remembered as sent,
@@ -765,7 +808,7 @@ whose Kindle and KOReader answers ask for more on the same page).
   it's unsent, otherwise for
   the next. In a sent edition the articles that went with it only go
   between `✓` and `●`. A done row says how it ended in place of its source and
-  minutes ("Read on phone", "Heard on phone", "Skipped"); in a sent
+  minutes ("Read", "Skipped"); in a sent
   edition only the rows that didn't go with it do. In a ready edition, done
   rows are dimmed so what's left
   stands out; in a sent one, where nearly every row is `✓`, only a `○`
@@ -774,13 +817,12 @@ whose Kindle and KOReader answers ask for more on the same page).
   made, which may be taking it: the tap says so ("Your edition is being
   made, so nothing was changed…"), as on a source's page. The app marks an article done this way
   itself when it's finished on the phone: Listen plays it to its end (not
-  ⏭, and not when the voice couldn't say a line of it), which makes it
-  "Heard on phone", or its "Next" line
-  is followed in the article view, "Read on phone". The last article has no
+  ⏭, and not when the voice couldn't say a line of it), or its "Next" line
+  is followed in the article view: either way it's "Read". The last article has no
   "Next" line, so
-  it ends in **Done** in its place, which says "Done ✓"
+  it ends in **Mark as read** in its place, which says "Read ✓"
   once it has reached you. One you skipped hasn't: it still offers
-  **Done**, and tapping that, following "Next" or hearing it through
+  **Mark as read**, and tapping that, following "Next" or hearing it through
   makes it read or heard on the phone after all. Never the other way:
   going back to one doesn't bring it back. tt-rss hears about only the article tapped, so a read
   or unread made there since the last sync stays. Sending the edition
@@ -950,9 +992,9 @@ whose Kindle and KOReader answers ask for more on the same page).
     player under it (see the article preview above), on the tab it was
     tapped from; the bar isn't shown over that edition's articles. So do
     the media notification and the edition's Listen. There the closing page
-    and the episodes after the edition are drawn too, the closing page with
-    **Mark as sent** under it while the edition is still to send (heard on
-    the phone, it's as good as sent), and **Contents** in
+    and the episodes after the edition are drawn too (an edition heard
+    through has finished by itself; one with an article still waiting
+    stays ready to send), and **Contents** in
     the top bar lists the edition: picking one moves the page and the
     voice. After an error the bar goes: the article view says what's wrong. While an edition opens, as when
     switching to another, it stays and says "Opening the edition…" with a
@@ -1131,14 +1173,14 @@ whose Kindle and KOReader answers ask for more on the same page).
   newest 30), and **Select** beside it, or under it at large text. With
   nothing to list, there's no heading: one line says "No articles from here
   yet.", or nothing when the paper line has said it.
-  On a source's or feed's page, each article row is a status mark (`●` not done, `✓` done, `○`
+  On a source's or feed's page, each article row is a status mark (`●` waiting, `✓` sent or read, `○`
   skipped or expired), the title, a details line and a trailing **☆**; tapping the row
   opens the original. The details line starts with where the article came
   from on a page that mixes them (a curated list, a tt-rss account), but
   not on a tt-rss feed's own page, whose title already says it. Two
   toggles, one per question:
-  - The status mark steps round with each tap: `●` → `✓` (read on the
-    phone) → `○` (skipped) → `●`; a sent article's only `✓` → `●`.
+  - The status mark steps round with each tap: `●` → `✓` (read)
+    → `○` (skipped) → `●`; a sent article's only `✓` → `●`.
     Further taps undo it, so there's no Undo. It has no
     outline; a legend under the last row says what the marks mean, that
     they can be tapped, and how long an article waits before it
@@ -1146,9 +1188,9 @@ whose Kindle and KOReader answers ask for more on the same page).
     touch area is 48dp, though the mark is narrower so titles line up.
   - The star (a 48dp target) puts the article in the next edition and
     turns into **★** on an outlined disc.
-  A row already in an unsent edition can still be marked done or skipped: its book
+  A row already in an unsent edition can still be marked read or skipped: its book
   can't change, but if that edition is never sent the article doesn't
-  come back for the next one, and marked not done it's back in the edition.
+  come back for the next one, and put back to waiting it's back in the edition.
   It has no star (it's already going), but keeps the slot so titles line
   up.
   Done rows, whatever their mark, have a dimmed title, in a lighter weight
@@ -1158,9 +1200,8 @@ whose Kindle and KOReader answers ask for more on the same page).
   left" (it expires 7 days after it was found; curated lists and saved
   links just say "Waiting"), "In your next edition" (starred; "Starred,
   source paused" while paused), "In Thursday's edition", "Sent Wednesday"
-  (when its link last went out), "Read on phone", "Heard on phone", "Read
-  in tt-rss" ("Read elsewhere" for an imported link ticked where it was
-  saved), "Skipped", "Expired" (it waited a
+  (when its link last went out), "Read" (read or heard on the phone, or
+  read in tt-rss), "Skipped", "Expired" (it waited a
   week, or the list moved on), or "Skipped: nothing free".
   - **Select** (or pressing and holding a row) enters selection mode:
     checkboxes take the status marks' place, the top bar says "N
@@ -1169,9 +1210,9 @@ whose Kindle and KOReader answers ask for more on the same page).
     edition). One Undo covers
     the whole batch. Back or ✕ leaves without changing anything.
   - With TalkBack, the mark is its own button, named by what the next
-    tap does ("Mark <title> done", "Skip <title>", "Mark <title> not
-    done"), with where it stands as its state ("Not done", "Done",
-    "Skipped or expired").
+    tap does ("Mark <title> read", "Skip <title>", "Put <title> back to
+    waiting"), with the row's word as its state ("Waiting", "Sent",
+    "Read", "Skipped", "Expired").
   - Nothing moves: a row marked stays in place, and
     entering or leaving selection doesn't shift the list, so e-ink
     doesn't redraw it.

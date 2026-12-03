@@ -79,7 +79,8 @@ another reader app's list):
   from an edition you didn't finish, and it goes first into the next
   edition. Tap an article's mark to say you've read it, and again to skip it. Each article says where it stands:
   waiting (and for how many more days), in Thursday's edition, sent
-  Wednesday, read or heard on the phone, skipped, or expired. With tt-rss, read and unread stay in
+  Wednesday, read, skipped, or expired. An edition you read or skipped
+  all of on the phone says so and stops asking to be sent. With tt-rss, read and unread stay in
   step both ways.
 - **Listen to it.** **Listen** on an edition reads it aloud in your phone's
   own voice, article by article to its closing page, and keeps going with
