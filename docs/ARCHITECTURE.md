@@ -419,7 +419,7 @@ twice.
 | `EditionScheduler.Timer` | `EditionScheduler.reschedule` | `edition-schedule`, REPLACE (re-armed) / APPEND_OR_REPLACE (the next, from the running timer) | One-off timer 30 min before the due time (`lead`: more with the podcast); it starts a build and arms the next timer. |
 | `SyncWorker` (periodic) | App start | `sync-periodic-12h`, KEEP | Every 12 h, connected, battery not low. Only keeps the Sources screen fresh. |
 | `SyncWorker` (now) | Adding a source, refresh | `sync-now`, APPEND_OR_REPLACE | Appended so a new source isn't missed by a sync already running. |
-| `TtrssMarkReadWorker` | Delivery, mark not sent | `ttrss-mark-read-<edition>`, REPLACE | Up to 4 attempts. Reads the edition's state when it runs. |
+| `TtrssMarkReadWorker` | Delivery, mark not sent; an article marked sent on its own, or brought back | `ttrss-mark-read-<edition>`, `ttrss-mark-article-<article>`, REPLACE | Up to 4 attempts, after 2 minutes, so a change undone in that time never reaches tt-rss. Reads the edition's or article's state when it runs. |
 | `ReadingListTitleWorker` | New untitled links | `reading-list-titles`, APPEND_OR_REPLACE | Batches of 20, one batch at a time. |
 | `ReadingTimeWorker` (periodic) | App start | `reading-times-12h`, KEEP | Every 12 h, Wi-Fi, charging. Measures the next 20 saved links with no reading time (`ReadingTimes`). |
 | `MoveFeedsWorker` | Moving phone feeds to tt-rss; app start, if a move is stored | `move-feeds`, APPEND_OR_REPLACE | Connected. Runs `FeedMoves.run`; what's left is in DataStore, so a run stopped part way carries on in the next. Appended so a run finishing up can't swallow a new move. |
