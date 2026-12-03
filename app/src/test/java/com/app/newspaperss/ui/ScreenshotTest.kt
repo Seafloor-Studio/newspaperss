@@ -585,6 +585,13 @@ class ScreenshotTest {
         shoot("05b5-edition-detail-skipped", ready = { vm.detail.value?.contents?.isNotEmpty() == true }) { EditionDetailScreen(vm, onBack = {}) }
     }
 
+    /** Read on the phone, then let go when a newer edition was made: still "Read", with why nothing went back; Mark as sent is in ⋮. */
+    @Test
+    fun editionDetailReadLetGo() {
+        val vm = sentEdition(ready = true, finished = ArticleEnd.READ_HERE, letGo = true)
+        shoot("05b6-edition-detail-read-let-go", ready = { vm.detail.value?.contents?.isNotEmpty() == true }) { EditionDetailScreen(vm, onBack = {}) }
+    }
+
     /** Posts the episode detector judged: a letter and its reading, show notes, a transcript, and an article. */
     @Test
     fun editionDetailEpisodes() {
@@ -891,8 +898,11 @@ class ScreenshotTest {
         }
     }
 
-    /** @param finished with [ready], how the two articles still waiting ended, so the edition has finished. */
-    private fun sentEdition(notSent: Boolean = false, ready: Boolean = false, finished: ArticleEnd? = null): EditionDetailViewModel {
+    /**
+     * @param finished with [ready], how the two articles still waiting ended, so the edition has finished.
+     * @param letGo with [finished], a newer edition has taken its place since.
+     */
+    private fun sentEdition(notSent: Boolean = false, ready: Boolean = false, finished: ArticleEnd? = null, letGo: Boolean = false): EditionDetailViewModel {
         val id = runBlocking {
             val source = db.sources().insert(SourceEntity(url = "https://example.com/feed", title = "The Example Review"))
             val titles = listOf(
@@ -929,7 +939,9 @@ class ScreenshotTest {
             }
             val now = Instant.parse("2026-09-29T06:30:00Z")
             val edition = db.editions().insert(
-                if (ready) {
+                if (letGo) {
+                    EditionEntity(title = "Tuesday Morning Edition", createdAt = now, status = EditionStatus.FAILED, error = com.app.newspaperss.edition.EditionBuilder.READ_NOTE, fileName = "e.epub", articleCount = 4, minutes = 27.5)
+                } else if (ready) {
                     EditionEntity(title = "Tuesday Morning Edition", createdAt = now, status = EditionStatus.READY, fileName = "e.epub", articleCount = 4, minutes = 27.5)
                 } else if (notSent) {
                     EditionEntity(title = "Tuesday Morning Edition", createdAt = now, status = EditionStatus.FAILED, error = com.app.newspaperss.edition.EditionBuilder.NOT_SENT, fileName = "e.epub", articleCount = 4, minutes = 27.5)

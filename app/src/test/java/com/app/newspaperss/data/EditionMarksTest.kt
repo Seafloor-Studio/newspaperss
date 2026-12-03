@@ -40,14 +40,17 @@ class EditionMarksTest {
     private val repo by lazy { EditionRepository(db, tmp.root, clock) }
     private val found = Instant.parse("2026-11-28T08:00:00Z")
 
-    /** A ready edition of one article per guid, all waiting in it; [starred] went in starred and still are. */
-    private fun edition(vararg guids: String, starred: Set<String> = emptySet()): Long = runBlocking {
-        val source = db.sources().insert(SourceEntity(url = "https://example.com/feed", title = "Example News"))
+    /**
+     * A ready edition of one article per guid, all waiting in it; [starred] went in starred and
+     * still are. From a feed, or with [ttrss] from a tt-rss account that syncs read status.
+     */
+    private fun edition(vararg guids: String, starred: Set<String> = emptySet(), ttrss: Boolean = false): Long = runBlocking {
+        val source = db.sources().insert(SourceEntity(url = "https://example.com/feed", title = "Example News", kind = if (ttrss) SourceKind.TTRSS else SourceKind.FEED))
         val ids = guids.map { guid ->
             db.articles().insertIgnoring(
                 ArticleEntity(
                     sourceId = source, guid = guid, url = "https://example.com/$guid", title = guid, state = ArticleState.IN_EDITION,
-                    discoveredAt = found, starredAt = found.takeIf { guid in starred },
+                    discoveredAt = found, starredAt = found.takeIf { guid in starred }, originId = "7".takeIf { ttrss },
                 ),
             )
         }
@@ -191,6 +194,24 @@ class EditionMarksTest {
         assertTrue("what was read stays remembered", remembered("read") && remembered("heard"))
         assertTrue("what the send remembered is forgotten", !remembered("waiting"))
         assertNull("one article waits, so it's ready to send", repo.finished(id))
+    }
+
+    /**
+     * What tt-rss hears of such an edition: read, for what was sent and what was read on the
+     * phone, never for the skipped one; and marked as not sent, unread again only for the one the
+     * send had marked, not for the one read on the phone.
+     */
+    @Test
+    fun ttrssHearsUnreadOnlyOfWhatMarkAsNotSentTookBack() = runBlocking {
+        val id = edition("waiting", "read", "skipped", ttrss = true)
+        repo.toggleDone(id, idOf("read"))
+        repeat(2) { repo.toggleDone(id, idOf("skipped")) }
+
+        repo.markSentByHand(id)
+        assertEquals(setOf("waiting", "read"), db.articles().ttrssInEdition(id).map { it.guid }.toSet())
+
+        repo.markNotSent(id)
+        assertEquals(listOf("waiting"), db.articles().ttrssUnsentInEdition(id).map { it.guid })
     }
 
     /** An edition finished on the phone, sent and marked as not sent, is finished again: not ready to send, its articles not due for another edition. */
