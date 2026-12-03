@@ -481,7 +481,7 @@ private fun ContentRow(
     val done = ended && !(editionSent && reached) && content.starredAt == null
     ArticleRowFrame(
         modifier = if (onOpen != null) Modifier.clickable(onClickLabel = "Read", onClick = onOpen) else Modifier,
-        leading = if (onToggleDone != null && state != null) { { DoneToggle(entry.title, state, content.ending, content.paidSkipped, onToggleDone) } } else null,
+        leading = if (onToggleDone != null && state != null) { { DoneToggle(entry.title, state, content.ending, content.paidSkipped, wentOut = editionSent, onToggle = onToggleDone) } } else null,
         title = {
             Text(
                 entry.title,

@@ -205,12 +205,14 @@ class EditionRepository(
      * last word and undoing it would take an article out of an edition that went, or over a newer
      * mark. The stars a ● to ✓ tap cleared on copies of the link stay cleared: nothing remembers them.
      *
-     * @return CHANGED if it was undone, UNCHANGED if it no longer can be.
+     * @return CHANGED if it was undone, UNCHANGED if it no longer can be, HELD while an edition is
+     *   being made, which may be taking the article: the same hold a tap has.
      */
     suspend fun undoMark(editionId: Long, tap: MarkTap): SourceRepository.Toggled {
         val before = tap.before
         val id = before.id
         val now = clock.instant()
+        if (db.editions().buildingSince(now.minus(BUILD_HOLD))) return SourceRepository.Toggled.HELD
         val undone = db.withTransaction {
             if (db.editions().byId(editionId)?.status != EditionStatus.READY || id !in db.editions().articleIds(editionId)) return@withTransaction false
             val article = db.articles().byId(id) ?: return@withTransaction false

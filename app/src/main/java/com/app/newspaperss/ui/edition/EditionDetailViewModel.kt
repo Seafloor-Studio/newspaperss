@@ -175,7 +175,9 @@ class EditionDetailViewModel(
     }
 
     fun undoFinish(notice: FinishedNotice) {
-        viewModelScope.launch { editions.undoMark(id, notice.tap) }
+        viewModelScope.launch {
+            if (editions.undoMark(id, notice.tap) == SourceRepository.Toggled.HELD) _notice.value = HELD_NOTICE
+        }
     }
 
     private val _deleted = MutableStateFlow(false)

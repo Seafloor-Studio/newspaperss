@@ -141,7 +141,7 @@ fun StarToggle(title: String, starred: Boolean, onToggle: (Boolean) -> Unit, ena
  * wait, rather than letting it open the article underneath.
  */
 @Composable
-fun DoneToggle(title: String, state: ArticleState, ending: ArticleEnd?, paidSkipped: Boolean, onToggle: () -> Unit) {
+fun DoneToggle(title: String, state: ArticleState, ending: ArticleEnd?, paidSkipped: Boolean, wentOut: Boolean = false, onToggle: () -> Unit) {
     val mark = statusMark(state, ending)
     // Its own node, not merged into the row's, so TalkBack can reach it apart from opening the article.
     val toggle = Modifier
@@ -149,7 +149,7 @@ fun DoneToggle(title: String, state: ArticleState, ending: ArticleEnd?, paidSkip
         .semantics {
             contentDescription = when {
                 mark == "●" -> "Mark $title read"
-                mark == "✓" && !sentInEdition(state, ending) -> "Skip $title"
+                mark == "✓" && !sentInEdition(state, ending) && !wentOut -> "Skip $title"
                 else -> "Put $title back to waiting"
             }
             stateDescription = standingWord(state, ending, paidSkipped)

@@ -92,6 +92,36 @@ class EditionMarksTest {
         assertEquals(ArticleState.DELIVERED, article("only").state)
     }
 
+    /**
+     * Read before its edition went, an article keeps saying so, but it went to the e-reader with
+     * the rest: its mark goes back to waiting, never to skipped, and its link stays remembered.
+     */
+    @Test
+    fun anArticleReadBeforeItsEditionWentIsNotSkippedByATap() = runBlocking {
+        val id = edition("read", "sent")
+        tap(id, "read")
+        repo.markSentByHand(id)
+        assertEquals(ArticleEnd.READ_HERE, article("read").ending)
+
+        tap(id, "read")
+
+        assertEquals("waiting again, not skipped", ArticleState.NEW to null, article("read").let { it.state to it.ending })
+        assertTrue("still one that was sent", remembered("read"))
+    }
+
+    /** An Undo waits like a tap while an edition is being made, which may be taking the article. */
+    @Test
+    fun anUndoWaitsWhileAnEditionIsBeingMade() = runBlocking {
+        val id = edition("only")
+        val tap = tap(id, "only")
+        val left = article("only")
+        db.editions().insert(EditionEntity(title = "Being made", status = EditionStatus.BUILDING, createdAt = clock.instant()))
+
+        assertEquals(SourceRepository.Toggled.HELD, repo.undoMark(id, tap))
+
+        assertEquals(left, article("only"))
+    }
+
     /** Nor once a newer edition has let it go: its articles are no longer its own. */
     @Test
     fun aTapIsNotUndoneOnceItsEditionWasLetGo() = runBlocking {

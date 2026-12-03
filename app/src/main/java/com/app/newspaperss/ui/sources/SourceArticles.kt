@@ -293,7 +293,7 @@ internal fun RecentArticle(
                     tint = if (selection) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             } else {
-                DoneToggle(title, article.state, article.ending, article.paidSkipped, onToggleDone)
+                DoneToggle(title, article.state, article.ending, article.paidSkipped, onToggle = onToggleDone)
             }
         },
         title = {
