@@ -26,13 +26,15 @@ class FetchTallyTest {
 
         tally.record("https://www.news.example/2026/a.html", turnedAway = true)
         tally.record("https://news.example/2026/b.html", turnedAway = false)
-        tally.record("https://NEWS.example/c", turnedAway = true)
+        tally.record("https://NEWS.example./c", turnedAway = true)
+        tally.record("https://my_site.example/a", turnedAway = true)
         tally.record("https://other.example/x", turnedAway = false)
         today = today.plusDays(6)
         tally.record("https://news.example/d", turnedAway = false)
 
         assertEquals("news.example, last 7 days: turned away 2 of 4 times", tally.line("https://www.news.example/later"))
         assertEquals("another site's are its own", "other.example, last 7 days: turned away 0 of 1 times", tally.line("https://other.example/y"))
+        assertEquals("a name URI won't take", "my_site.example, last 7 days: turned away 1 of 1 times", tally.line("https://my_site.example/b"))
         assertEquals("kept across a restart", "news.example, last 7 days: turned away 2 of 4 times", FetchTally(file) { today }.line("https://news.example/e"))
 
         today = today.plusDays(1)

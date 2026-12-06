@@ -155,6 +155,13 @@ class ExtractorContentProviderTest {
         counting.contentFor(article("<p>$words</p>").copy(url = "https://example.com/feed-only"), source.copy(contentMode = ContentMode.FEED), ImageAllowance(), TextChoice())
 
         assertEquals(listOf("https://example.com/refused" to true, "https://example.com/read" to false), told)
+
+        // A full-text check asks for the page of a feed article too: refused, the article goes in
+        // from its feed, and the refusal still counts.
+        told.clear()
+        http.page("https://example.com/checked", "<html>Forbidden</html>", code = 403)
+        counting.contentFor(article("<p>$words</p>").copy(url = "https://example.com/checked"), source.copy(contentMode = ContentMode.FEED), ImageAllowance(), TextChoice(check = true))
+        assertEquals(listOf("https://example.com/checked" to true), told)
     }
 
     @Test

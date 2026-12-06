@@ -2,7 +2,7 @@ package com.app.newspaperss.edition
 
 import org.json.JSONObject
 import java.io.File
-import java.net.URI
+import java.net.URL
 import java.time.LocalDate
 
 /**
@@ -57,8 +57,9 @@ class FetchTally(private val file: File, private val today: () -> LocalDate = Lo
         JSONObject()
     }
 
+    // URL, not URI: a name with an underscore is no host to URI, and such sites exist.
     private fun siteOf(url: String): String? =
-        runCatching { URI(url).host }.getOrNull()?.lowercase()?.removePrefix("www.")?.takeIf { it.isNotEmpty() }
+        runCatching { URL(url).host }.getOrNull()?.lowercase()?.removeSuffix(".")?.removePrefix("www.")?.takeIf { it.isNotEmpty() }
 
     private companion object {
         const val AWAY = "away"

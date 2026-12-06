@@ -39,7 +39,8 @@ import java.io.IOException
  * @param onBlocked told, for each article fetched, what its site answered if it turned the app away
  *   from the page the article went in without, or null if it didn't: by the address the book links to.
  * @param onPageAnswer told, for each article whose page was asked for and either read or refused,
- *   which it was. Not one whose page wasn't tried, or failed some other way.
+ *   which it was, a full-text check's fetch included. Not one whose page wasn't tried, or failed
+ *   some other way.
  */
 class ExtractorContentProvider(
     private val extractor: ArticleExtractor,
@@ -73,7 +74,8 @@ class ExtractorContentProvider(
         val extracted = if (checking && evidence?.mode != ContentMode.PAGE) extractor.extract(input) else fetched
         // What went in, not a check's fetch it went in without; and cleared once a fetch gets through.
         onBlocked(BlockedAnswer.key(article.url), extracted.pageBlockedAnswer)
-        if (extracted.pageBlocked || extracted.pageWordCount != null) onPageAnswer(BlockedAnswer.key(article.url), extracted.pageBlocked)
+        // The fetch itself, a check's included: the article may have gone in from the feed after it.
+        if (fetched.pageBlocked || fetched.pageWordCount != null) onPageAnswer(BlockedAnswer.key(article.url), fetched.pageBlocked)
         // A feed article that can't be read still goes in, so a broken feed gets noticed. A link the
         // reader saved on purpose waits for the next edition instead of being used up as a stub.
         if (source.kind == SourceKind.READING_LIST && extracted.wordCount == 0) {
