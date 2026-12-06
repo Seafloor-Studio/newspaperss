@@ -807,9 +807,13 @@ whose Kindle and KOReader answers ask for more on the same page).
   filled in, for the issue check to compare with the page. In debug builds, an
   article whose site turned the app away (a refusal or a bot check) also carries
   what the site answered the last time: the status, every header's name, the
-  values of a few that name a blocker or cache, which cookies it set (not their
-  values), and the start of the block page, with anything shaped like a network
-  address taken out; the dialog says so. The app keeps the last 20 such answers.
+  values of a few that name a blocker or cache or give the blocker's own score,
+  which cookies it set (not their values), and the start of the block page, with
+  anything shaped like a network address taken out; and how often that site
+  turned the app away in the last 7 days ("example.com, last 7 days: turned away
+  3 of 12 times"), counted only for pages asked for and either read or refused.
+  The dialog says so. The app keeps the last 20 such answers, and two weeks of
+  counts by site, on the phone; only the reported article's site goes in the issue.
   On a post the episode
   detector judged (debug builds), it first asks what's wrong: "The article came
   out wrong", or "It's labelled “Episode notes”, and it's…" with the other kinds

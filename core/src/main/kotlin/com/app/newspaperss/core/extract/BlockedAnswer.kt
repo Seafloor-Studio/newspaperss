@@ -16,6 +16,8 @@ object BlockedAnswer {
     private val KEPT = setOf(
         "server", "cf-mitigated", "cf-cache-status", "x-datadome", "x-amzn-waf-action",
         "x-sucuri-block", "retry-after", "content-type", "x-nyt-route",
+        // How sure the blocker was: a one-off flag reads differently from a client it scores as a bot every time.
+        "x-datadome-riskscore",
     )
 
     private const val PAGE_CHARS = 200

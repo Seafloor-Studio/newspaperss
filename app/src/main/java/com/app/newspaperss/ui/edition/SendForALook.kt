@@ -143,7 +143,7 @@ internal fun SendForALookDialog(link: ArticleLink, judgement: EpisodeJudgement?,
                 } else {
                     Text(
                         if (blocked == null) "Anyone can see what you send: it becomes a public issue on GitHub, with this article's address and the app's version."
-                        else "Anyone can see what you send: it becomes a public issue on GitHub, with this article's address, the app's version, and what the site answered when it turned the app away (the cookies' names but not their values; network addresses it finds are taken out).",
+                        else "Anyone can see what you send: it becomes a public issue on GitHub, with this article's address, the app's version, and what the site answered when it turned the app away (the cookies' names but not their values; network addresses it finds are taken out) and how often this site has done so this week.",
                     )
                     Spacer(Modifier.height(8.dp))
                     Text("Your browser opens GitHub's form, filled in. You'll need a GitHub account to send it, and you can add what looks wrong. The app's page is then checked against the original, and what it got wrong is fixed.")
