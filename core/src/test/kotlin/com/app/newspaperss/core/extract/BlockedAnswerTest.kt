@@ -36,6 +36,13 @@ class BlockedAnswerTest {
         assertTrue(answer, "page: Access blocked Your IP [address] and [address] look automated." in answer)
     }
 
+    /** How sure the blocker was tells a one-off flag from a client it takes for a bot every time. */
+    @Test
+    fun itKeepsTheBlockersScore() {
+        val answer = BlockedAnswer.of(HttpResponse(403, "https://news.example/story.html", "text/html", "<html>Blocked</html>", headers = listOf("X-DataDome-RiskScore" to "0.94")))
+        assertTrue(answer, "x-datadome-riskscore: 0.94" in answer.lines())
+    }
+
     /** The issue it goes in is public: no cookie's value, and no network address, the reader's least of all. */
     @Test
     fun itKeepsNoCookieValuesOrAddresses() {

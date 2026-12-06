@@ -135,6 +135,35 @@ class ExtractorContentProviderTest {
         assertEquals(null, told[1].second)
     }
 
+    /**
+     * For the count of how often a site turns the app away: a page refused and a page read are
+     * each told; one that failed some other way, or wasn't asked for, says nothing about blocking.
+     */
+    @Test
+    fun aPageRefusedOrReadIsCountedAndOneNotTriedOrBrokenIsnt() = runTest {
+        val told = mutableListOf<Pair<String, Boolean>>()
+        val counting = ExtractorContentProvider(ArticleExtractor(http), http, AndroidImageEncoder(), onPageAnswer = { url, away -> told += url to away }) { _, _, _, _ -> }
+        val words = (1..400).joinToString(" ") { "word$it" }
+        http.page("https://example.com/refused", "<html>Forbidden</html>", code = 403)
+        http.page("https://example.com/read", "<html><body><article><h1>A story</h1><p>$words</p></article></body></html>")
+        http.page("https://example.com/down", "", code = 500)
+        val paged = source.copy(contentMode = ContentMode.PAGE)
+
+        for (path in listOf("refused", "read", "down")) {
+            counting.contentFor(article("<p>Its summary.</p>").copy(url = "https://example.com/$path"), paged, ImageAllowance(), TextChoice())
+        }
+        counting.contentFor(article("<p>$words</p>").copy(url = "https://example.com/feed-only"), source.copy(contentMode = ContentMode.FEED), ImageAllowance(), TextChoice())
+
+        assertEquals(listOf("https://example.com/refused" to true, "https://example.com/read" to false), told)
+
+        // A full-text check asks for the page of a feed article too: refused, the article goes in
+        // from its feed, and the refusal still counts.
+        told.clear()
+        http.page("https://example.com/checked", "<html>Forbidden</html>", code = 403)
+        counting.contentFor(article("<p>$words</p>").copy(url = "https://example.com/checked"), source.copy(contentMode = ContentMode.FEED), ImageAllowance(), TextChoice(check = true))
+        assertEquals(listOf("https://example.com/checked" to true), told)
+    }
+
     @Test
     fun aSavedLinkThatCanNeverBeReadIsReportedOnceAndOneWorthRetryingIsNot() = runTest {
         val unreadable = mutableListOf<Pair<Long, String>>()

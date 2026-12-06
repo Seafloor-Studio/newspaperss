@@ -27,6 +27,7 @@ import com.app.newspaperss.data.TtrssRepository
 import com.app.newspaperss.data.TtrssSubscriptions
 import com.app.newspaperss.edition.AndroidImageEncoder
 import com.app.newspaperss.edition.BlockedAnswers
+import com.app.newspaperss.edition.FetchTally
 import com.app.newspaperss.edition.CoverRenderer
 import com.app.newspaperss.edition.EditionBuilder
 import com.app.newspaperss.edition.EditionRun
@@ -172,10 +173,15 @@ class AppContainer(
     val feedMoves = FeedMoves(feedMovesData, db, ttrss, schedule = moveFeeds)
     val feedSync = FeedSync(db, http, ttrssAccounts = ttrssAccounts, onUntitled = fetchReadingListTitles, episodesOn = EPISODES)
     /** What sites answered when they turned the app away, for Send for a look; kept in debug builds only. */
-    val blockedAnswers: BlockedAnswers? = if (EPISODES) BlockedAnswers(File(context.filesDir, "blocked-answers.json")) else null
+    private val blockedAnswers: BlockedAnswers? = if (EPISODES) BlockedAnswers(File(context.filesDir, "blocked-answers.json")) else null
+    private val fetchTally: FetchTally? = if (EPISODES) FetchTally(File(context.filesDir, "fetch-tally.json")) else null
+
+    /** What Send for a look adds for an article its site turned the app away from: the answer, and how often that site does. */
+    fun blockedReport(url: String): String? = blockedAnswers?.find(url)?.let { answer -> listOfNotNull(answer, fetchTally?.line(url)).joinToString("\n") }
     private val content = ExtractorContentProvider(
         ArticleExtractor(http), http, AndroidImageEncoder(), onPaidOnly = sources::markPaidOnly, onUnreadable = db.articles()::setUnreadable,
         onBlocked = { url, answer -> blockedAnswers?.record(url, answer) },
+        onPageAnswer = { url, turnedAway -> fetchTally?.record(url, turnedAway) },
     ) { sourceId, originId, evidence, text ->
         sources.recordFullText(sourceId, originId, evidence, text.check, text.day)
     }

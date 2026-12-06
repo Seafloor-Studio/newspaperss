@@ -88,6 +88,9 @@ What each screen offers by the edition's state wasn't tested past ready and sent
     was the phone's moment, not the address or Android's network stack, and a session wouldn't
     get past a block. Debug builds now keep what a site answered when it turned the app away, and
     Send for a look carries it: the next blocked NYT article says which blocker and why.
+    It did on 2 Dec ([#502](https://github.com/Seafloor-Studio/newspaperss/issues/502)): DataDome's "enable JS" challenge. Reports
+    now also carry DataDome's risk score and how often the site turned the app away that week,
+    to tell a phone blocked every time from one blocked now and then.
 - [ ] **Skip paid posts' previews too** *(you asked)*: a source can already skip paid posts with nothing free (a title and a picture). Let it also skip the ones that come as a preview, only the free part before "Subscribe to read", so an edition carries whole articles only. Per source, beside the existing choice, with the count on its page.
 - [x] A feed over 10 MB was refused as too large: some static sites (a Hugo `index.xml`) put every post they ever wrote in one feed. Now it's read up to 10 MB, keeping the whole items before the cut *(sweep)*
 - [ ] Webtoons: episodes are one long strip of 84–140 lazily loaded panels (a phone is sent to m.webtoons.com, which lists them in a script; the desktop viewer has them in `data-url`), beyond the 20-image cap. Built and measured on `claude/today-d-c7` (D7), not shipped. Before it can ship: the image budget must take a strip whole or not at all (today it is shared and greedy, so a strip gets gaps mid-episode and starves later articles); no cap that cuts an ending silently; ask for `?type=opti` (PNG panels ignore `q90`: 800 KB vs 300 KB); drop the feed's two thumbnail panels, which otherwise repeat after the strip; panels contiguous in the book (no figure margins), with alt text. Re-encoded, an episode is about 6–9 MB *(device)*
