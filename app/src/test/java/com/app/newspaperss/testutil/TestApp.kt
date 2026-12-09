@@ -38,6 +38,14 @@ class TestApp : NewspaperssApp() {
      * starts, so a test can set it after the container is built.
      */
     var kokoroFiles: List<KokoroFile> = emptyList()
+    /**
+     * Each time the app asked for recordings to be downloaded, as (over mobile data too, replacing
+     * a run there already); a test that wants the real work sets [downloadRecordings].
+     */
+    val downloadsAsked = mutableListOf<Pair<Boolean, Boolean>>()
+    var downloadRecordings: (mobileData: Boolean, replace: Boolean) -> Unit = { mobileData, replace -> downloadsAsked += mobileData to replace }
+    /** How many times the app stopped the downloading of recordings. */
+    var downloadsStopped = 0
     /** How many times Listen asked to bind its service. */
     var listenConnects = 0
     var kokoroBaseUrl: String = "http://127.0.0.1:1"
@@ -57,6 +65,8 @@ class TestApp : NewspaperssApp() {
         moveFeeds = { movesRequested++ },
         speaker = { speaker },
         connectListening = { listenConnects++ },
+        downloadRecordings = { mobileData, replace -> downloadRecordings(mobileData, replace) },
+        stopDownloadingRecordings = { downloadsStopped++ },
         kokoroInstall = kokoroInstall,
         newKokoroDownload = { install -> KokoroDownload(OkHttpClient(), install, kokoroBaseUrl) },
         // CI's own builds carry a build number: tests shouldn't depend on whether they run there.

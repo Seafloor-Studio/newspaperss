@@ -107,6 +107,13 @@ data class Recordings(val readings: Boolean = true, val episodes: Boolean = true
 /** What an episode notes post's episode does; the notes are read either way. */
 enum class NotesEpisode { AFTER_THE_EDITION, OFF }
 
+/**
+ * Which of the recordings Listen plays are downloaded once an edition is made, so they play
+ * without a connection: [REPLACING] leaves out the episodes that play after the edition, the
+ * longest of them. Stored by name.
+ */
+enum class DownloadRecordings { ALL, REPLACING, NEVER }
+
 data class Settings(
     val onboarded: Boolean = false,
     val device: Device? = null,
@@ -141,6 +148,9 @@ data class Settings(
     val podcastPaceMeasured: Boolean = false,
     /** What Listen plays in a post's place instead of its voice, in debug builds. */
     val recordings: Recordings = Recordings(),
+    val downloadRecordings: DownloadRecordings = DownloadRecordings.ALL,
+    /** Off, recordings are downloaded only on a connection that isn't metered: Wi-Fi, mostly. */
+    val downloadOnMobileData: Boolean = false,
 ) {
     /**
      * The setup chosen, or before it's settled, the one [SettingsStore.settleFeedsFrom] will
@@ -194,6 +204,8 @@ class SettingsStore(private val store: DataStore<Preferences>) {
         /** Before [notesEpisode]: on was after the edition, off was off. */
         val playAtTheEnd = booleanPreferencesKey("listen_play_at_the_end")
         val notesEpisode = stringPreferencesKey("listen_notes_episode")
+        val downloadRecordings = stringPreferencesKey("listen_download_recordings")
+        val downloadOnMobileData = booleanPreferencesKey("listen_download_on_mobile_data")
     }
 
     val settings: Flow<Settings> = store.data.map(::read)
@@ -231,6 +243,8 @@ class SettingsStore(private val store: DataStore<Preferences>) {
             prefs[Keys.playEpisodes] = s.recordings.episodes
             prefs[Keys.notesEpisode] = s.recordings.notes.name
             prefs.remove(Keys.playAtTheEnd)
+            prefs[Keys.downloadRecordings] = s.downloadRecordings.name
+            prefs[Keys.downloadOnMobileData] = s.downloadOnMobileData
         }
     }
 
@@ -290,6 +304,8 @@ class SettingsStore(private val store: DataStore<Preferences>) {
                         ?: d.recordings.notes,
                 )
             },
+            downloadRecordings = p[Keys.downloadRecordings]?.enumOrNull<DownloadRecordings>() ?: d.downloadRecordings,
+            downloadOnMobileData = p[Keys.downloadOnMobileData] ?: d.downloadOnMobileData,
         )
     }
 }

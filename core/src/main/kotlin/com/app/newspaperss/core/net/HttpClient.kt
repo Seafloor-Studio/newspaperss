@@ -1,11 +1,18 @@
 package com.app.newspaperss.core.net
 
 import java.io.File
+import java.io.FileOutputStream
 import java.io.IOException
 import java.nio.charset.Charset
 import java.util.concurrent.TimeUnit
 import kotlin.coroutines.resumeWithException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import okhttp3.Cache
@@ -48,6 +55,21 @@ class HttpBytes(
     val isSuccessful get() = code in 200..299
 }
 
+/** What a server says ahead of a file it's about to send: enough to refuse it unread. */
+class DownloadHead(
+    val contentType: String?,
+    /** The whole file's size, if the server said. */
+    val length: Long?,
+    /** Its ETag, else its Last-Modified: what a later request names to be sent only the rest of the same file. */
+    val validator: String?,
+)
+
+/**
+ * How [HttpClient.download] ended: [saved] with the whole file written, else why not. Not saved
+ * and not [tooLarge] is an error status in [code], or with a 2xx, a file the caller refused.
+ */
+class HttpDownload(val code: Int, val saved: Boolean, val tooLarge: Boolean = false)
+
 interface HttpClient {
     /** Fetches [url]; throws IOException on network failure, never on an HTTP error status. */
     suspend fun get(url: String): HttpResponse
@@ -76,6 +98,19 @@ interface HttpClient {
      * downloading the file; throws IOException on network failure, never on an HTTP error status.
      */
     suspend fun getRange(url: String, from: Long, length: Int): HttpRange = throw IOException("Ranges aren't supported here.")
+
+    /**
+     * Writes the file at [url] to [into], never holding it in memory: for files of any size, up to
+     * [maxBytes]. [accept] sees what the server said first and can refuse the file before any of
+     * it is written. Throws IOException on a network failure or a body cut short, leaving what
+     * arrived in [into]; never on an HTTP error status.
+     *
+     * With [validator], the [DownloadHead.validator] an earlier, interrupted try was given, only
+     * the bytes [into] doesn't have yet are asked for, and only if the file hasn't changed since:
+     * otherwise the server sends all of it and [into] is written from its start.
+     */
+    suspend fun download(url: String, into: File, validator: String? = null, maxBytes: Long, accept: (DownloadHead) -> Boolean = { true }): HttpDownload =
+        throw IOException("Downloads aren't supported here.")
 }
 
 /** A body over [OkHttpHttpClient.MAX_BYTES], and what the server said it was: a video, a big file. */
@@ -90,6 +125,10 @@ class OkHttpHttpClient(
     private val imageClient = client.newBuilder().callTimeout(20, TimeUnit.SECONDS).cache(null).build()
     // Short: a few kilobytes of an audio file, read while a finished edition waits to go out.
     private val rangeClient = client.newBuilder().callTimeout(10, TimeUnit.SECONDS).cache(null).build()
+
+    // No deadline for the whole of it, which a large file on a slow connection would pass: the
+    // read timeout still ends one that stalls. No cache: one episode would push every feed out.
+    private val downloadClient = client.newBuilder().callTimeout(0, TimeUnit.SECONDS).cache(null).build()
 
     // A POST carries credentials (tt-rss logins). OkHttp re-sends the body on a 307/308, to any
     // host and even from https to http, so redirects are handed back to the caller instead.
@@ -131,14 +170,67 @@ class OkHttpHttpClient(
             val source = r.body.source()
             source.request(length.toLong())
             val body = source.buffer.let { it.readByteArray(minOf(it.size, length.toLong())) }
-            // "bytes 100-4195/52235": where the part sent starts, which may not be where it was asked to.
-            val range = r.header("Content-Range")?.let { Regex("""bytes (\d+)-\d+/(\d+|\*)""").find(it) }
+            // Where the part sent starts may not be where it was asked to.
+            val range = r.header("Content-Range")?.let(CONTENT_RANGE::find)
             if (r.code == 206 && range != null) {
                 HttpRange(r.code, range.groupValues[1].toLong(), range.groupValues[2].toLongOrNull(), body)
             } else {
                 HttpRange(r.code, 0, r.body.contentLength().takeIf { it >= 0 && r.code == 200 }, body)
             }
         }
+    }
+
+    override suspend fun download(url: String, into: File, validator: String?, maxBytes: Long, accept: (DownloadHead) -> Boolean): HttpDownload = withContext(Dispatchers.IO) {
+        val have = if (validator != null) into.length() else 0L
+        // Not gzipped on the way: the rest of a file is asked for by its own bytes.
+        val headers = mapOf("Accept-Encoding" to "identity") +
+            if (have > 0) mapOf("Range" to "bytes=$have-", "If-Range" to validator!!) else emptyMap()
+        val call = downloadClient.newCall(request(url, headers))
+        coroutineScope {
+            // A read blocked on the network doesn't see the coroutine cancelled: closing the
+            // connection ends it now, not at its timeout. Started at once, so a cancellation that
+            // comes before it would have been dispatched isn't missed.
+            val watch = launch(start = CoroutineStart.UNDISPATCHED) { try { awaitCancellation() } finally { call.cancel() } }
+            try {
+                call.await().use { r -> save(r, call, into, have, maxBytes, accept) }
+            } catch (e: IOException) {
+                // The connection closed under a read because the coroutine was cancelled: that, not a network failure.
+                ensureActive()
+                throw e
+            } finally {
+                watch.cancel()
+            }
+        }
+    }
+
+    private suspend fun save(r: Response, call: Call, into: File, have: Long, maxBytes: Long, accept: (DownloadHead) -> Boolean): HttpDownload {
+        val range = r.header("Content-Range")?.let(CONTENT_RANGE::find)
+        val resumed = have > 0 && r.code == 206
+        if (resumed && range?.groupValues?.get(1)?.toLongOrNull() != have) throw IOException("Not the part of the file asked for.")
+        // A part nobody asked for isn't the file.
+        if (!r.isSuccessful || (r.code == 206 && !resumed)) return HttpDownload(r.code, saved = false)
+        val length = if (resumed) range?.groupValues?.get(2)?.toLongOrNull() else r.body.contentLength().takeIf { it >= 0 }
+        if (length != null && length > maxBytes) return HttpDownload(r.code, saved = false, tooLarge = true)
+        if (!accept(DownloadHead(r.header("Content-Type"), length, r.header("ETag") ?: r.header("Last-Modified")))) return HttpDownload(r.code, saved = false)
+        var written = if (resumed) have else 0L
+        FileOutputStream(into, resumed).use { out ->
+            val body = r.body.byteStream()
+            val buffer = ByteArray(DOWNLOAD_BUFFER)
+            while (true) {
+                currentCoroutineContext().ensureActive()
+                val n = body.read(buffer)
+                if (n < 0) break
+                written += n
+                // A server that gave no size, or the wrong one, is stopped at the limit all the same.
+                if (written > maxBytes) {
+                    call.cancel()
+                    return HttpDownload(r.code, saved = false, tooLarge = true)
+                }
+                out.write(buffer, 0, n)
+            }
+        }
+        if (length != null && written != length) throw IOException("The file was cut short.")
+        return HttpDownload(r.code, saved = true)
     }
 
     override suspend fun getBytes(url: String, headers: Map<String, String>): HttpBytes = withContext(Dispatchers.IO) {
@@ -161,7 +253,11 @@ class OkHttpHttpClient(
     companion object {
         const val MAX_BYTES = 10L * 1024 * 1024
         const val MAX_IMAGE_BYTES = 8L * 1024 * 1024
+        private const val DOWNLOAD_BUFFER = 64 * 1024
         private val JSON = "application/json; charset=utf-8".toMediaType()
+
+        // "bytes 100-4195/52235": where the part sent starts, and the whole file's size.
+        private val CONTENT_RANGE = Regex("""bytes (\d+)-\d+/(\d+|\*)""")
         private val WINDOWS_1252: Charset = Charset.forName("windows-1252")
 
         private val xmlEncoding = Regex("""^\s*<\?xml[^>]*encoding=["']([A-Za-z0-9._-]+)["']""")

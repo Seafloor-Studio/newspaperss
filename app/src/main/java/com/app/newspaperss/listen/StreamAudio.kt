@@ -7,11 +7,11 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.PlaybackParameters
 import androidx.media3.common.Player
 
-/** Plays one recording from the web, for [ReadingSpeaker]. */
+/** Plays one recording, from the web or a file on the phone, for [ReadingSpeaker]. */
 interface ReadingAudio {
     var listener: Listener?
 
-    /** Plays [url] from [fromMs] at [speed] (1.0 normal), stopping whatever was playing. */
+    /** Plays [url] (a web address, or a file's) from [fromMs] at [speed] (1.0 normal), stopping whatever was playing. */
     fun play(url: String, fromMs: Long, speed: Float)
 
     fun stop()
@@ -32,8 +32,8 @@ interface ReadingAudio {
 }
 
 /**
- * [ReadingAudio] through a Media3 player of its own, streamed: a reading is a few megabytes, and
- * the edition's Listen may never reach it. Kept from play to play, as [Media3Audio] is.
+ * [ReadingAudio] through a Media3 player of its own, which streams a web address and reads a
+ * file alike. Kept from play to play, as [Media3Audio] is.
  */
 class StreamAudio(private val newPlayer: () -> Player) : ReadingAudio {
     override var listener: ReadingAudio.Listener? = null

@@ -445,6 +445,19 @@ flowchart LR
   and which piece failed. It
   keeps the last 400 entries in `files/podcast-log.txt` for Settings ›
   Listening to show and share, and writes the same to logcat (`PodcastLog`).
+- **Downloaded recordings** (debug builds). `RecordingDownloads` fetches
+  what `Readings.recordings` says Listen would play for each edition with
+  a book, with `HttpClient.download` (the app's client and its rule that
+  only the web is fetched; a size cap, a look at the content type, and
+  `Range` with `If-Range` to carry on a part). `RecordingStore` keeps the
+  files by edition: a `.part` becomes `.audio` only when whole, and only
+  while the edition's folder exists, so a delete during a download leaves
+  nothing behind. An edition that needs an address another already has
+  hard-links its file. `ReadingSpeaker` asks the store for a whole file
+  as a recording starts and plays that, else the address; a file that
+  fails falls back to the address before the voice. `AppContainer` asks
+  for a run after each edition is built, and deletes an edition's folder
+  in `onFileGone`, with its book.
 - **`ListenProgress`** keeps where each of the ten most recent editions
   was left, and which were heard to the end, in SharedPreferences
   (`listening`).
@@ -464,6 +477,7 @@ twice.
 | `ReadingListTitleWorker` | New untitled links | `reading-list-titles`, APPEND_OR_REPLACE | Batches of 20, one batch at a time. |
 | `ReadingTimeWorker` (periodic) | App start | `reading-times-12h`, KEEP | Every 12 h, Wi-Fi, charging. Measures the next 20 saved links with no reading time (`ReadingTimes`). |
 | `MoveFeedsWorker` | Moving phone feeds to tt-rss; app start, if a move is stored | `move-feeds`, APPEND_OR_REPLACE | Connected. Runs `FeedMoves.run`; what's left is in DataStore, so a run stopped part way carries on in the next. Appended so a run finishing up can't swallow a new move. |
+| `RecordingWorker` (debug builds) | An edition built; a change to Download recordings or to which recordings play | `recordings`, KEEP (REPLACE when the network setting changed, APPEND_OR_REPLACE behind a run under way) | Wi-Fi, or any connection if the reader chose mobile data. Runs `RecordingDownloads.run`: every edition with a book, newest first, and folders of editions without one swept. A part-fetched file carries on with `Range` and `If-Range`; retries back off from 2 minutes, and a recording is given up after 4 tries that got nowhere. |
 | `KokoroWorker` | Settings › Listening, picking **A natural voice** | `kokoro`, REPLACE | Downloads Kokoro on Wi-Fi (any connection if the reader chose mobile data), then the speed check. Resumes across WorkManager's 10-minute limit; gives up after 6 failures with nothing arriving between them. |
 | `PodcastWorker` | A scheduled edition built with Kokoro in use; turning Kokoro back on | `podcast`, APPEND_OR_REPLACE | Only while charging: a no-op `WaitForCharger` ahead of it carries the charging constraint, because once the maker is in the foreground WorkManager checks constraints in the app and counts a phone holding its charge at 80% as not charging. Runs in the foreground with a quiet notification, so past WorkManager's 10-minute limit, where Android allows it: before Android 12, with battery use Unrestricted, or with the app on screen. Otherwise it doesn't ask (asked and refused, WorkManager would ignore unplugging), and runs as background work, stopped at 10 minutes and rationed. Refused anyway, it stays in the background for an hour; after Android 15's 6 hours a day, for 12. It checks for itself every 30 s that the phone is plugged in, and, not really in the foreground, stops at 9 minutes and queues itself again: work WorkManager thinks is foreground but Android doesn't would otherwise never be stopped. Not in the foreground, the maker stops itself sooner, before a line that might not end in time (see `PodcastMaker`), and it's queued again the same way. Unplugged, it stops and carries on from the last piece kept when it runs again. Appended so a run finishing up can't swallow a new edition. |
 
@@ -637,11 +651,12 @@ stays as a `DELETED` row to keep its title taken.
 | Timer state | SharedPreferences `edition-schedule` | `app/work/EditionScheduler.kt` |
 | Where listening stopped | SharedPreferences `listening` | `app/listen/ListenProgress.kt` |
 | Kokoro, the podcast's voice (384 MB) | `files/kokoro`, checked files in `.verified` | `app/listen/Kokoro.kt` |
+| Downloaded recordings (debug builds) | `files/recordings/<edition>/`: `<hash of the address>.audio` when whole, `.part` and its `.tag` while fetching, `.tries`, `.skip`; `removed` beside them, the newest edition whose downloads the reader deleted | `app/listen/RecordingStore.kt` |
 | Podcasts, about 7 MB per 30 minutes | `files/podcasts/<edition>/`: each page's pieces (`<page>-<first line>.m4a` and `.starts`) and per-page markers, the voice, what making it cost, `finished` | `app/listen/PodcastStore.kt` |
 | EPUBs | `files/editions/`; only the newest 14 keep their file (unsent ones always do) | `EditionRepository.pruneFiles` |
 | HTTP cache | `cache/http`, used to revalidate feeds | `AppContainer`, `core/net/HttpClient.kt` |
 
-Auto Backup leaves out the EPUBs, Kokoro, podcasts, the podcast's run logs, the timer state and the tt-rss account
+Auto Backup leaves out the EPUBs, Kokoro, podcasts, downloaded recordings, the podcast's run logs, the timer state and the tt-rss account
 (`app/src/main/res/xml/backup_rules.xml`).
 
 **Where the feeds come from** is the setting `feedsFrom` (`PHONE` or

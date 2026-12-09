@@ -18,6 +18,20 @@ caught, and what got in the way. Newest first. Times are Pacific.
 
 ## Wed 9 Dec
 
+### Recordings are downloaded for Listen (debug builds)
+- **Why:** a recording streamed, so Listen on a walk needed a connection for exactly the long pieces, and used mobile data for them.
+- **Built:**
+  - Once an edition is made, the recordings Listen would play for it are downloaded: those that play in an article's place and the episodes after the edition. On Wi-Fi unless **Download over mobile data** is on. Editions that already have their book are caught up, newest first, on every run.
+  - Settings › Listening › **Download recordings**: All (the default), Only those that replace an article, Never. Never stops new downloads and leaves the ones here, still played.
+  - Listen plays the file when it's whole and streams until then. A part-fetched file has another name and is never played; it carries on from where it stopped if the server gave it a tag or a date to check against, and starts over if not.
+  - A download goes with its edition's book, or with the edition, and no sooner. Two editions with one recording share the bytes (a hard link) and each keeps its own name for them.
+  - **Delete all audio** deletes downloads too and gives both sizes. Without the natural voice the button is on Listening, as **Delete downloaded recordings**. What's deleted isn't fetched again; later editions' are.
+  - Not fetched: addresses that aren't on the web, files over 500 MB, anything that isn't audio, a refusal from the server, and a recording that got nowhere four times. Downloads wait while they'd leave under 100 MB free.
+  - The audio log says what each run fetched, skipped and why, without an address's query (it can carry a subscriber's token).
+- **Decided where the brief left room:** files are kept per edition, not per address, so pruning one edition can't take another's; a download that fails to play falls back to the stream, then the voice; a part-fetched file counts in the space shown; Remove Kokoro leaves downloads alone; catch-up happens on the worker's runs, not at app start.
+- **Not done:** no progress shown while one downloads; no per-edition delete for downloads.
+- **Tested:** `DownloadTest` (the client against MockWebServer: redirects, resuming, cut-short bodies, the cap, non-web addresses, cancelling), `RecordingDownloadsTest` (a real database and store), `DownloadedRecordingTest` (Listen's speaker picks the file or the stream), `RecordingWorkerTest` (an edition built end to end queues the work with the right network), `DownloadSettingsTest` and four screenshots. Playing a file with ExoPlayer, and the Wi-Fi constraint itself, are a phone's to show.
+
 ### The natural voice doesn't make a page its recording plays instead of
 - **Why:** the audio log showed Kokoro spending most of three charging sessions on one transcript, a page whose episode plays in its place. Nobody hears that audio unless they pick the voice instead.
 - **Built:**
