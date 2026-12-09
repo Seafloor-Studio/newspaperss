@@ -16,6 +16,18 @@ caught, and what got in the way. Newest first. Times are Pacific.
   3. Once it's published, tell people where readers are (r/rss, r/androidapps): F-Droid's only early exception is "proven to have some users".
 - **Also waiting on you:** on a phone, ⋮ › Save a copy… on a sent edition, saved to Downloads, then opened from Files in an e-reader app (#338). The F-Droid merge request now has a date on it: **not before late December 2026**, three months of active development from this repository's first commit (29 Sep) — the one exception in reach is "proven to have some users", so readers on the GitHub APK are what moves it earlier. `docs/RELEASING.md` has the template's requirements. Also: two weeks of episode labels in real use (report a wrong one with Send for a look), and how the recordings sound in Listen; an `episodes` label on the repo; whether the `handle-issues` skill learns about "Episode label:" issues (claude-playground). [#18](https://github.com/Seafloor-Studio/newspaperss/issues/18), a Dropbox app key (only matters for Kobo). Five rss-to-e-reader PRs (#24–#28) are open for your batch review.
 
+## Wed 9 Dec
+
+### How many editions stay on the phone is the reader's choice
+- **Why:** the newest 14 editions kept their book, a number fixed in code. Audio made for an edition, and soon recordings downloaded for it, take far more space than the book, so how much is kept should be one choice the reader makes.
+- **Built:**
+  - Settings › Your edition › **Keep on this phone**: the last 7, 14 or 30 editions. 14 until one is picked, so an update changes nothing.
+  - One number for everything stored for an edition (`Settings.keepEditions`). `EditionRepository.beyond(keep)` says which editions are past it, `pruneFiles(keep)` clears them out, and what else belongs to an edition goes through `onFileGone`, as its audio and Listen's choices already did. Downloads, when they come, hang on the same hook.
+  - Cleared out after each edition is made, as before, and at once when a smaller number is chosen (`AppContainer.clearOutEditions`, off the main thread, outliving the screen).
+  - A smaller number says how many editions lose their files and asks first; with none to lose it doesn't ask. A larger one asks nothing.
+  - As before: one ready to send keeps its files, one being made is left alone, and Listen lets go of an edition whose book goes while it plays.
+- **Not built:** nothing new guards an edition that is open in Listen or the article view when it's cleared out; none did before. The Settings summary row doesn't name the number.
+
 ## Sun 6 Dec
 
 ### A blocked article's report says how sure the blocker was, and how often

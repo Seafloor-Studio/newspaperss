@@ -85,7 +85,7 @@ class BookGoneTest {
         listeningTo(oldest)
         container.podcastStore.want(newer.first(), PodcastVoice.HEART)
 
-        runBlocking { container.editions.pruneFiles() }
+        runBlocking { container.editions.pruneFiles(keep = 14) }
 
         assertLetGo(oldest)
         assertNotNull("a kept edition's audio stays", container.podcastStore.voice(newer.first()))

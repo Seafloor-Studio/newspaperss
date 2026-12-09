@@ -455,6 +455,8 @@ private fun settingsViewModel(container: AppContainer): SettingsViewModel {
             hear = { text, speed -> container.listen.sample(text, speed) },
             // Debug builds only until a real morning has been tried with it on a phone (see docs/BACKLOG.md).
             podcast = container.podcastSetup.takeIf { KokoroSupport.inThisBuild(context) },
+            losingFiles = { keep -> container.editions.beyond(keep).size },
+            clearOut = { keep -> container.clearOutEditions(keep) },
         ) {
             container.appScope.launch { EditionScheduler.reschedule(context, it) }
         }

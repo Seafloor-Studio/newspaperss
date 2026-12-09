@@ -592,8 +592,15 @@ phone restarts.
     with read sync on, any it marked read leave at the next sync. It
     needs tt-rss API level 15 (2020) or later: older servers ignore the two
     weeks and would mark everything read, so the app refuses and says so.
-- **Housekeeping.** Only the newest 14 editions keep their EPUB on the
-  phone (ready ones always do). An article's feed text is dropped a month
+- **Housekeeping.** Only the newest editions keep their files on the
+  phone: 14 of them, or the 7 or 30 chosen in Settings › Your edition.
+  One number covers everything stored for an edition: its EPUB, and with
+  it the natural voice's audio and the reader's choices in Listen. Older
+  editions stay in the list but can't be opened, sent or listened to. One
+  still ready to send always keeps its files, and one being made is left
+  alone. The rest are cleared out after each edition is made, and at once
+  when the reader chooses a smaller number. Listen lets go of an edition
+  whose book goes while it plays. An article's feed text is dropped a month
   after it's delivered or expires; its row stays, so it's never re-offered.
   Feed text is kept to 500,000 characters, well under the 2 MB Android
   reads a row through: a bigger item loses its inlined pictures, or else
@@ -1325,6 +1332,11 @@ whose Kindle and KOReader answers ask for more on the same page).
   isn't a tap away. The pages:
   - **Your edition:** size, how many from each source, order. At large
     text sizes, the − and + for the per-source count go below its words.
+    Last, **Keep on this phone**: the last 7, 14 or 30 editions, as radio
+    rows (see Housekeeping). Choosing fewer says what goes ("3 editions'
+    files will be removed from this phone. They stay in your list.") and
+    asks first, then removes them at once; with nothing to remove it
+    doesn't ask. Choosing more brings nothing back: it holds from then on.
   - **Schedule:** on or off, the time and the days. With notifications off, a warning for every delivery:
     a shared or emailed edition's Send is in its notification, and a
     folder save that fails is only reported there.
@@ -1381,7 +1393,8 @@ whose Kindle and KOReader answers ask for more on the same page).
     (one not sent gives its articles back) isn't made again: if it says
     exactly the same in the same voice, the audio already made is used,
     taking no more space, before any article is made: one Kokoro keeps
-    failing on doesn't hold back the rest. An edition's audio is deleted with its book (an
+    failing on doesn't hold back the rest. An edition's audio is deleted with its book,
+    so it's kept for as many editions as Settings keeps (see Housekeeping; an
     article reused in a later one keeps its audio there), and all of it
     with Kokoro. Listen plays an article in the natural voice once
     its audio is made, and in the phone's voice until then: from the next play or
