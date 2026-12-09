@@ -41,6 +41,7 @@ class SettingsStoreTest {
                 listenVoice = ListenVoice.PODCAST,
                 podcastVoice = PodcastVoice.GEORGE,
                 podcastPace = 1.8f,
+                keepEditions = 30,
             )
         }
         val s = store.current()
@@ -62,6 +63,28 @@ class SettingsStoreTest {
         assertEquals(ListenVoice.PODCAST, s.listenVoice)
         assertEquals(PodcastVoice.GEORGE, s.podcastVoice)
         assertEquals(1.8f, s.podcastPace)
+        assertEquals(30, s.keepEditions)
+    }
+
+    /** An install from before the choice keeps 14 editions, as it always did; so does a number this version doesn't offer. */
+    @Test
+    fun withNothingChosenFourteenEditionsAreKeptAndSoForANumberNotOffered() = runTest {
+        assertEquals(14, store.current().keepEditions)
+        dataStore.edit { it[androidx.datastore.preferences.core.intPreferencesKey("editions_kept")] = 3 }
+        assertEquals(14, store.current().keepEditions)
+    }
+
+    /**
+     * The number kept is in the settings file itself, which is what a restart reads and what
+     * Android's backup carries to a new phone: a store opened on a copy of the file has it.
+     */
+    @Test
+    fun theNumberOfEditionsKeptIsInTheSettingsFileARestartOrARestoreReads() = runTest {
+        store.update { it.copy(keepEditions = 7) }
+
+        stores.file("s").copyTo(stores.file("restored"))
+
+        assertEquals(7, SettingsStore(stores.preferences("restored")).current().keepEditions)
     }
 
     /** All of them, on Wi-Fi only, until the reader says otherwise; a choice this version doesn't know is the default. */

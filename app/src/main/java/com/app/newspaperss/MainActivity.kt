@@ -456,6 +456,8 @@ private fun settingsViewModel(container: AppContainer): SettingsViewModel {
             // Debug builds only until a real morning has been tried with it on a phone (see docs/BACKLOG.md).
             podcast = container.podcastSetup.takeIf { KokoroSupport.inThisBuild(context) },
             downloads = container.recordingDownloads.takeIf { EPISODES },
+            losingFiles = { keep -> container.editions.beyond(keep).size },
+            clearOut = { keep -> container.clearOutEditions(keep) },
         ) {
             container.appScope.launch { EditionScheduler.reschedule(context, it) }
         }

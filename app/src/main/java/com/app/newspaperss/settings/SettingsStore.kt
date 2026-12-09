@@ -113,6 +113,11 @@ enum class NotesEpisode { AFTER_THE_EDITION, OFF }
  * longest of them. Stored by name.
  */
 enum class DownloadRecordings { ALL, REPLACING, NEVER }
+/** How many editions keep their files on the phone ([Settings.keepEditions]): what's offered, and what holds until one is picked. */
+object KeptEditions {
+    val CHOICES = listOf(7, 14, 30)
+    const val DEFAULT = 14
+}
 
 data class Settings(
     val onboarded: Boolean = false,
@@ -151,6 +156,12 @@ data class Settings(
     val downloadRecordings: DownloadRecordings = DownloadRecordings.ALL,
     /** Off, recordings are downloaded only on a connection that isn't metered: Wi-Fi, mostly. */
     val downloadOnMobileData: Boolean = false,
+    /**
+     * The newest editions that keep what's theirs on the phone: the book, and with it the natural
+     * voice's audio and anything else stored for the edition. One of [KeptEditions.CHOICES];
+     * [com.app.newspaperss.data.EditionRepository.pruneFiles] clears out the rest.
+     */
+    val keepEditions: Int = KeptEditions.DEFAULT,
 ) {
     /**
      * The setup chosen, or before it's settled, the one [SettingsStore.settleFeedsFrom] will
@@ -206,6 +217,7 @@ class SettingsStore(private val store: DataStore<Preferences>) {
         val notesEpisode = stringPreferencesKey("listen_notes_episode")
         val downloadRecordings = stringPreferencesKey("listen_download_recordings")
         val downloadOnMobileData = booleanPreferencesKey("listen_download_on_mobile_data")
+        val keepEditions = intPreferencesKey("editions_kept")
     }
 
     val settings: Flow<Settings> = store.data.map(::read)
@@ -245,6 +257,7 @@ class SettingsStore(private val store: DataStore<Preferences>) {
             prefs.remove(Keys.playAtTheEnd)
             prefs[Keys.downloadRecordings] = s.downloadRecordings.name
             prefs[Keys.downloadOnMobileData] = s.downloadOnMobileData
+            prefs[Keys.keepEditions] = s.keepEditions
         }
     }
 
@@ -306,6 +319,7 @@ class SettingsStore(private val store: DataStore<Preferences>) {
             },
             downloadRecordings = p[Keys.downloadRecordings]?.enumOrNull<DownloadRecordings>() ?: d.downloadRecordings,
             downloadOnMobileData = p[Keys.downloadOnMobileData] ?: d.downloadOnMobileData,
+            keepEditions = p[Keys.keepEditions]?.takeIf { it in KeptEditions.CHOICES } ?: d.keepEditions,
         )
     }
 }

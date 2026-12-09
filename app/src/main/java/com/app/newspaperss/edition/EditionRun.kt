@@ -78,7 +78,8 @@ class EditionRun(
                 if (latest == null || latest.createdAt.isBefore(now().minus(RECENT))) notifier.nothingNew(firstEver = latest == null)
             }
         }
-        editions.pruneFiles()
+        // Read now, not from [s]: a build takes minutes, and the reader may have chosen meanwhile.
+        editions.pruneFiles(settings.current().keepEditions)
         return result
     }
 

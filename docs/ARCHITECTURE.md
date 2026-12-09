@@ -653,7 +653,7 @@ stays as a `DELETED` row to keep its title taken.
 | Kokoro, the podcast's voice (384 MB) | `files/kokoro`, checked files in `.verified` | `app/listen/Kokoro.kt` |
 | Downloaded recordings (debug builds) | `files/recordings/<edition>/`: `<hash of the address>.audio` when whole, `.part` and its `.tag` while fetching, `.tries`, `.skip`; `removed` beside them, the newest edition whose downloads the reader deleted | `app/listen/RecordingStore.kt` |
 | Podcasts, about 7 MB per 30 minutes | `files/podcasts/<edition>/`: each page's pieces (`<page>-<first line>.m4a` and `.starts`) and per-page markers, the voice, what making it cost, `finished` | `app/listen/PodcastStore.kt` |
-| EPUBs | `files/editions/`; only the newest 14 keep their file (unsent ones always do) | `EditionRepository.pruneFiles` |
+| EPUBs | `files/editions/`; only the newest `Settings.keepEditions` (7, 14 or 30) keep their file (unsent ones always do); an edition's audio goes with it, through `onFileGone` | `EditionRepository.pruneFiles` |
 | HTTP cache | `cache/http`, used to revalidate feeds | `AppContainer`, `core/net/HttpClient.kt` |
 
 Auto Backup leaves out the EPUBs, Kokoro, podcasts, downloaded recordings, the podcast's run logs, the timer state and the tt-rss account

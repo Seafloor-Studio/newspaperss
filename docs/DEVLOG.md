@@ -49,6 +49,16 @@ caught, and what got in the way. Newest first. Times are Pacific.
 - **Not done:** a page left to its recording doesn't take another edition's whole audio for the same page, though it could for free; finding it means reading the page every run, which is what this saves. If the voice is chosen, it's taken then.
 - **Tested:** seventeen cases in `PodcastMakerTest`, with the stand-in Kokoro, the real store, `Readings` on a real database, and Listen's own speakers and player for the playing; one each in `ReadingsTest` and `PodcastSpeakerTest`. `AppContainer`'s two hooks (the switch, and opening an edition) are only compiled.
 
+### How many editions stay on the phone is the reader's choice
+- **Why:** the newest 14 editions kept their book, a number fixed in code. Audio made for an edition, and soon recordings downloaded for it, take far more space than the book, so how much is kept should be one choice the reader makes.
+- **Built:**
+  - Settings › Your edition › **Keep on this phone**: the last 7, 14 or 30 editions. 14 until one is picked, so an update changes nothing.
+  - One number for everything stored for an edition (`Settings.keepEditions`). `EditionRepository.beyond(keep)` says which editions are past it, `pruneFiles(keep)` clears them out, and what else belongs to an edition goes through `onFileGone`, as its audio and Listen's choices already did. Downloads, when they come, hang on the same hook.
+  - Cleared out after each edition is made, as before, and at once when a smaller number is chosen (`AppContainer.clearOutEditions`, off the main thread, outliving the screen).
+  - A smaller number says how many editions lose their files and asks first; with none to lose it doesn't ask. A larger one asks nothing.
+  - As before: one ready to send keeps its files, one being made is left alone, and Listen lets go of an edition whose book goes while it plays.
+- **Not built:** nothing new guards an edition that is open in Listen or the article view when it's cleared out; none did before. The Settings summary row doesn't name the number.
+
 ## Sun 6 Dec
 
 ### A blocked article's report says how sure the blocker was, and how often
