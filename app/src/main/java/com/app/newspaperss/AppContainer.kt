@@ -280,9 +280,10 @@ class AppContainer(
             open = { id ->
                 ListenBook.open(editions, id, readings.takeIf { EPISODES }).also { book ->
                     // Audio made when a page played a recording it no longer does: wanted after all. Best effort.
-                    val recorded = readings.leftToRecordings(id)?.keys?.takeIf { EPISODES }
+                    // Null when they can't be found: the rest is still settled.
+                    val recorded = if (EPISODES) readings.leftToRecordings(id)?.keys else emptySet()
                     // The book's own pages are what the maker makes: not the episodes after its end.
-                    if (book != null && recorded != null) runCatching { podcasts.settleRecordings(id, book.pages.count { !it.episode }, recorded) }
+                    if (book != null) runCatching { podcasts.settleRecordings(id, book.pages.count { !it.episode }, recorded) }
                 }
             },
             appScope,

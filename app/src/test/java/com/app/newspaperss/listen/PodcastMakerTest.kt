@@ -261,7 +261,7 @@ class PodcastMakerTest {
             speaker, StoredListenProgress(app),
             open = { id ->
                 ListenBook.open(editions, id, readings).also { book ->
-                    readings.leftToRecordings(id)?.keys?.let { recorded -> podcasts.settleRecordings(id, book!!.pages.count { !it.episode }, recorded) }
+                    podcasts.settleRecordings(id, book!!.pages.count { !it.episode }, readings.leftToRecordings(id)?.keys)
                 }
             },
             CoroutineScope(SupervisorJob() + Dispatchers.Main),
@@ -606,7 +606,7 @@ class PodcastMakerTest {
         assertEquals(linesOf(id, 0).size, store.linesMade(id, 0))
         assertEquals("each line of its body said once", (1..16).map { "Talk $it" }, said.filter { it.startsWith("Talk ") }.map { it.substringBefore(" word") })
         assertTrue(store.waiting().isEmpty())
-        assertTrue(log.read().toString(), log.read().any { it.endsWith("Edition $id: a page was wanted after all while the others were made; made now") })
+        assertTrue(log.read().toString(), log.read().any { it.endsWith("Edition $id: not finished yet (a page was wanted after all, or its audio was removed meanwhile); looked at again") })
     }
 
     /** The same when Listen opens the edition while it's made, and the page plays no recording any more. */
@@ -656,6 +656,20 @@ class PodcastMakerTest {
         make()
         assertTrue(store.made(id, 0) && store.finished(id) && store.live(id, 1))
         assertEquals("only the page that was missing", linesOf(id, 0), said)
+    }
+
+    /** Not finding which pages play a recording as Listen opens doesn't hold the other repairs back. */
+    @Test
+    fun aMissingPageIsMadeEvenWhenListenCantFindWhichPagesPlayARecording() {
+        inUse()
+        val id = editionOf("Thursday", talk, french to null)
+        request(id)
+        make()
+        assertTrue(File(store.dir, "$id/0.recorded").delete())
+
+        runBlocking { podcasts.settleRecordings(id, pages = 3, recorded = null) }
+
+        assertEquals(listOf(id), store.waiting())
     }
 
     /**

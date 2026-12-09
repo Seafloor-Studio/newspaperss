@@ -346,7 +346,7 @@ class PodcastMaker(
                             log.add("Edition $editionId: a page is still to be made after $passes passes; left for the next run")
                             return
                         }
-                        log.add("Edition $editionId: a page was wanted after all while the others were made; made now")
+                        log.add("Edition $editionId: not finished yet (a page was wanted after all, or its audio was removed meanwhile); looked at again")
                         return@use
                     }
                     log.add("Edition $editionId: audio finished")

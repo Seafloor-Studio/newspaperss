@@ -111,16 +111,16 @@ class Podcasts(
 
     /**
      * As Listen opens [editionId], whose book has [pages] pages: [recorded] are the pages it plays
-     * a recording for now, or passes over. A page left to a recording when its audio was made that
+     * a recording for now, or passes over, null when that couldn't be found. A page left to a recording when its audio was made that
      * isn't one of them any more (its kind unticked in Settings, its source's recordings switched
      * off), or that the reader turned back to the voice, is wanted after all. So is one of a
      * podcast said to be finished that's neither made nor left out, as a page un-marked while its
      * edition was made once came to be. Not while Kokoro isn't in use: nothing would make it, and
      * it's asked again when Kokoro is turned on, or the edition next opened.
      */
-    suspend fun settleRecordings(editionId: Long, pages: Int, recorded: Set<Int>) = withContext(Dispatchers.IO) {
+    suspend fun settleRecordings(editionId: Long, pages: Int, recorded: Set<Int>?) = withContext(Dispatchers.IO) {
         if (!inUse()) return@withContext
-        var wanted = store.leftToRecordings(editionId).filter { it !in recorded }.count { wantWhole(editionId, it, "no longer plays a recording") } > 0
+        var wanted = recorded != null && store.leftToRecordings(editionId).filter { it !in recorded }.count { wantWhole(editionId, it, "no longer plays a recording") } > 0
         if (wantChosen(editionId)) wanted = true
         if (store.unfinishUnsettled(editionId, pages)) {
             log.add("Edition $editionId: its audio was said to be finished with a page neither made nor left out, so that's made the next time the phone charges")
