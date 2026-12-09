@@ -162,12 +162,14 @@ class EditionDetailViewModel(
      * article, can land last, so Undo takes back the wrong tap.
      */
     private val taps = Mutex()
+    private var tapsMade = 0L
 
     /** An article's mark tapped: done on its own, or back for an edition (see [EditionRepository.toggleDone]). */
     fun toggleDone(articleId: Long) {
         // As the reader saw it when tapping: a tap says something only if it changes that.
         val shown = detail.value
         expected.value = shown?.finishAfterTap(articleId)?.takeIf { it != shown.finish }
+        val tapNo = ++tapsMade
         viewModelScope.launch { taps.withLock {
             val (toggled, tap) = editions.tapMark(id, articleId)
             when (toggled) {
@@ -179,7 +181,8 @@ class EditionDetailViewModel(
                 }
                 SourceRepository.Toggled.UNCHANGED -> {}
             }
-            expected.value = null
+            // A later tap waiting for the lock has set its own.
+            if (tapNo == tapsMade) expected.value = null
         } }
     }
 
