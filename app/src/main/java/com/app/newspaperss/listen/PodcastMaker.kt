@@ -66,9 +66,10 @@ class PodcastMaker(
     private val spokenAround: suspend (editionId: Long) -> List<String> = { emptyList() },
     /**
      * The pages of an edition whose body Listen doesn't ask the voice for, as Listen would find
-     * them now ([Readings.leftToRecordings]): they aren't made. Null if it can't be told.
+     * them now ([Readings.leftToRecordings]): they aren't made. Null, or thrown, if it can't be
+     * told: then the pages are made, all but those an earlier run left to a recording.
      */
-    private val leftToRecordings: suspend (editionId: Long) -> Map<Int, LeftToRecording>? = { null },
+    private val leftToRecordings: suspend (editionId: Long) -> Map<Int, LeftToRecording>? = { emptyMap() },
     /** Whether the reader has the voice read a page instead of its recording ([ReadingChoices]): then it's made whole. */
     private val voiceInstead: (editionId: Long, page: Int) -> Boolean = { _, _ -> false },
     /** How long a stopped run waits for its piece to be kept: milliseconds, usually. Within Android's grace after a stop. */
@@ -214,6 +215,8 @@ class PodcastMaker(
             }
             return kokoro!!.third
         }
+        // How often each edition came up again in this run for a page wanted while it was made.
+        val again = HashMap<Long, Int>()
         try {
             while (true) {
                 val editionId = store.waiting().firstOrNull()
@@ -242,14 +245,20 @@ class PodcastMaker(
                     // are kept for the pages still to make, so none is read twice.
                     val scripts = HashMap<Int, ListenScript?>()
                     val elsewhere = store.madeKeys(except = editionId)
-                    // Best effort: without it, a page is made unless an earlier run left it to its recording.
+                    // Not found, a page is made unless an earlier run left it to its recording: audio
+                    // nobody may hear, rather than a page with none because of a guess. Looked for
+                    // again each time the edition comes up, so a page not yet made can still be left.
+                    var notFound: String? = null
                     val recorded = try {
-                        leftToRecordings(editionId)
+                        leftToRecordings(editionId).also { if (it == null) notFound = "its book wouldn't open" }
                     } catch (e: CancellationException) {
                         throw e
                     } catch (e: Exception) {
-                        log.add("Couldn't find which pages play a recording: ${e.javaClass.simpleName}")
+                        notFound = e.javaClass.simpleName
                         null
+                    }
+                    notFound?.let {
+                        log.add("Edition $editionId: couldn't find which pages play a recording ($it), so each is made as any other page, unless already left to its recording; looked for again the next time this edition comes up")
                     }
 
                     // A page that plays a recording in its place is left to it: an episode of two
@@ -327,7 +336,19 @@ class PodcastMaker(
                     }
                     // Stopped during its last page: not finished, so Make the rest can carry on.
                     if (!store.wanted(editionId, asked)) return@use
-                    store.finish(editionId)
+                    // A page left to its recording that was wanted after all (the reader chose the
+                    // voice, Listen found it plays none now) once the loop was past it: the edition
+                    // comes up again, its recordings looked for afresh, and the page is made.
+                    if (!store.finish(editionId, book.pages.size)) {
+                        val passes = (again[editionId] ?: 0) + 1
+                        again[editionId] = passes
+                        if (passes > PASSES) {
+                            log.add("Edition $editionId: a page is still to be made after $passes passes; left for the next run")
+                            return
+                        }
+                        log.add("Edition $editionId: a page was wanted after all while the others were made; made now")
+                        return@use
+                    }
                     log.add("Edition $editionId: audio finished")
                     // Failing to keep the pace mustn't stop the podcasts behind this one.
                     runCatching { learnPace(editionId) }
@@ -628,6 +649,13 @@ class PodcastMaker(
 
         /** Times saying the same line took the app down before the page is left to the phone's voice. */
         private const val CRASHES = 2
+
+        /**
+         * Times in one run an edition comes up again for a page wanted while it was made, before
+         * it's left to the next run: each takes a tap or a change in Settings, so more means
+         * something else keeps a page from being settled, and the run would never end.
+         */
+        private const val PASSES = 5
 
         /** Runs failing on the same page before it's left to the phone's voice. */
         internal const val FAILURES = 3

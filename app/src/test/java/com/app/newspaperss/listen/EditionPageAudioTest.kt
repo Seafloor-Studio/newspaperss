@@ -108,7 +108,7 @@ class EditionPageAudioTest {
         val states: List<Pair<String, (Long) -> Unit>> = listOf(
             "Waiting to make the audio" to { id -> store.want(id, PodcastVoice.HEART) },
             "min made" to { id -> store.want(id, PodcastVoice.HEART); store.making(id); store.lines(id, 0, 2); store.keep(id, store.asked(id), 0, 0, store.scratch(id, 0, 0).apply { writeText("audio") }, listOf(0.0)) },
-            "Audio ready." to { id -> store.want(id, PodcastVoice.HEART); store.complete(id, 0); store.finish(id) },
+            "Audio ready." to { id -> store.want(id, PodcastVoice.HEART); store.complete(id, 0); store.finish(id, pages = 1) },
         )
         // One screen shown each edition in turn: a test can set its content only once.
         var vm by mutableStateOf<EditionDetailViewModel?>(null)

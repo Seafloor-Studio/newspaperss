@@ -103,11 +103,11 @@ class PodcastStore(val dir: File) {
     /** [wanted], and still the asking a run started on ([asked]). */
     fun wanted(editionId: Long, asked: String?): Boolean = wanted(editionId) && asked(editionId) == asked
 
+    /** Every edition with a podcast's folder, whether or not it's still wanted. */
+    fun editions(): List<Long> = (dir.listFiles() ?: emptyArray()).mapNotNull { it.name.toLongOrNull() }
+
     /** Editions whose podcast was asked for and isn't finished or stopped, newest first. */
-    fun waiting(): List<Long> = (dir.listFiles() ?: emptyArray())
-        .mapNotNull { it.name.toLongOrNull() }
-        .filter { wanted(it) && !finished(it) }
-        .sortedDescending()
+    fun waiting(): List<Long> = editions().filter { wanted(it) && !finished(it) }.sortedDescending()
 
     /** The space [editionId]'s podcast's audio takes, in bytes: none until a piece is kept. */
     fun bytes(editionId: Long): Long = audioBytes(folder(editionId))
@@ -261,10 +261,29 @@ class PodcastStore(val dir: File) {
         changed()
     }
 
+    /**
+     * Finishes [editionId]'s podcast, of [pages] pages, if every one is [settled] at this moment.
+     * False, and not finished, if one isn't: a page left to its recording can be wanted after all
+     * ([wantWhole]) while the pages after it are made, and nothing would look at it again.
+     */
     @Synchronized
-    fun finish(editionId: Long) {
+    fun finish(editionId: Long, pages: Int): Boolean {
+        if ((0 until pages).any { !settled(editionId, it) }) return false
         write(editionId, FINISHED, "")
         changed()
+        return true
+    }
+
+    /**
+     * Unfinishes a podcast said to be finished with one of its [pages] pages not [settled], so the
+     * next run makes it: true if it was one.
+     */
+    @Synchronized
+    fun unfinishUnsettled(editionId: Long, pages: Int): Boolean {
+        if (!finished(editionId) || (0 until pages).all { settled(editionId, it) }) return false
+        File(folder(editionId), FINISHED).delete()
+        changed()
+        return true
     }
 
     /** Adds to what making [editionId]'s podcast has cost: time spent, and seconds of speech made. */

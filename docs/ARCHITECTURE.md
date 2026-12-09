@@ -402,10 +402,20 @@ flowchart LR
     stays. A page the reader turned back to the voice (`ReadingChoices`)
     isn't marked. `PodcastStore.wantWhole` takes the mark and the
     edition's `finished` away, so the next run makes the page: from
-    `Podcasts.voiceChosen` when the reader picks the voice, and from
+    `Podcasts.voiceChosen` when the reader picks the voice (off the main
+    thread: the maker can hold the store's lock for a file copy), and from
     `Podcasts.settleRecordings` when Listen opens an edition whose marked
-    page no longer plays a recording. Both queue the work. A recording
-    that fails to play asks for nothing.
+    page no longer plays a recording. Both queue the work. `resume`
+    (Kokoro turned on) and `request` do the same for pages the reader
+    turned to the voice while Kokoro was off. A recording that fails to
+    play asks for nothing.
+  - `PodcastStore.finish` refuses while a page is neither made, left to
+    the phone's voice nor marked: a mark taken away while later pages were
+    made brings the edition up again in the same run. `settleRecordings`
+    un-finishes a podcast that says it's finished with such a page.
+  - A lookup that fails (`Readings.leftToRecordings(editions, id)` throws
+    what `ListenBook.open` would only log) is logged, and the pages are
+    made.
   - `KokoroEngine.lock` keeps one Kokoro loaded at a time, the speed check
     included: a stopped run's native code runs on until its sentence ends.
   - `KokoroThread` runs all of Kokoro's native calls on one thread at
