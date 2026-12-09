@@ -99,6 +99,10 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import com.app.newspaperss.EPISODES
 import com.app.newspaperss.settings.Recordings
+import com.app.newspaperss.settings.KeptEditions
+import androidx.compose.material3.AlertDialog
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.saveable.rememberSaveable
 
 /** Settings: a row per page, each with a line saying how it's set now, so the setup reads at a glance. */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -296,6 +300,58 @@ private fun EditionSection(s: AppSettings, vm: SettingsViewModel) {
             }
         }
     }
+    KeepSection(s, vm)
+}
+
+/**
+ * How many editions keep their files on the phone. A smaller number deletes files, so it says how
+ * many editions lose theirs and asks first, unless none would.
+ */
+@Composable
+private fun KeepSection(s: AppSettings, vm: SettingsViewModel) {
+    // The smaller number tapped, until it's confirmed or turned down.
+    var asking by rememberSaveable { mutableStateOf<Int?>(null) }
+    SubHeading("Keep on this phone", Modifier.padding(top = 12.dp))
+    Column(Modifier.selectableGroup()) {
+        KeptEditions.CHOICES.forEach { keep ->
+            Row(
+                Modifier.fillMaxWidth().selectable(s.keepEditions == keep, role = Role.RadioButton) {
+                    if (keep < s.keepEditions) asking = keep else vm.setKeepEditions(keep)
+                }.heightIn(min = 48.dp).padding(vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                RadioButton(selected = s.keepEditions == keep, onClick = null)
+                Text("The last $keep editions", Modifier.padding(start = 12.dp))
+            }
+        }
+    }
+    Text(
+        "Older ones stay in your list, but can't be opened, sent or listened to. One that's still ready to send is always kept.",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+    val keep = asking ?: return
+    // Counted here, not at the tap, so the question comes back right after the app is restored.
+    val losing = produceState<Int?>(null, keep) { value = vm.losingFiles(keep) }.value ?: return
+    if (losing == 0) {
+        LaunchedEffect(keep) {
+            vm.setKeepEditions(keep)
+            asking = null
+        }
+        return
+    }
+    AlertDialog(
+        onDismissRequest = { asking = null },
+        title = { Text("Keep the last $keep editions?") },
+        text = {
+            Text(
+                if (losing == 1) "1 edition's files will be removed from this phone. It stays in your list."
+                else "$losing editions' files will be removed from this phone. They stay in your list.",
+            )
+        },
+        confirmButton = { TextButton(onClick = { asking = null; vm.setKeepEditions(keep) }) { Text("Remove") } },
+        dismissButton = { TextButton(onClick = { asking = null }) { Text("Cancel") } },
+    )
 }
 
 @OptIn(ExperimentalLayoutApi::class)

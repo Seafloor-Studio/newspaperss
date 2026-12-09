@@ -157,6 +157,12 @@ class AppContainer(
         },
     )
     /**
+     * Clears out the files of all but the newest [keep] editions now, when the reader asks for
+     * fewer in Settings: the space is freed then, not after the next edition.
+     */
+    fun clearOutEditions(keep: Int): Job = appScope.launch(Dispatchers.IO) { editions.pruneFiles(keep) }
+
+    /**
      * Takes down the Ready notification of an edition that finishes on the phone, as a sent one's
      * comes down: its Send would nag for a paper with nothing left to send. Watched rather than
      * done where a mark is tapped: an edition finishes from its contents, a source's page, the

@@ -7,6 +7,7 @@ import com.app.newspaperss.data.TtrssStatus
 import com.app.newspaperss.listen.KokoroState
 import com.app.newspaperss.listen.PodcastSetup
 import com.app.newspaperss.settings.DeliveryMethod
+import com.app.newspaperss.settings.KeptEditions
 import com.app.newspaperss.settings.ListenVoice
 import com.app.newspaperss.settings.PodcastVoice
 import com.app.newspaperss.settings.Device
@@ -15,6 +16,7 @@ import com.app.newspaperss.settings.Recordings
 import com.app.newspaperss.settings.Settings
 import com.app.newspaperss.settings.SettingsStore
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
@@ -36,6 +38,10 @@ class SettingsViewModel(
     private val hear: (text: String, speed: Float) -> Unit = { _, _ -> },
     /** The podcast's voice; null hides the podcast, as release builds do until it's been tried on a real phone. */
     val podcast: PodcastSetup? = null,
+    /** How many editions would lose their files if only the newest [keep] kept theirs. */
+    private val losingFiles: suspend (keep: Int) -> Int = { 0 },
+    /** Clears out the files of all but the newest [keep] editions now, on work that outlives this screen. */
+    private val clearOut: (keep: Int) -> Unit = {},
     /** Called after every change so the edition timer follows the schedule. */
     private val onChanged: (Settings) -> Unit,
 ) : ViewModel() {
@@ -75,6 +81,29 @@ class SettingsViewModel(
 
     fun setPreviewTextSize(size: PreviewTextSize) {
         viewModelScope.launch { store.update { it.copy(previewTextSize = size) } }
+    }
+
+    /** What choosing to keep [keep] editions would remove: asked before a smaller number is saved. */
+    suspend fun losingFiles(keep: Int): Int = losingFiles.invoke(keep)
+
+    /**
+     * A smaller number frees its space now rather than after the next edition; a larger one
+     * can't bring files back, and holds from here on.
+     */
+    fun setKeepEditions(keep: Int) {
+        if (keep !in KeptEditions.CHOICES) return
+        viewModelScope.launch {
+            // To the end even if the page is left meanwhile: the reader was told the files would go,
+            // and a number saved without them going would wait for the next edition to be true.
+            withContext(NonCancellable) {
+                var fewer = false
+                store.update {
+                    fewer = keep < it.keepEditions
+                    it.copy(keepEditions = keep)
+                }
+                if (fewer) clearOut(keep)
+            }
+        }
     }
 
     fun setListenSpeed(speed: Float) {
