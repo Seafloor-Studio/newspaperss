@@ -124,13 +124,17 @@ class SettingsViewModel(
 
     fun setDownloadRecordings(which: DownloadRecordings) {
         viewModelScope.launch {
-            var changed = false
-            store.update {
-                changed = it.downloadRecordings != which
-                it.copy(downloadRecordings = which)
+            // To the end though Settings is left meanwhile: Never stops the work first, then clears
+            // out what had part arrived, and stopped half way that would wait for the next edition.
+            withContext(NonCancellable) {
+                var changed = false
+                store.update {
+                    changed = it.downloadRecordings != which
+                    it.copy(downloadRecordings = which)
+                }
+                // The choice it already was, tapped again: asking would start a download under way over.
+                if (changed) downloads?.request(changed = true)
             }
-            // The choice it already was, tapped again: asking would start a download under way over.
-            if (changed) downloads?.request(changed = true)
         }
     }
 

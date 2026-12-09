@@ -150,6 +150,17 @@ class DownloadTest {
         assertFalse(into.exists())
     }
 
+    /** A stray label some object stores leave on the file's own bytes isn't packing. */
+    @Test
+    fun aFileLabelledWithACodingThatPacksNothingIsSaved() = runTest {
+        server.enqueue(audio(ByteArray(5_000) { 31 }).addHeader("Content-Encoding", "aws-chunked").build())
+
+        val result = http.download(server.url("/episode.mp3").toString(), into, maxBytes = 1_000_000)
+
+        assertTrue(result.saved)
+        assertEquals(5_000L, into.length())
+    }
+
     @Test
     fun aFileOverTheLimitIsRefusedBeforeAnyOfItIsWritten() = runTest {
         server.enqueue(audio().build())

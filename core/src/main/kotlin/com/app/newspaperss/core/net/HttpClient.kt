@@ -215,8 +215,9 @@ class OkHttpHttpClient(
     private suspend fun save(r: Response, call: Call, into: File, resume: Resume?, maxBytes: Long, accept: (DownloadHead) -> Boolean): HttpDownload {
         if (!r.isSuccessful) return HttpDownload(r.code, saved = false)
         // Sent packed though asked not to: saved as it is, it wouldn't play, and its bytes aren't the file's to count or carry on from.
-        val encoding = r.header("Content-Encoding")?.trim()
-        if (!encoding.isNullOrEmpty() && !encoding.equals("identity", ignoreCase = true)) return HttpDownload(r.code, saved = false, startOver = true)
+        // Only the codings that pack: some servers leave a stray "aws-chunked" or "binary" on the file's own bytes.
+        val encoding = r.header("Content-Encoding").orEmpty().lowercase()
+        if (PACKED.any { it in encoding.split(',').map(String::trim) }) return HttpDownload(r.code, saved = false, startOver = true)
         val resumed = r.code == 206
         val have = if (resumed) into.length() else 0L
         val range = r.header("Content-Range")?.let(CONTENT_RANGE::find)
@@ -281,6 +282,8 @@ class OkHttpHttpClient(
 
         // "bytes 100-4195/52235": where the part sent starts, and the whole file's size. Some servers space it out.
         private val CONTENT_RANGE = Regex("""bytes\s+(\d+)\s*-\s*\d+\s*/\s*(\d+|\*)""")
+
+        private val PACKED = setOf("gzip", "x-gzip", "deflate", "br", "zstd", "compress", "x-compress")
 
         /** What [DownloadHead.validator] holds: the file's length and its strong ETag. */
         private class Resume(val length: Long, val etag: String)
