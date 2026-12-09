@@ -107,6 +107,12 @@ data class Recordings(val readings: Boolean = true, val episodes: Boolean = true
 /** What an episode notes post's episode does; the notes are read either way. */
 enum class NotesEpisode { AFTER_THE_EDITION, OFF }
 
+/** How many editions keep their files on the phone ([Settings.keepEditions]): what's offered, and what holds until one is picked. */
+object KeptEditions {
+    val CHOICES = listOf(7, 14, 30)
+    const val DEFAULT = 14
+}
+
 data class Settings(
     val onboarded: Boolean = false,
     val device: Device? = null,
@@ -141,6 +147,12 @@ data class Settings(
     val podcastPaceMeasured: Boolean = false,
     /** What Listen plays in a post's place instead of its voice, in debug builds. */
     val recordings: Recordings = Recordings(),
+    /**
+     * The newest editions that keep what's theirs on the phone: the book, and with it the natural
+     * voice's audio and anything else stored for the edition. One of [KeptEditions.CHOICES];
+     * [com.app.newspaperss.data.EditionRepository.pruneFiles] clears out the rest.
+     */
+    val keepEditions: Int = KeptEditions.DEFAULT,
 ) {
     /**
      * The setup chosen, or before it's settled, the one [SettingsStore.settleFeedsFrom] will
@@ -194,6 +206,7 @@ class SettingsStore(private val store: DataStore<Preferences>) {
         /** Before [notesEpisode]: on was after the edition, off was off. */
         val playAtTheEnd = booleanPreferencesKey("listen_play_at_the_end")
         val notesEpisode = stringPreferencesKey("listen_notes_episode")
+        val keepEditions = intPreferencesKey("editions_kept")
     }
 
     val settings: Flow<Settings> = store.data.map(::read)
@@ -231,6 +244,7 @@ class SettingsStore(private val store: DataStore<Preferences>) {
             prefs[Keys.playEpisodes] = s.recordings.episodes
             prefs[Keys.notesEpisode] = s.recordings.notes.name
             prefs.remove(Keys.playAtTheEnd)
+            prefs[Keys.keepEditions] = s.keepEditions
         }
     }
 
@@ -290,6 +304,7 @@ class SettingsStore(private val store: DataStore<Preferences>) {
                         ?: d.recordings.notes,
                 )
             },
+            keepEditions = p[Keys.keepEditions]?.takeIf { it in KeptEditions.CHOICES } ?: d.keepEditions,
         )
     }
 }

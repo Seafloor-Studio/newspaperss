@@ -376,21 +376,29 @@ class EditionRepository(
     }
 
     /**
-     * Deletes the EPUBs of all but the newest [keep] editions: a daily paper with images is
-     * 5-12 MB, gigabytes a year. Ready editions keep theirs whatever their age, one finished on
-     * the phone too: it can still be sent, and one tap on a mark makes it ready to send again.
+     * The editions whose files go when only the newest [keep] keep theirs. Ready editions keep
+     * theirs whatever their age, one finished on the phone too: it can still be sent, and one tap
+     * on a mark makes it ready to send again. One being made is left alone.
      */
-    suspend fun pruneFiles(keep: Int = KEEP_FILES) {
-        for (edition in db.editions().withFiles().drop(keep)) {
-            if (edition.status == EditionStatus.READY || edition.status == EditionStatus.BUILDING) continue
+    suspend fun beyond(keep: Int): List<EditionEntity> = db.editions().withFiles().drop(keep)
+        .filter { it.status != EditionStatus.READY && it.status != EditionStatus.BUILDING }
+
+    /**
+     * Deletes the EPUBs of all but the newest [keep] editions ([beyond]), the reader's choice in
+     * Settings: a daily paper with images is 5-12 MB, gigabytes a year. Whatever else is stored
+     * for an edition goes with its book, through `onFileGone`.
+     */
+    suspend fun pruneFiles(keep: Int) {
+        for (edition in beyond(keep)) {
+            // The row first: once it has no book, nothing can make the edition ready to send again
+            // on the strength of a file that is about to go.
+            if (db.editions().clearFile(edition.id) == 0) continue
             edition.fileName?.let { File(editionsDir, it).delete() }
-            db.editions().clearFile(edition.id)
             onFileGone(edition.id)
         }
     }
 
     private companion object {
-        const val KEEP_FILES = 14
         const val TAG = "EditionRepository"
     }
 }

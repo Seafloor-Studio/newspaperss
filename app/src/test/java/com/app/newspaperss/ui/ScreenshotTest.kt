@@ -1694,6 +1694,20 @@ class ScreenshotTest {
         shoot("07c-settings-edition", ready = { vm.settings.value != null }) { SettingsPageScreen(vm, SettingsPage.EDITION, onBack = {}) }
     }
 
+    /** Fewer editions kept, with three that would lose their files: it asks first. */
+    @Test
+    fun settingsEditionKeepFewer() {
+        val vm = SettingsViewModel(store, losingFiles = { 3 }) {}
+        shoot(
+            "07c2-settings-edition-keep-fewer", ready = { vm.settings.value != null },
+            act = {
+                compose.onNodeWithText("The last 7 editions").performScrollTo().performClick()
+                compose.idleUntil { compose.onAllNodes(isDialog()).fetchSemanticsNodes().isNotEmpty() }
+            },
+            dialog = true,
+        ) { SettingsPageScreen(vm, SettingsPage.EDITION, onBack = {}) }
+    }
+
     @Test
     fun settingsSchedule() {
         runBlocking { store.update { it.copy(scheduleEnabled = true) } }

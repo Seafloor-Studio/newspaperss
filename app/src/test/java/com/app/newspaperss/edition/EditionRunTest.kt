@@ -17,6 +17,7 @@ import com.app.newspaperss.testutil.DbRule
 import com.app.newspaperss.testutil.FakeHttp
 import com.app.newspaperss.testutil.TestApp
 import com.app.newspaperss.testutil.rss
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -77,6 +78,30 @@ class EditionRunTest {
     }
 
     private suspend fun status(result: BuildResult) = db.editions().byId((result as BuildResult.Built).editionId)!!.status
+
+    /**
+     * After a run, only as many editions as Settings says keep their book: 14 until the reader
+     * chooses, then their number.
+     */
+    @Test
+    fun afterARunOnlyAsManyEditionsAsSettingsSaysKeepTheirFiles() = runTest {
+        val dir = editions.editionsDir
+        (1..16).forEach { day ->
+            File(dir, "e$day.epub").writeText("epub")
+            db.editions().insert(
+                EditionEntity(title = "Day $day", createdAt = Instant.parse("2026-09-01T06:00:00Z").plusSeconds(86_400L * day), status = EditionStatus.DELIVERED, fileName = "e$day.epub"),
+            )
+        }
+        fun kept() = dir.list().orEmpty().map { it.removePrefix("e").removeSuffix(".epub").toInt() }.sorted()
+
+        run.run(scheduled = false)
+        assertEquals("the newest 14", (3..16).toList(), kept())
+
+        settings.update { it.copy(keepEditions = 7) }
+        run.run(scheduled = false)
+        assertEquals("the newest 7", (10..16).toList(), kept())
+        assertEquals("an older one stays in the list, without its book", null, editions.observeAll().first().first { it.title == "Day 9" }.fileName)
+    }
 
     @Test
     fun whenEverySourceFailsItSaysSoRatherThanNothingNew() = runTest {
