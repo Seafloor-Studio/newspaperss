@@ -15,6 +15,7 @@ import com.app.newspaperss.data.SourceRepository
 import com.app.newspaperss.edition.BuildResult
 import com.app.newspaperss.settings.DownloadRecordings
 import com.app.newspaperss.testutil.TestApp
+import com.app.newspaperss.testutil.idleUntilYielding
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
@@ -101,6 +102,19 @@ class RecordingWorkerTest {
         assertTrue("an edition made since queues nothing", waiting().isEmpty())
         work()
         assertNull("and a run already going fetches nothing", container.recordingStore.file(id, episodeAt))
+    }
+
+    @Test
+    fun anEditionDeletedInTheAppTakesItsDownloadsWithIt() = runBlocking {
+        val id = makeAnEdition()
+        work()
+        assertTrue(container.recordingStore.has(id))
+
+        container.editions.delete(id)
+
+        idleUntilYielding { !container.recordingStore.has(id) }
+        work()
+        assertTrue("and the next run doesn't bring them back", container.recordingStore.editions().isEmpty())
     }
 
     /** One run waiting is enough for any number of editions: it looks for what's wanted when it runs. */
