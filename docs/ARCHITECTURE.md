@@ -392,6 +392,20 @@ flowchart LR
     app down every run doesn't keep the pages after it from audio that's
     already there. A page whose book can't be read in that pass is left for
     its turn.
+  - A page Listen plays a recording for, or passes over, is left to it.
+    Each time an edition comes up the maker asks a `Readings` of its own
+    which pages those are (`leftToRecordings`, from the same `load` Listen
+    runs), marks each (`PodcastStore.leaveToRecording`, a `<page>.recorded`
+    file) and makes none of it: its heading is among the clips. A marked
+    page is settled but not `made`, so `PodcastSpeaker` doesn't play it as
+    a page and `reuse` doesn't pass it on; whatever was made of it before
+    stays. A page the reader turned back to the voice (`ReadingChoices`)
+    isn't marked. `PodcastStore.wantWhole` takes the mark and the
+    edition's `finished` away, so the next run makes the page: from
+    `Podcasts.voiceChosen` when the reader picks the voice, and from
+    `Podcasts.settleRecordings` when Listen opens an edition whose marked
+    page no longer plays a recording. Both queue the work. A recording
+    that fails to play asks for nothing.
   - `KokoroEngine.lock` keeps one Kokoro loaded at a time, the speed check
     included: a stopped run's native code runs on until its sentence ends.
   - `KokoroThread` runs all of Kokoro's native calls on one thread at

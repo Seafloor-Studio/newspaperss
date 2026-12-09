@@ -241,6 +241,9 @@ class AppContainer(
         val state = listen.state.value
         val editionId = state.editionId ?: return
         readingSpeaker.setVoiceInstead(editionId, state.at.page, instead, state.at.line)
+        // Before the seek, which chooses the page's voice and says why it's the phone's. With Kokoro
+        // off nothing would make it: it's asked for when the edition is next opened with Kokoro on.
+        if (instead && podcastInUse()) runCatching { podcasts.voiceChosen(editionId, state.at.page) }
         listen.seek(state.at)
     }
 
@@ -273,7 +276,15 @@ class AppContainer(
 
     private val listenMade: Lazy<ListenPlayer> = lazy {
         ListenPlayer(
-            if (EPISODES) readingSpeaker else listenSpeaker, listenProgress, open = { ListenBook.open(editions, it, readings.takeIf { EPISODES }) }, appScope,
+            if (EPISODES) readingSpeaker else listenSpeaker, listenProgress,
+            open = { id ->
+                ListenBook.open(editions, id, readings.takeIf { EPISODES }).also {
+                    // Audio made when a page played a recording it no longer does: wanted after all. Best effort.
+                    val recorded = readings.leftToRecordings(id)?.keys?.takeIf { EPISODES }
+                    if (recorded != null) runCatching { podcasts.settleRecordings(id, recorded) { page -> readingChoices.voiceInstead(id, page) } }
+                }
+            },
+            appScope,
             savedSpeed = settings.settings.map { it.listenSpeed }.distinctUntilChanged(),
             saveSpeed = { speed -> settings.update { it.copy(listenSpeed = speed) } },
             chime = MediaPlayerChime(context),
@@ -356,6 +367,12 @@ class AppContainer(
                 val around = Readings(db, choices = { settings.current().recordings })
                 if (!EPISODES) emptyList() else ListenBook.open(editions, editionId, around)?.use { book -> around.spokenAround(editionId) { book.script(it) } }.orEmpty()
             },
+            leftToRecordings = { editionId ->
+                val own = Readings(db, choices = { settings.current().recordings })
+                // A release build plays no recordings. Null when they couldn't be found, so nothing is made on a guess.
+                if (!EPISODES) emptyMap() else ListenBook.open(editions, editionId, own)?.use { own.leftToRecordings(editionId) }
+            },
+            voiceInstead = readingChoices::voiceInstead,
         )
     }
 

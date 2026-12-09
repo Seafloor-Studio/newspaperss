@@ -79,6 +79,14 @@ data class EndEpisode(val notesPage: Int, val title: String, val source: String?
     }
 }
 
+/**
+ * A page whose body Listen doesn't ask the voice for (see [Readings.leftToRecordings]).
+ *
+ * @param why for the audio log, after the page's number: "plays its episode".
+ * @param heading how many lines the voice still says, before the recording.
+ */
+data class LeftToRecording(val why: String, val heading: Int)
+
 /** What the voice says between a recording's heading and the recording: "Now the episode itself, 58 minutes." */
 fun announcement(reading: Reading): String {
     val what = if (reading.episode) "Now the episode itself" else "Now its recorded reading"
@@ -184,6 +192,17 @@ class Readings(
      * page, so their own short text ("Audio version of …") would only repeat it.
      */
     fun passedOver(editionId: Long): Set<Int> = loaded?.takeIf { it.editionId == editionId }?.passedOver.orEmpty()
+
+    /**
+     * The pages of [editionId] whose body Listen doesn't ask the voice for, and why: one that plays
+     * a recording in its place, after its heading, or is passed over. Not the episodes after the
+     * edition, which aren't pages of its book. For [PodcastMaker], which makes only what the voice
+     * will say. Null unless [load] has read the edition.
+     */
+    fun leftToRecordings(editionId: Long): Map<Int, LeftToRecording>? = loaded?.takeIf { it.editionId == editionId }?.let { l ->
+        l.readings.mapValues { (_, reading) -> LeftToRecording("plays ${if (reading.episode) "its episode" else "its recorded reading"}", reading.bodyLine) } +
+            l.passedOver.associateWith { LeftToRecording("is passed over (its recording plays on page ${(l.outcomes[it] as? Outcome.PlaysWith)?.page})", 0) }
+    }
 
     /** The pages passed over whose recording plays on [page] of [editionId]: heard when it is. */
     fun passedOverWith(editionId: Long, page: Int): List<Int> = loaded?.takeIf { it.editionId == editionId }?.let { l ->

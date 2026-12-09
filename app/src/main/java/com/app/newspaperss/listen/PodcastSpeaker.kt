@@ -48,6 +48,9 @@ class PodcastSpeaker(
 
         /** The podcast left it to the phone's voice: not in English, or something Kokoro couldn't say. */
         LEFT_OUT,
+
+        /** The podcast left it to its recording ([PodcastStore.leftToRecording]), which isn't playing. */
+        LEFT_TO_RECORDING,
     }
 
     /** The article the voice was chosen for, and its pieces if it plays from the podcast. */
@@ -119,6 +122,7 @@ class PodcastSpeaker(
             pieces.isNotEmpty() || !inUse() || podcasts.voice(editionId) == null -> null
             // Left to the phone's voice, or made from other sentences than the book now has.
             podcasts.live(editionId, page) || made.isNotEmpty() -> Instead.LEFT_OUT
+            podcasts.leftToRecording(editionId, page) -> Instead.LEFT_TO_RECORDING
             else -> Instead.NOT_MADE_YET
         }
     }

@@ -12,7 +12,8 @@ import kotlinx.coroutines.withContext
 /**
  * An edition's podcast as its page shows it.
  *
- * @param made for each article, in book order, whether it plays from the podcast.
+ * @param made for each article, in book order, whether it plays from the podcast, or is left to
+ *   the recording that plays in its place: nothing more is to be made for it.
  * @param leftOut for each article, whether the podcast left it to the phone's voice: not in
  *   English, or something Kokoro couldn't say.
  * @param share for each article, how much of it is made, 0 to 1.
@@ -53,7 +54,7 @@ class Podcasts(
         if (s.listenVoice != ListenVoice.PODCAST || pace == null || !install.complete) return@combine null
         PodcastProgress(
             asked = store.voice(editionId) != null,
-            made = (0 until articles).map { store.made(editionId, it) },
+            made = (0 until articles).map { store.made(editionId, it) || store.leftToRecording(editionId, it) },
             leftOut = (0 until articles).map { store.live(editionId, it) },
             finished = store.finished(editionId),
             pace = pace.toDouble(),
@@ -81,6 +82,34 @@ class Podcasts(
 
     suspend fun resume() {
         if (withContext(Dispatchers.IO) { store.waiting().isNotEmpty() }) start()
+    }
+
+    /**
+     * The reader has the voice read [page] instead of its recording: if its audio was left to the
+     * recording, it's wanted after all, and made the next time the phone charges. The phone's
+     * voice reads it until then.
+     */
+    fun voiceChosen(editionId: Long, page: Int) = wantWhole(editionId, page, "the voice was chosen instead of its recording")
+
+    /**
+     * As Listen opens [editionId]: [recorded] are the pages it plays a recording for now, or
+     * passes over. A page left to a recording when its audio was made that isn't one of them any
+     * more (its kind unticked in Settings, its source's recordings switched off), or that the
+     * reader turned back to the voice, is wanted after all. Not while Kokoro isn't in use: nothing
+     * would make it, and it's asked again the next time the edition is opened.
+     */
+    suspend fun settleRecordings(editionId: Long, recorded: Set<Int>, voiceInstead: (page: Int) -> Boolean) = withContext(Dispatchers.IO) {
+        if (settings.current().listenVoice != ListenVoice.PODCAST || !install.complete) return@withContext
+        for (page in store.leftToRecordings(editionId)) {
+            if (page !in recorded) wantWhole(editionId, page, "no longer plays a recording") else if (voiceInstead(page)) voiceChosen(editionId, page)
+        }
+    }
+
+    private fun wantWhole(editionId: Long, page: Int, why: String) {
+        if (!store.wantWhole(editionId, page)) return
+        log.add("Edition $editionId page $page: $why, so its body is made the next time the phone charges")
+        // One the reader stopped waits for Make the rest.
+        if (editionId in store.waiting()) start()
     }
 
     /** Stops making [editionId]'s podcast between sentences, keeping what's made; [request] carries on. */

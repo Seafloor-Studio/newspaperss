@@ -16,6 +16,21 @@ caught, and what got in the way. Newest first. Times are Pacific.
   3. Once it's published, tell people where readers are (r/rss, r/androidapps): F-Droid's only early exception is "proven to have some users".
 - **Also waiting on you:** on a phone, ⋮ › Save a copy… on a sent edition, saved to Downloads, then opened from Files in an e-reader app (#338). The F-Droid merge request now has a date on it: **not before late December 2026**, three months of active development from this repository's first commit (29 Sep) — the one exception in reach is "proven to have some users", so readers on the GitHub APK are what moves it earlier. `docs/RELEASING.md` has the template's requirements. Also: two weeks of episode labels in real use (report a wrong one with Send for a look), and how the recordings sound in Listen; an `episodes` label on the repo; whether the `handle-issues` skill learns about "Episode label:" issues (claude-playground). [#18](https://github.com/Seafloor-Studio/newspaperss/issues/18), a Dropbox app key (only matters for Kobo). Five rss-to-e-reader PRs (#24–#28) are open for your batch review.
 
+## Wed 9 Dec
+
+### The natural voice doesn't make a page its recording plays instead of
+- **Why:** the audio log showed Kokoro spending most of three charging sessions on one transcript, a page whose episode plays in its place. Nobody hears that audio unless they pick the voice instead.
+- **Built:**
+  - A page that plays a recording (a transcript's episode, a narrated article's narration or audio version) has none of its body made, and an audio version passed over has nothing made. The maker asks which pages those are the way Listen does (`Readings`, with the Recordings settings, each source's switch, the length checks and "once an edition"), each time the edition comes up. The edition's audio finishes without them.
+  - The heading before a recording was already made as clips, so "only its heading" needed no new audio: the page itself is marked as left to its recording, and nothing of it is made. A marked page isn't "made", so it's never played as a page or reused by another edition as one.
+  - **Have the voice read it instead** is the phone's voice at once, and queues the page: made at the next charge, then read in the natural voice. Chosen before the audio is made, the page is made with the rest. Back with the recording, the audio stays.
+  - A page that no longer plays its recording when Listen opens the edition (a tick taken off, a source switched off) is queued the same way. Neither queues anything while Kokoro is turned off; the edition asks again when it's next opened.
+  - A recording that won't play is read on by the phone's voice and queues nothing. The quiet line says the audio left the article to its recording.
+  - Audio already made is left alone: a page made whole stays made, a part-made one stops there unless the voice is chosen.
+  - The log: "Edition 79 page 5: plays its episode, so only its heading (2 lines) is made, with the clips", and "…the voice was chosen instead of its recording, so its body is made the next time the phone charges".
+- **Not done:** a page left to its recording doesn't take another edition's whole audio for the same page, though it could for free; finding it means reading the page every run, which is what this saves. If the voice is chosen, it's taken then.
+- **Tested:** ten cases in `PodcastMakerTest`, with the stand-in Kokoro, the real store, `Readings` on a real database, and Listen's own speakers and player for the playing. `AppContainer`'s two hooks (the switch, and opening an edition) are only compiled.
+
 ## Sun 6 Dec
 
 ### A blocked article's report says how sure the blocker was, and how often

@@ -3,6 +3,7 @@ package com.app.newspaperss.listen
 import com.app.newspaperss.core.listen.ListenScript
 import com.app.newspaperss.core.listen.PodcastPace
 import com.app.newspaperss.core.listen.SpeechCheck
+import com.app.newspaperss.core.plural
 import com.app.newspaperss.data.EditionRepository
 import com.app.newspaperss.settings.ListenVoice
 import com.app.newspaperss.settings.PodcastVoice
@@ -63,6 +64,13 @@ class PodcastMaker(
     private val log: PodcastLog = PodcastLog(null),
     /** What the voice says around an edition's recordings (see [Readings.spokenAround]), made as clips once its pages are. */
     private val spokenAround: suspend (editionId: Long) -> List<String> = { emptyList() },
+    /**
+     * The pages of an edition whose body Listen doesn't ask the voice for, as Listen would find
+     * them now ([Readings.leftToRecordings]): they aren't made. Null if it can't be told.
+     */
+    private val leftToRecordings: suspend (editionId: Long) -> Map<Int, LeftToRecording>? = { null },
+    /** Whether the reader has the voice read a page instead of its recording ([ReadingChoices]): then it's made whole. */
+    private val voiceInstead: (editionId: Long, page: Int) -> Boolean = { _, _ -> false },
     /** How long a stopped run waits for its piece to be kept: milliseconds, usually. Within Android's grace after a stop. */
     private val keepOnStopMs: Long = KEEP_ON_STOP_MS,
 ) {
@@ -234,8 +242,42 @@ class PodcastMaker(
                     // are kept for the pages still to make, so none is read twice.
                     val scripts = HashMap<Int, ListenScript?>()
                     val elsewhere = store.madeKeys(except = editionId)
+                    // Best effort: without it, a page is made unless an earlier run left it to its recording.
+                    val recorded = try {
+                        leftToRecordings(editionId)
+                    } catch (e: CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        log.add("Couldn't find which pages play a recording: ${e.javaClass.simpleName}")
+                        null
+                    }
+
+                    // A page that plays a recording in its place is left to it: an episode of two
+                    // hours has cost Kokoro more than that to make a transcript nobody hears. Its
+                    // heading is among the clips. Asked each time the edition comes up, as Listen
+                    // decides each time it opens one: a page whose recording no longer plays, or
+                    // that the reader turned back to the voice, is made after all.
+                    fun leftToRecording(page: Int): Boolean {
+                        val was = store.leftToRecording(editionId, page)
+                        val recording = (recorded ?: return was)[page]
+                        if (recording == null || voiceInstead(editionId, page)) {
+                            val why = if (recording == null) "no longer plays a recording" else "the voice was chosen instead of its recording"
+                            if (store.wantWhole(editionId, page)) log.add("Edition $editionId page $page: $why, so its body is made after all")
+                            return false
+                        }
+                        if (!was) {
+                            store.leaveToRecording(editionId, page)
+                            val kept = store.linesMade(editionId, page)
+                            log.add(
+                                "Edition $editionId page $page: ${recording.why}, so " +
+                                    (if (recording.heading > 0) "only its heading (${plural(recording.heading, "line")}) is made, with the clips" else "none of it is made") +
+                                    if (kept > 0) "; the ${plural(kept, "line")} already made are kept" else "",
+                            )
+                        }
+                        return true
+                    }
                     for (page in book.pages.indices) {
-                        if (store.settled(editionId, page)) continue
+                        if (store.made(editionId, page) || store.live(editionId, page) || leftToRecording(page)) continue
                         if (!inUse()) {
                             log.add("Stopped: Kokoro turned off or removed")
                             return
@@ -251,7 +293,7 @@ class PodcastMaker(
                         if (!reused(editionId, asked, page, script, voice, elsewhere)) scripts[page] = script
                     }
                     for (page in book.pages.indices) {
-                        if (store.settled(editionId, page)) continue
+                        if (store.made(editionId, page) || store.live(editionId, page) || leftToRecording(page)) continue
                         if (!inUse()) {
                             log.add("Stopped: Kokoro turned off or removed")
                             return
