@@ -35,6 +35,8 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
@@ -154,12 +156,19 @@ class EditionDetailViewModel(
     val saidBySnackbar: StateFlow<EditionFinish?> = combine(expected, _finished) { expected, notice -> notice?.finish ?: expected }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
+    /**
+     * One tap's write, its finish check and its notice at a time. Two quick taps otherwise
+     * overlap: the first one's check sees the second's write, and its notice, carrying its own
+     * article, can land last, so Undo takes back the wrong tap.
+     */
+    private val taps = Mutex()
+
     /** An article's mark tapped: done on its own, or back for an edition (see [EditionRepository.toggleDone]). */
     fun toggleDone(articleId: Long) {
         // As the reader saw it when tapping: a tap says something only if it changes that.
         val shown = detail.value
         expected.value = shown?.finishAfterTap(articleId)?.takeIf { it != shown.finish }
-        viewModelScope.launch {
+        viewModelScope.launch { taps.withLock {
             val (toggled, tap) = editions.tapMark(id, articleId)
             when (toggled) {
                 SourceRepository.Toggled.HELD -> _notice.value = HELD_NOTICE
@@ -171,12 +180,12 @@ class EditionDetailViewModel(
                 SourceRepository.Toggled.UNCHANGED -> {}
             }
             expected.value = null
-        }
+        } }
     }
 
     fun undoFinish(notice: FinishedNotice) {
         viewModelScope.launch {
-            if (editions.undoMark(id, notice.tap) == SourceRepository.Toggled.HELD) _notice.value = HELD_NOTICE
+            taps.withLock { if (editions.undoMark(id, notice.tap) == SourceRepository.Toggled.HELD) _notice.value = HELD_NOTICE }
         }
     }
 
