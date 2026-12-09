@@ -51,7 +51,7 @@ class DownloadTest {
         assertArrayEquals(episode, into.readBytes())
         assertEquals("audio/mpeg", head!!.contentType)
         assertEquals(300_000L, head!!.length)
-        assertEquals("\"v1\"", head!!.validator)
+        assertEquals("its length and its name for these exact bytes", "300000 \"v1\"", head!!.validator)
         server.takeRequest()
         val asked = server.takeRequest()
         assertEquals("/files/episode.mp3", asked.url.encodedPath)
@@ -61,19 +61,40 @@ class DownloadTest {
 
     @Test
     fun aFileThatStoppedPartWayIsCarriedOnFromWhatArrived() = runTest {
-        into.writeBytes(episode.copyOf(100_000))
-        server.enqueue(
-            MockResponse.Builder().code(206).addHeader("Content-Range", "bytes 100000-299999/300000")
-                .body(okio.Buffer().write(episode.copyOfRange(100_000, 300_000))).build(),
-        )
+        // Spaced out or not, as servers write it.
+        for (range in listOf("bytes 100000-299999/300000", "bytes 100000-299999 / 300000")) {
+            into.writeBytes(episode.copyOf(100_000))
+            server.enqueue(
+                MockResponse.Builder().code(206).addHeader("Content-Range", range)
+                    .body(okio.Buffer().write(episode.copyOfRange(100_000, 300_000))).build(),
+            )
+            var head: DownloadHead? = null
 
-        val result = http.download(server.url("/episode.mp3").toString(), into, validator = "\"v1\"", maxBytes = 1_000_000)
+            val result = http.download(server.url("/episode.mp3").toString(), into, validator = "300000 \"v1\"", maxBytes = 1_000_000) { head = it; true }
 
-        assertTrue(result.saved)
-        assertArrayEquals(episode, into.readBytes())
-        val asked = server.takeRequest()
-        assertEquals("bytes=100000-", asked.headers["Range"])
-        assertEquals("only if it's still the same file", "\"v1\"", asked.headers["If-Range"])
+            assertTrue(range, result.saved)
+            assertArrayEquals(episode, into.readBytes())
+            assertEquals("still to carry on by, if this try stops too", "300000 \"v1\"", head!!.validator)
+            val asked = server.takeRequest()
+            assertEquals("bytes=100000-", asked.headers["Range"])
+            assertEquals("only if it's still the same file", "\"v1\"", asked.headers["If-Range"])
+        }
+    }
+
+    /**
+     * A date, or a weak name, is the same for versions of an episode with other adverts in it:
+     * the rest of one would be joined to the start of another. Neither is carried on by.
+     */
+    @Test
+    fun onlyAnExactNameForTheBytesIsCarriedOnBy() = runTest {
+        for (header in listOf("Last-Modified" to "Wed, 21 Oct 2026 07:28:00 GMT", "ETag" to "W/\"v1\"")) {
+            server.enqueue(audio().addHeader(header.first, header.second).build())
+            var head: DownloadHead? = null
+
+            http.download(server.url("/episode.mp3").toString(), into, maxBytes = 1_000_000) { head = it; true }
+
+            assertNull(header.first, head!!.validator)
+        }
     }
 
     /** The server sends the whole of a file that changed, or ignores ranges: what arrived before isn't part of it. */
@@ -82,7 +103,7 @@ class DownloadTest {
         into.writeBytes(ByteArray(100_000) { 1 })
         server.enqueue(audio().build())
 
-        assertTrue(http.download(server.url("/episode.mp3").toString(), into, validator = "\"v1\"", maxBytes = 1_000_000).saved)
+        assertTrue(http.download(server.url("/episode.mp3").toString(), into, validator = "300000 \"v1\"", maxBytes = 1_000_000).saved)
 
         assertArrayEquals(episode, into.readBytes())
     }
@@ -99,18 +120,34 @@ class DownloadTest {
         assertArrayEquals(episode, into.readBytes())
     }
 
+    /** From the wrong place, of a file of another length, or not saying: none is the rest of the file here. */
     @Test
-    fun aPartThatIsntTheOneAskedForIsAFailureNotAFile() = runTest {
-        into.writeBytes(episode.copyOf(100_000))
-        server.enqueue(
-            MockResponse.Builder().code(206).addHeader("Content-Range", "bytes 0-199999/300000").body(okio.Buffer().write(episode.copyOf(200_000))).build(),
-        )
-        try {
-            http.download(server.url("/episode.mp3").toString(), into, validator = "\"v1\"", maxBytes = 1_000_000)
-            fail("a part from the wrong place was taken")
-        } catch (e: IOException) {
-            assertArrayEquals("what had arrived is untouched", episode.copyOf(100_000), into.readBytes())
+    fun aPartThatIsntTheRestOfThisFileIsNotJoinedToIt() = runTest {
+        for (range in listOf("bytes 0-199999/300000", "bytes 100000-349999/350000", "bytes 100000-299999/*", null)) {
+            into.writeBytes(episode.copyOf(100_000))
+            server.enqueue(
+                MockResponse.Builder().code(206).apply { if (range != null) addHeader("Content-Range", range) }
+                    .body(okio.Buffer().write(episode.copyOfRange(100_000, 300_000))).build(),
+            )
+
+            val result = http.download(server.url("/episode.mp3").toString(), into, validator = "300000 \"v1\"", maxBytes = 1_000_000)
+
+            assertFalse("$range", result.saved)
+            assertTrue("$range: asked for again the same way, it would be answered the same way", result.startOver)
+            assertArrayEquals("nothing was added", episode.copyOf(100_000), into.readBytes())
         }
+    }
+
+    /** Asked not to, some servers pack the file all the same: those bytes aren't the recording. */
+    @Test
+    fun aFileSentPackedIsNotSavedAsTheFile() = runTest {
+        server.enqueue(audio(ByteArray(5_000) { 31 }).addHeader("Content-Encoding", "gzip").build())
+
+        val result = http.download(server.url("/episode.mp3").toString(), into, maxBytes = 1_000_000)
+
+        assertFalse(result.saved)
+        assertTrue(result.startOver)
+        assertFalse(into.exists())
     }
 
     @Test
@@ -185,6 +222,21 @@ class DownloadTest {
             }
         }
         assertEquals(0, server.requestCount)
+    }
+
+    /** The file is deleted as it arrives (its edition went): the rest isn't fetched into a file nobody can reach. */
+    @Test
+    fun aFileDeletedWhileItArrivesStopsArriving() = runBlocking {
+        // Twenty seconds' worth: a download that carried on would be seen to.
+        server.enqueue(audio().throttleBody(16_384, 1, TimeUnit.SECONDS).build())
+        val download = async(Dispatchers.IO) { runCatching { http.download(server.url("/slow.mp3").toString(), into, maxBytes = 1_000_000) } }
+        withTimeout(30_000) { while (into.length() == 0L) delay(10) }
+
+        assertTrue(into.delete())
+
+        val ended = download.await()
+        assertTrue("it went on to the end: ${ended.getOrNull()?.saved}", ended.exceptionOrNull() is IOException)
+        assertFalse("and nothing brought the file back", into.exists())
     }
 
     /** Stopped work mustn't sit out a slow server: the read blocked on the network ends at once. */

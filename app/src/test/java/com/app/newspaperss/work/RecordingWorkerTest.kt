@@ -16,7 +16,11 @@ import com.app.newspaperss.edition.BuildResult
 import com.app.newspaperss.settings.DownloadRecordings
 import com.app.newspaperss.testutil.TestApp
 import com.app.newspaperss.testutil.idleUntilYielding
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -126,6 +130,31 @@ class RecordingWorkerTest {
         RecordingWorker.enqueue(app, mobileData = false, replace = false)
 
         assertEquals(listOf(first), queued().map { it.id })
+    }
+
+    /** A run under way may be past the edition just made: it isn't stopped, and another goes behind it. */
+    @Test
+    fun askedForWhileARunIsUnderWayAnotherFollowsIt() = runBlocking {
+        makeAnEdition()
+        val first = waiting().single().id
+        val reached = CompletableDeferred<Unit>()
+        val release = CompletableDeferred<Unit>()
+        app.http.beforeResponse = {
+            if (it == episodeAt) {
+                reached.complete(Unit)
+                release.await()
+            }
+        }
+        launch(Dispatchers.IO) { WorkManagerTestInitHelper.getTestDriver(app)!!.setAllConstraintsMet(first) }
+        withTimeout(30_000) { reached.await() }
+
+        RecordingWorker.enqueue(app, mobileData = false, replace = false)
+
+        val states = queued().associate { it.id to it.state }
+        assertEquals("the run under way carries on", WorkInfo.State.RUNNING, states[first])
+        assertEquals("with one waiting for it to end", listOf(WorkInfo.State.BLOCKED), (states - first).values.toList())
+        release.complete(Unit)
+        idleUntilYielding { queued().first { it.id == first }.state == WorkInfo.State.SUCCEEDED }
     }
 
     @Test

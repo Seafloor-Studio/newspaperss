@@ -60,15 +60,22 @@ class DownloadHead(
     val contentType: String?,
     /** The whole file's size, if the server said. */
     val length: Long?,
-    /** Its ETag, else its Last-Modified: what a later request names to be sent only the rest of the same file. */
+    /**
+     * What a later request hands back to be sent only the rest of this same file; null if the
+     * server gave nothing to be sure by. Only an exact name for these bytes and their count will
+     * do: a date, or a name for "much the same file", is shared by versions of an episode that
+     * differ in length (other adverts), and the rest of one would be joined to the start of another.
+     */
     val validator: String?,
 )
 
 /**
- * How [HttpClient.download] ended: [saved] with the whole file written, else why not. Not saved
- * and not [tooLarge] is an error status in [code], or with a 2xx, a file the caller refused.
+ * How [HttpClient.download] ended: [saved] with the whole file written, else why not. With
+ * [startOver] the answer wasn't one to build on (not the rest of the file asked for, or not the
+ * file's own bytes): what arrived before is to be thrown away. Otherwise, not saved and not
+ * [tooLarge] is an error status in [code], or with a 2xx, a file the caller refused.
  */
-class HttpDownload(val code: Int, val saved: Boolean, val tooLarge: Boolean = false)
+class HttpDownload(val code: Int, val saved: Boolean, val tooLarge: Boolean = false, val startOver: Boolean = false)
 
 interface HttpClient {
     /** Fetches [url]; throws IOException on network failure, never on an HTTP error status. */
@@ -103,7 +110,8 @@ interface HttpClient {
      * Writes the file at [url] to [into], never holding it in memory: for files of any size, up to
      * [maxBytes]. [accept] sees what the server said first and can refuse the file before any of
      * it is written. Throws IOException on a network failure or a body cut short, leaving what
-     * arrived in [into]; never on an HTTP error status.
+     * arrived in [into], and when [into] is deleted meanwhile, which stops the transfer; never on
+     * an HTTP error status.
      *
      * With [validator], the [DownloadHead.validator] an earlier, interrupted try was given, only
      * the bytes [into] doesn't have yet are asked for, and only if the file hasn't changed since:
@@ -181,10 +189,11 @@ class OkHttpHttpClient(
     }
 
     override suspend fun download(url: String, into: File, validator: String?, maxBytes: Long, accept: (DownloadHead) -> Boolean): HttpDownload = withContext(Dispatchers.IO) {
-        val have = if (validator != null) into.length() else 0L
+        val resume = validator?.let(::resumeFrom)?.takeIf { into.length() in 1 until it.length }
+        val have = if (resume != null) into.length() else 0L
         // Not gzipped on the way: the rest of a file is asked for by its own bytes.
         val headers = mapOf("Accept-Encoding" to "identity") +
-            if (have > 0) mapOf("Range" to "bytes=$have-", "If-Range" to validator!!) else emptyMap()
+            if (resume != null) mapOf("Range" to "bytes=$have-", "If-Range" to resume.etag) else emptyMap()
         val call = downloadClient.newCall(request(url, headers))
         coroutineScope {
             // A read blocked on the network doesn't see the coroutine cancelled: closing the
@@ -192,7 +201,7 @@ class OkHttpHttpClient(
             // comes before it would have been dispatched isn't missed.
             val watch = launch(start = CoroutineStart.UNDISPATCHED) { try { awaitCancellation() } finally { call.cancel() } }
             try {
-                call.await().use { r -> save(r, call, into, have, maxBytes, accept) }
+                call.await().use { r -> save(r, call, into, resume, maxBytes, accept) }
             } catch (e: IOException) {
                 // The connection closed under a read because the coroutine was cancelled: that, not a network failure.
                 ensureActive()
@@ -203,16 +212,25 @@ class OkHttpHttpClient(
         }
     }
 
-    private suspend fun save(r: Response, call: Call, into: File, have: Long, maxBytes: Long, accept: (DownloadHead) -> Boolean): HttpDownload {
+    private suspend fun save(r: Response, call: Call, into: File, resume: Resume?, maxBytes: Long, accept: (DownloadHead) -> Boolean): HttpDownload {
+        if (!r.isSuccessful) return HttpDownload(r.code, saved = false)
+        // Sent packed though asked not to: saved as it is, it wouldn't play, and its bytes aren't the file's to count or carry on from.
+        val encoding = r.header("Content-Encoding")?.trim()
+        if (!encoding.isNullOrEmpty() && !encoding.equals("identity", ignoreCase = true)) return HttpDownload(r.code, saved = false, startOver = true)
+        val resumed = r.code == 206
+        val have = if (resumed) into.length() else 0L
         val range = r.header("Content-Range")?.let(CONTENT_RANGE::find)
-        val resumed = have > 0 && r.code == 206
-        if (resumed && range?.groupValues?.get(1)?.toLongOrNull() != have) throw IOException("Not the part of the file asked for.")
-        // A part nobody asked for isn't the file.
-        if (!r.isSuccessful || (r.code == 206 && !resumed)) return HttpDownload(r.code, saved = false)
         val length = if (resumed) range?.groupValues?.get(2)?.toLongOrNull() else r.body.contentLength().takeIf { it >= 0 }
+        // A part nobody asked for, from the wrong place, or of a file of another length isn't the rest of this one.
+        if (resumed && (resume == null || range?.groupValues?.get(1)?.toLongOrNull() != have || length != resume.length)) {
+            return HttpDownload(r.code, saved = false, startOver = true)
+        }
         if (length != null && length > maxBytes) return HttpDownload(r.code, saved = false, tooLarge = true)
-        if (!accept(DownloadHead(r.header("Content-Type"), length, r.header("ETag") ?: r.header("Last-Modified")))) return HttpDownload(r.code, saved = false)
-        var written = if (resumed) have else 0L
+        // A weak ETag (W/) names any version that's much the same, which is no promise about its bytes.
+        val etag = if (resumed) resume?.etag else r.header("ETag")?.trim()?.takeIf { it.startsWith("\"") }
+        val validator = if (etag != null && length != null) "$length $etag" else null
+        if (!accept(DownloadHead(r.header("Content-Type"), length, validator))) return HttpDownload(r.code, saved = false)
+        var written = have
         FileOutputStream(into, resumed).use { out ->
             val body = r.body.byteStream()
             val buffer = ByteArray(DOWNLOAD_BUFFER)
@@ -221,6 +239,11 @@ class OkHttpHttpClient(
                 val n = body.read(buffer)
                 if (n < 0) break
                 written += n
+                // Deleted under the download: nobody will read what's written, so no more of it is fetched.
+                if (!into.exists()) {
+                    call.cancel()
+                    throw IOException("The file was deleted while it was being written.")
+                }
                 // A server that gave no size, or the wrong one, is stopped at the limit all the same.
                 if (written > maxBytes) {
                     call.cancel()
@@ -256,8 +279,16 @@ class OkHttpHttpClient(
         private const val DOWNLOAD_BUFFER = 64 * 1024
         private val JSON = "application/json; charset=utf-8".toMediaType()
 
-        // "bytes 100-4195/52235": where the part sent starts, and the whole file's size.
-        private val CONTENT_RANGE = Regex("""bytes (\d+)-\d+/(\d+|\*)""")
+        // "bytes 100-4195/52235": where the part sent starts, and the whole file's size. Some servers space it out.
+        private val CONTENT_RANGE = Regex("""bytes\s+(\d+)\s*-\s*\d+\s*/\s*(\d+|\*)""")
+
+        /** What [DownloadHead.validator] holds: the file's length and its strong ETag. */
+        private class Resume(val length: Long, val etag: String)
+
+        private fun resumeFrom(validator: String): Resume? {
+            val length = validator.substringBefore(' ').toLongOrNull() ?: return null
+            return Resume(length, validator.substringAfter(' ', "").ifEmpty { return null })
+        }
         private val WINDOWS_1252: Charset = Charset.forName("windows-1252")
 
         private val xmlEncoding = Regex("""^\s*<\?xml[^>]*encoding=["']([A-Za-z0-9._-]+)["']""")

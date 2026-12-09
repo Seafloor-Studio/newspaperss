@@ -95,6 +95,19 @@ class RecordingStore(val dir: File) {
     }
 
     /**
+     * Deletes what's arrived of each of [editionId]'s recordings that isn't all here, but for
+     * those at [keep]. Whole recordings stay.
+     */
+    @Synchronized
+    fun dropParts(editionId: Long, keep: Collection<String> = emptyList()) {
+        val kept = keep.map(::hash)
+        val gone = (folder(editionId).listFiles() ?: return).filter { it.extension in UNFINISHED && it.nameWithoutExtension !in kept }
+        if (gone.isEmpty()) return
+        gone.forEach { it.delete() }
+        changed()
+    }
+
+    /**
      * Gives [editionId] the recording of [url] another edition already has, without fetching it
      * again: linked where the phone allows, so it takes no more space, and copied where it
      * doesn't. False if no edition has it.
@@ -184,6 +197,7 @@ class RecordingStore(val dir: File) {
         const val TRIES = "tries"
         const val SKIP = "skip"
         const val REMOVED = "removed"
+        val UNFINISHED = setOf(PART, TAG, TRIES)
 
         fun hash(text: String): String =
             java.security.MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).take(16).joinToString("") { "%02x".format(it) }

@@ -78,6 +78,7 @@ class FakeHttp : HttpClient {
     override suspend fun download(url: String, into: java.io.File, validator: String?, maxBytes: Long, accept: (DownloadHead) -> Boolean): HttpDownload {
         downloads += url
         if (url in unreachable) throw IOException("unreachable")
+        beforeResponse(url)
         val (type, bytes) = files[url] ?: return HttpDownload(404, saved = false)
         if (bytes.size > maxBytes) return HttpDownload(200, saved = false, tooLarge = true)
         if (!accept(DownloadHead(type, bytes.size.toLong(), null))) return HttpDownload(200, saved = false)

@@ -974,16 +974,19 @@ whose Kindle and KOReader answers ask for more on the same page).
     caught up for every edition that still has its book, newest first.
     - Until one is downloaded, or if it can't be, it streams as before.
       Only a whole file is played: a part-fetched one waits under another
-      name and carries on from where it stopped. One that won't play
+      name, and carries on from where it stopped if the server names the
+      file exactly (a strong ETag and a length); otherwise it starts
+      over. One that won't play
       falls back to the stream from where it got, then to the voice.
     - A download is its edition's: it goes when the edition's book goes
       (the newest 14 keep theirs) or the edition is deleted, and not
       before, heard or not. Two editions with the same recording each
       keep it, stored once.
     - Never stops new downloads; the ones already here stay and are
-      still played.
+      still played. Part of one that's no longer wanted is deleted.
     - Not downloaded: an address that isn't on the web, a file over
-      500 MB, something that isn't audio (a sign-in page), one the
+      500 MB, what's plainly not audio (a web page, JSON, XML, a
+      picture, a playlist), one the
       server refuses, or one that failed four times. With under 100 MB
       that would be left free, downloads wait.
     - The section shows the space they take. **Delete all audio** deletes

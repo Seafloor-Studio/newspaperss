@@ -124,15 +124,24 @@ class SettingsViewModel(
 
     fun setDownloadRecordings(which: DownloadRecordings) {
         viewModelScope.launch {
-            store.update { it.copy(downloadRecordings = which) }
-            downloads?.request(changed = true)
+            var changed = false
+            store.update {
+                changed = it.downloadRecordings != which
+                it.copy(downloadRecordings = which)
+            }
+            // The choice it already was, tapped again: asking would start a download under way over.
+            if (changed) downloads?.request(changed = true)
         }
     }
 
     fun setDownloadOnMobileData(on: Boolean) {
         viewModelScope.launch {
-            store.update { it.copy(downloadOnMobileData = on) }
-            downloads?.request(changed = true)
+            var changed = false
+            store.update {
+                changed = it.downloadOnMobileData != on
+                it.copy(downloadOnMobileData = on)
+            }
+            if (changed) downloads?.request(changed = true)
         }
     }
 

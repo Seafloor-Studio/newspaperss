@@ -18,7 +18,11 @@ import com.app.newspaperss.settings.SettingsStore
 import com.app.newspaperss.testutil.DbRule
 import com.app.newspaperss.testutil.TestApp
 import com.app.newspaperss.testutil.TestDataStores
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import mockwebserver3.Dispatcher
 import mockwebserver3.MockResponse
 import mockwebserver3.MockWebServer
@@ -40,6 +44,7 @@ import java.io.File
 import java.io.FileOutputStream
 import java.time.Instant
 import java.time.LocalDate
+import java.util.concurrent.TimeUnit
 
 /**
  * The recordings Listen plays, downloaded for the editions that still have their book, from a
@@ -340,6 +345,7 @@ class RecordingDownloadsTest {
         }
         downloads().run()
         assertEquals("the episode they share is fetched once", 1, asked("/episode.mp3"))
+        assertEquals("and takes its space once", (episode.size + 3 * narration.size).toLong(), store.bytes())
         ids.forEach { assertNotNull(store.file(it, url("/episode.mp3"))) }
 
         // The oldest's book goes as old books do.
@@ -406,11 +412,117 @@ class RecordingDownloadsTest {
         assertNotNull("an edition made since has its own", store.file(later, url("/later.mp3")))
     }
 
+    /** A connection that drops after the first [sent] bytes of the episode, which the server names [etag]. */
+    private fun cutShort(etag: String, sent: Int = episode.size) =
+        audio(episode.copyOf(sent)).addHeader("ETag", etag).onResponseBody(SocketEffect.CloseSocket()).build()
+
+    /**
+     * The second try is answered with the rest of another version of the episode, a different
+     * length under the same name (other adverts): it isn't joined to the start of the first.
+     */
+    @Test
+    fun theRestOfADifferentFileIsNotJoinedToWhatArrived() = runBlocking {
+        val id = edition()
+        val other = ByteArray(260_000) { 9 }
+        answers["/episode.mp3"] = { request ->
+            val range = request.headers["Range"]
+            when {
+                asked("/episode.mp3") == 1 -> cutShort("\"v1\"")
+                range != null -> {
+                    val from = range.removePrefix("bytes=").removeSuffix("-").toInt()
+                    MockResponse.Builder().code(206).addHeader("Content-Range", "bytes $from-${other.size - 1}/${other.size}").addHeader("ETag", "\"v1\"")
+                        .body(okio.Buffer().write(other.copyOfRange(from, other.size))).build()
+                }
+                else -> audio(other).build()
+            }
+        }
+        assertTrue(downloads().run())
+        assertTrue(store.part(id, url("/episode.mp3")).length() > 0)
+
+        assertTrue("worth another try, from its start", downloads().run())
+
+        assertNull(store.file(id, url("/episode.mp3")))
+        assertFalse("what had arrived is thrown away", store.part(id, url("/episode.mp3")).exists())
+        assertFalse(downloads().run())
+        assertNull("all of it is asked for", synchronized(requests) { requests.last() }.headers["Range"])
+        assertArrayEquals(other, store.file(id, url("/episode.mp3"))!!.readBytes())
+    }
+
+    /**
+     * A server whose name for the file is a weak one, or only a date, gives nothing to carry on
+     * by: each try starts over, and counts, so a file that never arrives whole is given up on.
+     */
+    @Test
+    fun aFileThatCantBeCarriedOnIsStartedOverAndGivenUpOnInTheEnd() = runBlocking {
+        val id = edition()
+        // A little more arrives each time, as on a connection that lasts a little longer.
+        answers["/episode.mp3"] = {
+            cutShort("W/\"v1\"", sent = 150_000 + 10_000 * asked("/episode.mp3")).newBuilder().addHeader("Last-Modified", "Wed, 21 Oct 2026 07:28:00 GMT").build()
+        }
+
+        val again = (1..RecordingDownloads.MAX_TRIES + 1).map { downloads().run() }
+
+        assertEquals(List(RecordingDownloads.MAX_TRIES) { true } + false, again)
+        assertEquals(RecordingDownloads.MAX_TRIES, asked("/episode.mp3"))
+        synchronized(requests) { requests.forEach { assertNull("never asked for the rest of it", it.headers["Range"]) } }
+        assertEquals("failed ${RecordingDownloads.MAX_TRIES} times", store.skipped(id, url("/episode.mp3")))
+        assertEquals(narration.size.toLong(), store.bytes())
+    }
+
+    /** Deleted by hand while an episode arrives: the rest of it isn't fetched into a file that's gone. */
+    @Test
+    fun deletingThemAllStopsTheOneArriving() = runBlocking {
+        val id = edition()
+        // Twelve seconds' worth: a download that carried on to its end would be seen to.
+        answers["/episode.mp3"] = { audio(episode).throttleBody(16_384, 1, TimeUnit.SECONDS).build() }
+        val downloads = downloads()
+        val run = async(Dispatchers.IO) { downloads.run() }
+        withTimeout(30_000) { while (store.part(id, url("/episode.mp3")).length() == 0L) delay(10) }
+
+        downloads.deleteAll()
+
+        assertFalse("nothing to try again", run.await())
+        assertEquals(0L, store.bytes())
+        assertFalse(store.has(id))
+        val log = synchronized(logged) { logged.toList() }
+        assertTrue("$log", log.any { "stopped" in it })
+        assertTrue("it was fetched to its end: $log", log.none { "arrived after" in it })
+    }
+
+    /** Half an episode no longer wanted would take its space for as long as its edition is kept. */
+    @Test
+    fun whatHadArrivedOfARecordingNoLongerWantedGoes() = runBlocking {
+        val id = edition()
+        answers["/episode.mp3"] = { cutShort("\"v1\"") }
+        assertTrue(downloads().run())
+        assertTrue(store.bytes() > narration.size)
+
+        choose(DownloadRecordings.REPLACING)
+        downloads().run()
+
+        assertEquals("only the narration, whole", listOf("audio"), kinds(id))
+        assertEquals(narration.size.toLong(), store.bytes())
+
+        // And when the reader turns downloading off with one part way.
+        choose(DownloadRecordings.ALL)
+        assertTrue(downloads().run())
+        assertTrue(store.bytes() > narration.size)
+        choose(DownloadRecordings.NEVER)
+
+        downloads().request(changed = true)
+
+        assertEquals("what's whole stays, to be played", listOf("audio"), kinds(id))
+    }
+
     @Test
     fun whatAServerCallsAudio() {
-        listOf(null, "", "audio/mpeg", "audio/mp4; codecs=mp4a", "AUDIO/X-M4A", "video/mp4", "application/octet-stream", "binary/octet-stream", "application/ogg")
-            .forEach { assertTrue("$it", RecordingDownloads.isAudio(it)) }
-        listOf("text/html", "text/html; charset=utf-8", "application/json", "image/png", "application/xml", "application/rss+xml", "audio/x-mpegurl", "application/vnd.apple.mpegurl")
-            .forEach { assertFalse(it, RecordingDownloads.isAudio(it)) }
+        listOf(
+            null, "", "audio/mpeg", "audio/mp4; codecs=mp4a", "AUDIO/X-M4A", "video/mp4", "application/octet-stream", "binary/octet-stream", "application/ogg",
+            "application/binary", "application/force-download", "application/x-download", "application/mp3", "text/plain",
+        ).forEach { assertTrue("$it", RecordingDownloads.isAudio(it)) }
+        listOf(
+            "text/html", "text/html; charset=utf-8", "application/xhtml+xml", "application/json", "application/problem+json", "image/png", "application/xml", "text/xml",
+            "application/rss+xml", "audio/x-mpegurl", "application/vnd.apple.mpegurl", "audio/x-scpls",
+        ).forEach { assertFalse(it, RecordingDownloads.isAudio(it)) }
     }
 }

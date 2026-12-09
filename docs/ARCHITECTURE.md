@@ -449,7 +449,8 @@ flowchart LR
   what `Readings.recordings` says Listen would play for each edition with
   a book, with `HttpClient.download` (the app's client and its rule that
   only the web is fetched; a size cap, a look at the content type, and
-  `Range` with `If-Range` to carry on a part). `RecordingStore` keeps the
+  `Range` with `If-Range` to carry on a part, by a strong ETag and the
+  file's length only; it stops if its file is deleted). `RecordingStore` keeps the
   files by edition: a `.part` becomes `.audio` only when whole, and only
   while the edition's folder exists, so a delete during a download leaves
   nothing behind. An edition that needs an address another already has

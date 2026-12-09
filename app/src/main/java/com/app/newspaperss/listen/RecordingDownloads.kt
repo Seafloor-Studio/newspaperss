@@ -48,13 +48,21 @@ class RecordingDownloads(
     /**
      * Asks for the downloads: after an edition is made, or with [changed] after the reader changed
      * how they're downloaded, which takes the place of a run waiting under the old choice. Set to
-     * Never, a run waiting or under way is stopped; what's downloaded stays, and is still played.
+     * Never, a run waiting or under way is stopped; what's downloaded whole stays, and is still
+     * played, and what had only part arrived goes.
      */
     suspend fun request(changed: Boolean = false) {
         val s = settings.current()
         // Off the main thread: queueing looks at the work already there.
-        withContext(Dispatchers.IO) { if (s.downloadRecordings == DownloadRecordings.NEVER) cancel() else schedule(s.downloadOnMobileData, changed) }
+        withContext(Dispatchers.IO) {
+            if (s.downloadRecordings != DownloadRecordings.NEVER) return@withContext schedule(s.downloadOnMobileData, changed)
+            cancel()
+            // Once the run under way has stopped, or it would write one again.
+            running.withLock { dropParts() }
+        }
     }
+
+    private fun dropParts() = store.editions().forEach { store.dropParts(it) }
 
     /**
      * Downloads what's wanted and not here yet. True if something failed in a way worth another
@@ -67,12 +75,17 @@ class RecordingDownloads(
             // Left behind by an app that died between an edition's book going and its downloads.
             store.editions().filter { id -> withBooks.none { it.id == id } }.forEach(store::delete)
             val mode = settings.current().downloadRecordings
-            if (mode == DownloadRecordings.NEVER) return@withContext false
+            if (mode == DownloadRecordings.NEVER) {
+                dropParts()
+                return@withContext false
+            }
             val removedThrough = store.removedThrough()
             var again = false
             for (edition in withBooks) {
                 if (edition.id <= removedThrough) continue
-                val wanted = wanted(edition.id).filter { mode == DownloadRecordings.ALL || !it.atTheEnd }.map { it.url }.distinct()
+                val wanted = (wanted(edition.id) ?: continue).filter { mode == DownloadRecordings.ALL || !it.atTheEnd }.map { it.url }.distinct()
+                // Part of a recording no longer wanted would sit here, taking space, as long as its edition does.
+                store.dropParts(edition.id, keep = wanted)
                 for (url in wanted) {
                     ensureActive()
                     if (fetch(edition.id, url) == Fetched.TRY_AGAIN) again = true
@@ -82,16 +95,16 @@ class RecordingDownloads(
         }
     }
 
-    /** The recordings Listen would play for [editionId] if it opened it now; none if they can't be found. */
-    private suspend fun wanted(editionId: Long): List<Reading> = try {
+    /** The recordings Listen would play for [editionId] if it opened it now; null if they can't be found. */
+    private suspend fun wanted(editionId: Long): List<Reading>? = try {
         // Its own Readings: Listen's has the edition being heard, which may be another.
         val readings = Readings(db, choices = { settings.current().recordings })
-        ListenBook.open(editions, editionId, readings)?.use { readings.recordings(editionId) }.orEmpty()
+        ListenBook.open(editions, editionId, readings)?.use { readings.recordings(editionId) }
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {
         log("Downloads: edition $editionId's recordings couldn't be found (${e.javaClass.simpleName})")
-        emptyList()
+        null
     }
 
     private enum class Fetched { SETTLED, TRY_AGAIN }
@@ -137,8 +150,9 @@ class RecordingDownloads(
                 result.tooLarge && limit < maxBytes -> noRoom(editionId, url, tries, name)
                 result.tooLarge -> skip(editionId, url, "over ${maxBytes / 1_000_000} MB", name)
                 refused != null -> skip(editionId, url, "not audio ($refused)", name)
-                // Asked for more of the file than the server has: from its start, next time.
-                result.code == 416 -> {
+                // Asked for more of the file than the server has, or answered with something that isn't
+                // the rest of it: asked the same way it would be answered the same way, so from its start next time.
+                result.code == 416 || result.startOver -> {
                     store.setValidator(editionId, url, null)
                     part.delete()
                     Fetched.TRY_AGAIN
@@ -208,15 +222,16 @@ class RecordingDownloads(
 
         /**
          * Whether a file the server calls [contentType] may be a recording. Hosts are loose about
-         * it (MP3s as octet-stream, M4As as video/mp4), so only what's plainly something else is
-         * refused: a web page where the file was, a sign-in, a picture. A playlist isn't the
-         * audio either: it names files that would still be fetched as it plays.
+         * it (MP3s as octet-stream, force-download, even text/plain), so only what's plainly
+         * something else is refused: a web page where the file was, a sign-in, an API's or a
+         * feed's answer, a picture. A playlist isn't the audio either: it names files that would
+         * still be fetched as it plays.
          */
         internal fun isAudio(contentType: String?): Boolean {
-            val type = contentType?.substringBefore(';')?.trim()?.lowercase()
-            if (type.isNullOrEmpty()) return true
-            if ("mpegurl" in type || type.endsWith("+xml")) return false
-            return type.startsWith("audio/") || type.startsWith("video/") || type in setOf("application/octet-stream", "binary/octet-stream", "application/ogg", "application/mp4")
+            val type = contentType?.substringBefore(';')?.trim()?.lowercase().orEmpty()
+            return type != "text/html" && !type.startsWith("image/") && NOT_AUDIO.none { it in type }
         }
+
+        private val NOT_AUDIO = listOf("xml", "json", "mpegurl", "scpls")
     }
 }

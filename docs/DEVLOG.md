@@ -23,13 +23,19 @@ caught, and what got in the way. Newest first. Times are Pacific.
 - **Built:**
   - Once an edition is made, the recordings Listen would play for it are downloaded: those that play in an article's place and the episodes after the edition. On Wi-Fi unless **Download over mobile data** is on. Editions that already have their book are caught up, newest first, on every run.
   - Settings › Listening › **Download recordings**: All (the default), Only those that replace an article, Never. Never stops new downloads and leaves the ones here, still played.
-  - Listen plays the file when it's whole and streams until then. A part-fetched file has another name and is never played; it carries on from where it stopped if the server gave it a tag or a date to check against, and starts over if not.
+  - Listen plays the file when it's whole and streams until then. A part-fetched file has another name and is never played; it carries on from where it stopped if the server gave the file an exact name (a strong ETag) and a length, and starts over if not.
   - A download goes with its edition's book, or with the edition, and no sooner. Two editions with one recording share the bytes (a hard link) and each keeps its own name for them.
   - **Delete all audio** deletes downloads too and gives both sizes. Without the natural voice the button is on Listening, as **Delete downloaded recordings**. What's deleted isn't fetched again; later editions' are.
-  - Not fetched: addresses that aren't on the web, files over 500 MB, anything that isn't audio, a refusal from the server, and a recording that got nowhere four times. Downloads wait while they'd leave under 100 MB free.
+  - Not fetched: addresses that aren't on the web, files over 500 MB, what's plainly not audio (a web page, JSON, XML, a picture, a playlist), a refusal from the server, and a recording that got nowhere four times. Downloads wait while they'd leave under 100 MB free.
   - The audio log says what each run fetched, skipped and why, without an address's query (it can carry a subscriber's token).
+  - Review fixes:
+    - The rest of a file was joined to what had arrived whenever it started at the right byte. Hosts that stitch adverts in serve versions of different lengths under one date or weak ETag, so two could be spliced. Now only a strong ETag is carried on by, the length is remembered with it, and an answer that isn't the rest of that file (another length, another place, no range given, or packed with gzip) throws the part away and starts over. A try that can't be carried on counts towards the four.
+    - Deleting (all audio, an edition, a pruned book) only unlinked the file being written, and the download went on to its end into nothing. The transfer now stops when its file is gone.
+    - Part of a recording no longer wanted (the choice narrowed, a kind unticked, Never) stayed for the edition's life, counted in the space. A run removes them, and so does choosing Never; whole ones stay.
+    - `application/force-download`, `application/mp3`, `text/plain` and the like were refused for good. Only what's plainly not audio is refused now.
+    - Tapping the choice already selected restarted a download under way. Only a real change asks now.
 - **Decided where the brief left room:** files are kept per edition, not per address, so pruning one edition can't take another's; a download that fails to play falls back to the stream, then the voice; a part-fetched file counts in the space shown; Remove Kokoro leaves downloads alone; catch-up happens on the worker's runs, not at app start.
-- **Not done:** no progress shown while one downloads; no per-edition delete for downloads.
+- **Not done:** no progress shown while one downloads; no per-edition delete for downloads. A try stopped by Android or by a change of setting still counts as one of the four unless it left more to carry on from: telling those stops from a file that never finishes needs the worker's stop reason.
 - **Tested:** `DownloadTest` (the client against MockWebServer: redirects, resuming, cut-short bodies, the cap, non-web addresses, cancelling), `RecordingDownloadsTest` (a real database and store), `DownloadedRecordingTest` (Listen's speaker picks the file or the stream), `RecordingWorkerTest` (an edition built end to end queues the work with the right network), `DownloadSettingsTest` and four screenshots. Playing a file with ExoPlayer, and the Wi-Fi constraint itself, are a phone's to show.
 
 ### The natural voice doesn't make a page its recording plays instead of

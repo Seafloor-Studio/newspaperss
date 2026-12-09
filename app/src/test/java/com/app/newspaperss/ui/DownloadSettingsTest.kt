@@ -126,6 +126,8 @@ class DownloadSettingsTest {
         compose.onNodeWithText("All").assertIsSelected()
         compose.onNodeWithText("Download over mobile data").performScrollTo().assertIsOff().assertIsEnabled().assertHeightIsAtLeast(48.dp)
         waitFor("Off, they wait for Wi-Fi.")
+        // The choice it already is: nothing to ask for, and a download under way isn't started over.
+        compose.onNodeWithText("All").performClick()
 
         compose.onNodeWithText("Only those that replace an article").performScrollTo().assertHeightIsAtLeast(48.dp).performClick()
         compose.idleUntil { settings().downloadRecordings == DownloadRecordings.REPLACING }
