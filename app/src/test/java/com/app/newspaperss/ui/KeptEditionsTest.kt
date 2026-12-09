@@ -22,6 +22,8 @@ import com.app.newspaperss.testutil.idleUntil
 import com.app.newspaperss.ui.settings.SettingsPage
 import com.app.newspaperss.ui.settings.SettingsPageScreen
 import com.app.newspaperss.ui.settings.SettingsViewModel
+import androidx.lifecycle.viewModelScope
+import kotlinx.coroutines.cancel
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -105,6 +107,17 @@ class KeptEditionsTest {
         val day1 = runBlocking { container.editions.byId(ids.getValue(1)) }!!
         assertEquals("it stays in the list", EditionStatus.DELIVERED, day1.status)
         assertNull(day1.fileName)
+    }
+
+    @Test
+    fun leavingSettingsRightAfterConfirmingStillRemovesThem() {
+        editions(sent = 10)
+
+        vm.setKeepEditions(7)
+        vm.viewModelScope.cancel()
+
+        compose.idleUntil { kept() == 7 }
+        compose.idleUntil { books() == listOf(0) + (4..10) }
     }
 
     @Test

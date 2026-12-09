@@ -1181,8 +1181,12 @@ interface EditionDao {
     @Query("SELECT * FROM editions WHERE fileName IS NOT NULL ORDER BY createdAt DESC")
     suspend fun withFiles(): List<EditionEntity>
 
-    @Query("UPDATE editions SET fileName = NULL WHERE id = :id")
-    suspend fun clearFile(id: Long)
+    /**
+     * Lets go of an edition's book, unless it's ready or being made by now: one marked as not
+     * sent since it was listed is ready again, and needs its book to be sent. The count says which.
+     */
+    @Query("UPDATE editions SET fileName = NULL WHERE id = :id AND status NOT IN ('READY', 'BUILDING')")
+    suspend fun clearFile(id: Long): Int
 
     @Query("DELETE FROM edition_articles WHERE editionId = :editionId")
     suspend fun deleteArticles(editionId: Long)

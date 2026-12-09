@@ -390,8 +390,10 @@ class EditionRepository(
      */
     suspend fun pruneFiles(keep: Int) {
         for (edition in beyond(keep)) {
+            // The row first: once it has no book, nothing can make the edition ready to send again
+            // on the strength of a file that is about to go.
+            if (db.editions().clearFile(edition.id) == 0) continue
             edition.fileName?.let { File(editionsDir, it).delete() }
-            db.editions().clearFile(edition.id)
             onFileGone(edition.id)
         }
     }
