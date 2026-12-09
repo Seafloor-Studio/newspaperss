@@ -222,6 +222,14 @@ class Readings(
         l.passedOver.filter { l.outcomes[it] == Outcome.PlaysWith(page) }
     }.orEmpty()
 
+    /**
+     * Every recording Listen plays for [editionId]: those in an article's place, in book order,
+     * then the episodes after its end. Null unless [load] has read the edition.
+     */
+    fun recordings(editionId: Long): List<Reading>? = loaded?.takeIf { it.editionId == editionId }?.let { l ->
+        l.readings.toSortedMap().values + l.ending.map { it.reading }
+    }
+
     /** The episodes that play after [editionId]'s closing page, in book order. */
     fun ending(editionId: Long): List<EndEpisode> = loaded?.takeIf { it.editionId == editionId }?.ending.orEmpty()
 

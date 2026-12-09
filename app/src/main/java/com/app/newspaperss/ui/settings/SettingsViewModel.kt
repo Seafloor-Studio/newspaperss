@@ -6,11 +6,13 @@ import com.app.newspaperss.core.edition.Ordering
 import com.app.newspaperss.data.TtrssStatus
 import com.app.newspaperss.listen.KokoroState
 import com.app.newspaperss.listen.PodcastSetup
+import com.app.newspaperss.listen.RecordingDownloads
 import com.app.newspaperss.settings.DeliveryMethod
 import com.app.newspaperss.settings.KeptEditions
 import com.app.newspaperss.settings.ListenVoice
 import com.app.newspaperss.settings.PodcastVoice
 import com.app.newspaperss.settings.Device
+import com.app.newspaperss.settings.DownloadRecordings
 import com.app.newspaperss.settings.PreviewTextSize
 import com.app.newspaperss.settings.Recordings
 import com.app.newspaperss.settings.Settings
@@ -38,6 +40,8 @@ class SettingsViewModel(
     private val hear: (text: String, speed: Float) -> Unit = { _, _ -> },
     /** The podcast's voice; null hides the podcast, as release builds do until it's been tried on a real phone. */
     val podcast: PodcastSetup? = null,
+    /** Downloading the recordings Listen plays; null where it plays none, as in release builds. */
+    private val downloads: RecordingDownloads? = null,
     /** How many editions would lose their files if only the newest [keep] kept theirs. */
     private val losingFiles: suspend (keep: Int) -> Int = { 0 },
     /** Clears out the files of all but the newest [keep] editions now, on work that outlives this screen. */
@@ -111,7 +115,38 @@ class SettingsViewModel(
     }
 
     fun setRecordings(change: (Recordings) -> Recordings) {
-        viewModelScope.launch { store.update { it.copy(recordings = change(it.recordings)) } }
+        viewModelScope.launch {
+            store.update { it.copy(recordings = change(it.recordings)) }
+            // A kind ticked has recordings to download that weren't wanted before.
+            downloads?.request()
+        }
+    }
+
+    fun setDownloadRecordings(which: DownloadRecordings) {
+        viewModelScope.launch {
+            // To the end though Settings is left meanwhile: Never stops the work first, then clears
+            // out what had part arrived, and stopped half way that would wait for the next edition.
+            withContext(NonCancellable) {
+                var changed = false
+                store.update {
+                    changed = it.downloadRecordings != which
+                    it.copy(downloadRecordings = which)
+                }
+                // The choice it already was, tapped again: asking would start a download under way over.
+                if (changed) downloads?.request(changed = true)
+            }
+        }
+    }
+
+    fun setDownloadOnMobileData(on: Boolean) {
+        viewModelScope.launch {
+            var changed = false
+            store.update {
+                changed = it.downloadOnMobileData != on
+                it.copy(downloadOnMobileData = on)
+            }
+            if (changed) downloads?.request(changed = true)
+        }
     }
 
     fun listenLive() {
@@ -141,8 +176,15 @@ class SettingsViewModel(
     /** The space podcasts take, in bytes; null without the podcast. */
     val podcastBytes: StateFlow<Long?> = (podcast?.podcastBytes ?: flowOf(null)).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    fun deletePodcasts() {
-        viewModelScope.launch { podcast?.deletePodcasts() }
+    /** The space downloaded recordings take, in bytes; null without them. */
+    val recordingBytes: StateFlow<Long?> = (downloads?.bytes ?: flowOf(null)).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** Deletes the audio made in the natural voice and the recordings downloaded. */
+    fun deleteAudio() {
+        viewModelScope.launch {
+            podcast?.deletePodcasts()
+            downloads?.deleteAll()
+        }
     }
 
     fun removeKokoro() {

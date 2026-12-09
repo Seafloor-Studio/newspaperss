@@ -87,6 +87,22 @@ class SettingsStoreTest {
         assertEquals(7, SettingsStore(stores.preferences("restored")).current().keepEditions)
     }
 
+    /** All of them, on Wi-Fi only, until the reader says otherwise; a choice this version doesn't know is the default. */
+    @Test
+    fun howRecordingsAreDownloadedIsKept() = runTest {
+        assertEquals(DownloadRecordings.ALL, store.current().downloadRecordings)
+        assertFalse(store.current().downloadOnMobileData)
+
+        store.update { it.copy(downloadRecordings = DownloadRecordings.REPLACING, downloadOnMobileData = true) }
+        assertEquals(DownloadRecordings.REPLACING, store.current().downloadRecordings)
+        assertTrue(store.current().downloadOnMobileData)
+        store.update { it.copy(downloadRecordings = DownloadRecordings.NEVER) }
+        assertEquals(DownloadRecordings.NEVER, store.current().downloadRecordings)
+
+        dataStore.edit { it[stringPreferencesKey("listen_download_recordings")] = "ONLY_STARRED" }
+        assertEquals(DownloadRecordings.ALL, store.current().downloadRecordings)
+    }
+
     /** An episode notes choice survives, and the old on/off switch for episodes at the end carries over. */
     @Test
     fun theNotesEpisodeChoiceIsKeptAndTheOldSwitchCarriesOver() = runTest {

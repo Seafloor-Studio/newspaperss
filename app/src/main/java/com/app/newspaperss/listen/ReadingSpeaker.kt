@@ -4,6 +4,8 @@ import android.content.Context
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import android.net.Uri
+import java.io.File
 import java.util.Locale
 
 /**
@@ -36,7 +38,7 @@ class StoredReadingChoices(context: Context) : ReadingChoices {
  * Listen's voice, with an article's recording in its place where it has one ([Reading]): the voice
  * reads the article's heading, says what's coming ("Now its recorded reading, 12 minutes.", or for
  * a transcript "Now the episode itself, 1 hour 27 minutes."), and
- * the recording plays the rest. The reader can turn an article back to the voice
+ * the recording plays the rest, from its download if it has one and else from the web. The reader can turn an article back to the voice
  * ([setVoiceInstead]), and a recording that won't play hands back to the voice from where it got.
  *
  * Playing a recording, it reports each line's start as the recording reaches its share of the
@@ -53,6 +55,8 @@ class ReadingSpeaker(
     private val log: (String) -> Unit = {},
     /** Said after the title of a page read by the voice, once (see [Readings.preludeAt]). */
     private val preludeAt: (editionId: Long, page: Int) -> Readings.Prelude? = { _, _ -> null },
+    /** An edition's recording on the phone, once all of it is downloaded ([RecordingStore.file]): played rather than streamed. */
+    private val downloaded: (editionId: Long, url: String) -> File? = { _, _ -> null },
 ) : Speaker {
     override var listener: Speaker.Listener? = null
 
@@ -103,6 +107,11 @@ class ReadingSpeaker(
     private val lengths = mutableMapOf<String, Long>()
     /** A share of the recording to seek to once its length is known: asked for before it was. */
     private var seekWhenKnown: Double? = null
+
+    /** Where the recording playing comes from: its address, or its download's. Places and lengths are kept by its address either way. */
+    private var source: String? = null
+    /** Downloads that wouldn't play: streamed from then on, where the same file may yet play. */
+    private val unplayable = mutableSetOf<File>()
 
     /** What's playing: the line it started from, and the last line reported. */
     private var playing: LineId? = null
@@ -302,8 +311,10 @@ class ReadingSpeaker(
         val ms = resume ?: total?.let { (share * it).toLong() } ?: 0L
         seekWhenKnown = share.takeIf { resume == null && total == null && it > 0 }
         atMs = ms
-        log("Reading: edition ${from.editionId} page ${from.page} from line ${from.line}: ${forLog(reading.url)} at ${ms / 1000}s, speed ${"%.1f".format(Locale.ROOT, rate)}")
-        audio.play(reading.url, ms, rate)
+        val file = downloaded(from.editionId, reading.url)?.takeIf { it !in unplayable }
+        source = file?.let { Uri.fromFile(it).toString() } ?: reading.url
+        log("Reading: edition ${from.editionId} page ${from.page} from line ${from.line}: ${forLog(reading.url)}${if (file != null) ", downloaded," else ""} at ${ms / 1000}s, speed ${"%.1f".format(Locale.ROOT, rate)}")
+        audio.play(source!!, ms, rate)
     }
 
     /** Reports every line the recording has reached, [ms] into it. */
@@ -315,7 +326,7 @@ class ReadingSpeaker(
             if (durationMs <= 0) return
             seekWhenKnown = null
             atMs = (share * durationMs).toLong()
-            audio.play(reading.url, atMs, rate)
+            audio.play(source ?: reading.url, atMs, rate)
             return
         }
         atMs = ms
@@ -345,6 +356,15 @@ class ReadingSpeaker(
     /** The recording won't play (no connection, gone): the voice reads on from where it got to, and keeps this article. */
     private fun failedToPlay(code: String) {
         val at = playing ?: return
+        val url = reading?.url
+        if (url != null && source != url) {
+            // The download, not the recording: what the server sent may not have been it. From the web, from where it got.
+            downloaded(at.editionId, url)?.let { unplayable += it }
+            log("Reading: ${forLog(url)}'s download failed ($code); from the web instead")
+            source = url
+            audio.play(url, atMs, rate)
+            return
+        }
         if (reading?.atTheEnd == true) {
             log("Reading: ${forLog(reading?.url)} failed ($code); an episode after the edition, so on to the next page")
             stopRecording()

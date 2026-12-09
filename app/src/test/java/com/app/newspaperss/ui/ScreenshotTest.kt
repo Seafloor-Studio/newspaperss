@@ -105,6 +105,9 @@ import com.app.newspaperss.listen.PodcastLog
 import com.app.newspaperss.listen.PodcastSetup
 import com.app.newspaperss.listen.PodcastSpeaker
 import com.app.newspaperss.listen.PodcastStore
+import com.app.newspaperss.listen.RecordingDownloads
+import com.app.newspaperss.listen.RecordingStore
+import com.app.newspaperss.settings.DownloadRecordings
 import com.app.newspaperss.listen.Podcasts
 import com.app.newspaperss.listen.StoredListenProgress
 import com.app.newspaperss.testutil.FakeSpeaker
@@ -1780,6 +1783,49 @@ class ScreenshotTest {
         shoot("07o2-settings-listening-recordings-off", ready = { vm.settings.value != null }) { SettingsPageScreen(vm, SettingsPage.LISTENING, onBack = {}) }
     }
 
+    /** Two editions' recordings downloaded, 148 MB between them. */
+    private fun downloadedRecordings(): RecordingDownloads {
+        val recordings = RecordingStore(tmp.newFolder())
+        listOf(7L to 96_000_000, 8L to 52_000_000).forEach { (edition, bytes) ->
+            val url = "https://example.com/audio/$edition.mp3"
+            runBlocking { recordings.open(edition) { true } }
+            // Its size without its bytes: nothing reads them here.
+            java.io.RandomAccessFile(recordings.part(edition, url), "rw").use { it.setLength(bytes.toLong()) }
+            recordings.keep(edition, url)
+        }
+        return RecordingDownloads(EditionRepository(db, tmp.newFolder(), clock), db, FakeHttp(), recordings, store, schedule = { _, _ -> }, cancel = {})
+    }
+
+    /** Download recordings, with what's downloaded and its delete button: no natural voice, so they're here. */
+    @Test
+    fun settingsListeningDownloads() {
+        installVoice(ApplicationProvider.getApplicationContext())
+        val vm = SettingsViewModel(store, downloads = downloadedRecordings()) {}
+        shoot("07o4-settings-listening-downloads", ready = { vm.settings.value != null && vm.recordingBytes.value != null }, act = {
+            compose.onNodeWithText("Delete downloaded recordings").performScrollTo()
+        }) { SettingsPageScreen(vm, SettingsPage.LISTENING, onBack = {}) }
+    }
+
+    /** Set to Never: mobile data has nothing to decide, and what's downloaded stays. */
+    @Test
+    fun settingsListeningDownloadsNever() {
+        installVoice(ApplicationProvider.getApplicationContext())
+        runBlocking { store.update { it.copy(downloadRecordings = DownloadRecordings.NEVER) } }
+        val vm = SettingsViewModel(store, downloads = downloadedRecordings()) {}
+        shoot("07o5-settings-listening-downloads-never", ready = { vm.settings.value != null && vm.recordingBytes.value != null }, act = {
+            compose.onNodeWithText("Delete downloaded recordings").performScrollTo()
+        }) { SettingsPageScreen(vm, SettingsPage.LISTENING, onBack = {}) }
+    }
+
+    @Test
+    fun settingsListeningDeleteDownloads() {
+        installVoice(ApplicationProvider.getApplicationContext())
+        val vm = SettingsViewModel(store, downloads = downloadedRecordings()) {}
+        shoot("07o6-settings-listening-delete-downloads", ready = { vm.settings.value != null && vm.recordingBytes.value != null }, act = {
+            compose.onNodeWithText("Delete downloaded recordings").performScrollTo().performClick()
+        }, dialog = true) { SettingsPageScreen(vm, SettingsPage.LISTENING, onBack = {}) }
+    }
+
     /** Kokoro with its real download's size, which Settings shows. */
     private fun shownKokoro(installed: Boolean) = kokoroInstall(tmp.newFolder(), installed, size = 384_077_374L, sha1 = "0".repeat(40))
 
@@ -1791,6 +1837,7 @@ class ScreenshotTest {
         install: KokoroInstall = shownKokoro(installed = pace != null),
         log: PodcastLog = PodcastLog(null),
         podcasts: PodcastStore = PodcastStore(tmp.newFolder()),
+        downloads: RecordingDownloads? = null,
     ): SettingsViewModel {
         installVoice(ApplicationProvider.getApplicationContext())
         runBlocking { store.update { it.copy(podcastPace = pace, listenVoice = if (inUse) ListenVoice.PODCAST else ListenVoice.PHONE) } }
@@ -1799,7 +1846,7 @@ class ScreenshotTest {
             podcasts = Podcasts(podcasts, store, install) {},
             log = log,
         )
-        return SettingsViewModel(store, podcast = setup) {}
+        return SettingsViewModel(store, podcast = setup, downloads = downloads) {}
     }
 
     @Test
@@ -1831,13 +1878,13 @@ class ScreenshotTest {
     }
 
     /** Two editions' podcasts made, 38 MB between them. */
-    private fun podcastInUse(): SettingsViewModel {
+    private fun podcastInUse(downloads: RecordingDownloads? = null): SettingsViewModel {
         val made = PodcastStore(tmp.newFolder())
         listOf(7L, 8L).forEach { id ->
             made.want(id, PodcastVoice.HEART)
             made.keep(id, made.asked(id), 0, 0, made.scratch(id, 0, 0).apply { writeBytes(ByteArray(19_000_000)) }, listOf(0.0))
         }
-        return podcastSettings(pace = 1.2f, inUse = true, podcasts = made)
+        return podcastSettings(pace = 1.2f, inUse = true, podcasts = made, downloads = downloads)
     }
 
     @Test
@@ -1851,6 +1898,15 @@ class ScreenshotTest {
     fun settingsPodcastVoicesAndAudio() {
         val vm = podcastInUse()
         shoot("07s2-settings-voices-and-audio", ready = { vm.kokoro.value is KokoroState.Ready && vm.podcastBytes.value != null }) { NaturalVoiceScreen(vm, onBack = {}) }
+    }
+
+    /** Voices and audio with recordings downloaded too: Delete all audio counts both. */
+    @Test
+    fun settingsPodcastVoicesAndAudioWithDownloads() {
+        val vm = podcastInUse(downloadedRecordings())
+        shoot("07s3-settings-voices-and-audio-downloads", ready = { vm.kokoro.value is KokoroState.Ready && vm.podcastBytes.value != null && vm.recordingBytes.value != null }) {
+            NaturalVoiceScreen(vm, onBack = {})
+        }
     }
 
     @Test

@@ -911,7 +911,8 @@ whose Kindle and KOReader answers ask for more on the same page).
     or its own audio when that's within a quarter of its text read aloud
     (an hour's episode isn't a reading of ten minutes' text). The voice
     reads the source, title and author, says "Now its recorded reading,
-    12 minutes.", and the recording plays the rest, streamed. Sentences are
+    12 minutes.", and the recording plays the rest: from the phone once
+    it's downloaded (see below), streamed until then. Sentences are
     tinted as it reaches about their share of it, and a tap plays from about
     there. A pause, a call or a speed change plays on from where it got;
     ↶ goes back to the sentence's start. Above the page: "Playing its recorded reading · 12 min" with
@@ -962,8 +963,37 @@ whose Kindle and KOReader answers ask for more on the same page).
     for today", each on a page of its own, in book order. The first starts
     with "After the edition, 2 episodes." (the closing page sounds like the
     end). The voice reads the show and the episode's title, says "Now the
-    episode itself, 38 minutes.", and the episode plays, streamed. An
+    episode itself, 38 minutes.", and the episode plays. An
     episode a transcript already plays in its place isn't played again.
+  - **Recordings are downloaded** (debug builds) once an edition is made,
+    so Listen needs no connection: the ones Listen would play for it, by
+    the settings above. Settings › Listening has **Download recordings**:
+    **All** (the default), **Only those that replace an article**
+    (not the episodes after the edition) or **Never**; and **Download over
+    mobile data**, off by default, so they wait for Wi-Fi. A change is
+    caught up for every edition that still has its book, newest first.
+    - Until one is downloaded, or if it can't be, it streams as before.
+      Only a whole file is played: a part-fetched one waits under another
+      name, and carries on from where it stopped if the server names the
+      file exactly (a strong ETag and a length); otherwise it starts
+      over. One that won't play
+      falls back to the stream from where it got, then to the voice.
+    - A download is its edition's: it goes when the edition's book goes
+      (the newest 14 keep theirs) or the edition is deleted, and not
+      before, heard or not. Two editions with the same recording each
+      keep it, stored once.
+    - Never stops new downloads; the ones already here stay and are
+      still played. Part of one that's no longer wanted is deleted.
+    - Not downloaded: an address that isn't on the web, a file over
+      500 MB, what's plainly not audio (a web page, JSON, XML, a
+      picture, a playlist), one the
+      server refuses, or one that failed four times. With under 100 MB
+      that would be left free, downloads wait.
+    - The section shows the space they take. **Delete all audio** deletes
+      them along with the natural voice's audio, and its line gives both
+      sizes; without the natural voice it's on Listening itself as
+      **Delete downloaded recordings**. Deleted ones aren't downloaded
+      again (they stream); later editions' are.
   - **In the natural voice**, what's said around a recording (its heading,
     "Now the episode itself…", "After the edition…") isn't a line of a page,
     so Kokoro makes it as short clips once an edition's pages are made, and
@@ -1384,8 +1414,8 @@ whose Kindle and KOReader answers ask for more on the same page).
   - **Listening** (its row says "Your phone's voice · 1×", or "No voice on
     this phone", which isn't shown as a problem: many e-readers have none):
     the speed first, as one row of four buttons, 0.8× to 1.5×, the same one
-    the player's speed button sets; in debug builds, Recordings (see
-    Listening); then the voice, longest and least often changed: the phone's
+    the player's speed button sets; in debug builds, Recordings and
+    Download recordings (see Listening); then the voice, longest and least often changed: the phone's
     text-to-speech engine by name with **Hear it**, a sample line
     at the chosen speed (it pauses an edition that's playing), and under it
     **Change the phone's voice ›**, which opens Android's text-to-speech
@@ -1405,8 +1435,8 @@ whose Kindle and KOReader answers ask for more on the same page).
     **Voices and audio** (the voice picked and the space its audio takes),
     opens a page of its own, so Listening stays one screen: Heart,
     Michael, Emma and George, each with a clip shipped in the app,
-    what a paper takes to make here, **Delete all audio** with the space it takes (Kokoro stays, so
-    it can be made again), **Remove Kokoro** (back to Listening), and **Audio log**: what the making and playing did,
+    what a paper takes to make here, **Delete all audio** with the space it takes, downloaded
+    recordings included (Kokoro stays, so it can be made again), **Remove Kokoro** (back to Listening), and **Audio log**: what the making and playing did,
     newest first, with Share to send it to whoever's fixing it. While it's in use, each scheduled edition's audio
     is made after the book, only while the phone charges: unplugged, or
     stopped by Android, it keeps what's made, the sentence under way

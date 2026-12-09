@@ -1,7 +1,9 @@
 package com.app.newspaperss.testutil
 
 import com.app.newspaperss.core.net.HttpBytes
+import com.app.newspaperss.core.net.DownloadHead
 import com.app.newspaperss.core.net.HttpClient
+import com.app.newspaperss.core.net.HttpDownload
 import com.app.newspaperss.core.net.HttpRange
 import com.app.newspaperss.core.net.HttpResponse
 import java.io.IOException
@@ -67,6 +69,21 @@ class FakeHttp : HttpClient {
         val (_, bytes) = files[url] ?: return HttpRange(404, 0, null, ByteArray(0))
         val start = if (url in ignoresRanges) 0 else from.toInt().coerceAtMost(bytes.size)
         return HttpRange(if (url in ignoresRanges) 200 else 206, start.toLong(), claimedSizes[url] ?: bytes.size.toLong(), bytes.copyOfRange(start, minOf(bytes.size, start + length)))
+    }
+
+    /** Each [download] asked for. */
+    val downloads = mutableListOf<String>()
+
+    /** Writes the file in [files] for [url], if [accept] takes it; a missing url is a 404. */
+    override suspend fun download(url: String, into: java.io.File, validator: String?, maxBytes: Long, accept: (DownloadHead) -> Boolean): HttpDownload {
+        downloads += url
+        if (url in unreachable) throw IOException("unreachable")
+        beforeResponse(url)
+        val (type, bytes) = files[url] ?: return HttpDownload(404, saved = false)
+        if (bytes.size > maxBytes) return HttpDownload(200, saved = false, tooLarge = true)
+        if (!accept(DownloadHead(type, bytes.size.toLong(), null))) return HttpDownload(200, saved = false)
+        into.writeBytes(bytes)
+        return HttpDownload(200, saved = true)
     }
 
     override suspend fun getBytes(url: String, headers: Map<String, String>): HttpBytes {

@@ -49,6 +49,8 @@ import com.app.newspaperss.listen.AudioLengths
 import com.app.newspaperss.listen.KokoroDownload
 import com.app.newspaperss.listen.ListenPosition
 import com.app.newspaperss.listen.ReadingSpeaker
+import com.app.newspaperss.listen.RecordingDownloads
+import com.app.newspaperss.listen.RecordingStore
 import com.app.newspaperss.listen.Outcome
 import com.app.newspaperss.listen.Readings
 import com.app.newspaperss.listen.StoredReadingChoices
@@ -65,6 +67,7 @@ import com.app.newspaperss.listen.ProcessDeaths
 import com.app.newspaperss.listen.Podcasts
 import com.app.newspaperss.listen.AacEncoder
 import com.app.newspaperss.work.PodcastWorker
+import com.app.newspaperss.work.RecordingWorker
 import com.app.newspaperss.settings.PodcastVoice
 import com.app.newspaperss.work.KokoroWorker
 import okhttp3.OkHttpClient
@@ -122,6 +125,8 @@ class AppContainer(
     // pointed at its own server, since the real files are 325 MB and come from Hugging Face.
     private val newKokoroDownload: (KokoroInstall) -> KokoroDownload =
         { KokoroDownload(OkHttpClient.Builder().readTimeout(1, TimeUnit.MINUTES).build(), it) },
+    downloadRecordings: (mobileData: Boolean, replace: Boolean) -> Unit = { mobileData, replace -> RecordingWorker.enqueue(context, mobileData, replace) },
+    stopDownloadingRecordings: () -> Unit = { RecordingWorker.cancel(context) },
     installedBuild: Int? = DebugUpdates.buildOf(runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull()),
     // Process-wide, made once from the first context: a test passes its own so nothing it stores
     // reaches the next test, or writes into a folder that test has already deleted.
@@ -152,6 +157,7 @@ class AppContainer(
             if (listenMade.isInitialized()) appScope.launch { listen.forget(id) }
             appScope.launch(Dispatchers.IO) {
                 podcastStore.delete(id)
+                recordingStore.delete(id)
                 readingChoices.forget(id)
             }
         },
@@ -207,6 +213,8 @@ class AppContainer(
             // podcast: what's said before an episode says its length, which its clip must match.
             if (EPISODES) audioLengths.measureEdition(id)
             if (scheduled) podcasts.request(id)
+            // After the lengths: which recordings play is decided by them.
+            if (EPISODES) recordingDownloads.request()
         },
     )
 
@@ -224,14 +232,14 @@ class AppContainer(
     /** The recordings that play in an article's place (debug builds; see [ReadingSpeaker]). */
     private val readings = Readings(db, choices = { settings.current().recordings }, log = logPlaying)
 
-    /** Plays a recording, streamed. Focus is [ListenService]'s, as for the phone's voice. */
+    /** Plays a recording, from the web or its download. Focus is [ListenService]'s, as for the phone's voice. */
     private val readingPlayer: () -> Player = { newReadingPlayer(context) }
 
     /** Listen's voice, with an article's recording in its place where it has one. */
     private val readingSpeaker by lazy {
         // What's said around a recording in the natural voice too, where it's made.
         val voice = ClipSpeaker(listenSpeaker, Media3Audio(podcastPlayer)) { editionId, text -> podcastStore.clip(editionId, text)?.takeIf { podcastInUse() } }
-        ReadingSpeaker(voice, StreamAudio(readingPlayer), readings::at, readingChoices, log = logPlaying, preludeAt = readings::preludeAt)
+        ReadingSpeaker(voice, StreamAudio(readingPlayer), readings::at, readingChoices, log = logPlaying, preludeAt = readings::preludeAt, downloaded = recordingStore::file)
     }
 
     /**
@@ -363,6 +371,14 @@ class AppContainer(
         voiceInstead = readingChoices::voiceInstead, start = { PodcastWorker.enqueue(context) },
     )
 
+    internal val recordingStore = RecordingStore(File(context.filesDir, "recordings"))
+
+    /** Downloading the recordings Listen plays (debug builds, which are the ones that play them). */
+    val recordingDownloads = RecordingDownloads(
+        editions, db, http, recordingStore, settings, log = logPlaying,
+        schedule = downloadRecordings, cancel = stopDownloadingRecordings,
+    )
+
     /** The notification's Stop: no more podcasts are made, until one is asked for. */
     fun stopMakingPodcasts() = podcasts.stopAll()
 
@@ -406,7 +422,7 @@ class AppContainer(
     suspend fun settleFeedsFrom() = settings.settleFeedsFrom { db.sources().ofKind(SourceKind.TTRSS).isNotEmpty() }
 }
 
-/** Streams a recording; the network is kept awake while the screen is off. */
+/** Plays a recording; streaming one, the network is kept awake while the screen is off. */
 @OptIn(UnstableApi::class)
 private fun newReadingPlayer(context: Context): Player =
     ExoPlayer.Builder(context)

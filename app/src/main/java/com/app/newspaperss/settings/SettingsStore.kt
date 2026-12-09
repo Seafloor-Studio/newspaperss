@@ -107,6 +107,12 @@ data class Recordings(val readings: Boolean = true, val episodes: Boolean = true
 /** What an episode notes post's episode does; the notes are read either way. */
 enum class NotesEpisode { AFTER_THE_EDITION, OFF }
 
+/**
+ * Which of the recordings Listen plays are downloaded once an edition is made, so they play
+ * without a connection: [REPLACING] leaves out the episodes that play after the edition, the
+ * longest of them. Stored by name.
+ */
+enum class DownloadRecordings { ALL, REPLACING, NEVER }
 /** How many editions keep their files on the phone ([Settings.keepEditions]): what's offered, and what holds until one is picked. */
 object KeptEditions {
     val CHOICES = listOf(7, 14, 30)
@@ -147,6 +153,9 @@ data class Settings(
     val podcastPaceMeasured: Boolean = false,
     /** What Listen plays in a post's place instead of its voice, in debug builds. */
     val recordings: Recordings = Recordings(),
+    val downloadRecordings: DownloadRecordings = DownloadRecordings.ALL,
+    /** Off, recordings are downloaded only on a connection that isn't metered: Wi-Fi, mostly. */
+    val downloadOnMobileData: Boolean = false,
     /**
      * The newest editions that keep what's theirs on the phone: the book, and with it the natural
      * voice's audio and anything else stored for the edition. One of [KeptEditions.CHOICES];
@@ -206,6 +215,8 @@ class SettingsStore(private val store: DataStore<Preferences>) {
         /** Before [notesEpisode]: on was after the edition, off was off. */
         val playAtTheEnd = booleanPreferencesKey("listen_play_at_the_end")
         val notesEpisode = stringPreferencesKey("listen_notes_episode")
+        val downloadRecordings = stringPreferencesKey("listen_download_recordings")
+        val downloadOnMobileData = booleanPreferencesKey("listen_download_on_mobile_data")
         val keepEditions = intPreferencesKey("editions_kept")
     }
 
@@ -244,6 +255,8 @@ class SettingsStore(private val store: DataStore<Preferences>) {
             prefs[Keys.playEpisodes] = s.recordings.episodes
             prefs[Keys.notesEpisode] = s.recordings.notes.name
             prefs.remove(Keys.playAtTheEnd)
+            prefs[Keys.downloadRecordings] = s.downloadRecordings.name
+            prefs[Keys.downloadOnMobileData] = s.downloadOnMobileData
             prefs[Keys.keepEditions] = s.keepEditions
         }
     }
@@ -304,6 +317,8 @@ class SettingsStore(private val store: DataStore<Preferences>) {
                         ?: d.recordings.notes,
                 )
             },
+            downloadRecordings = p[Keys.downloadRecordings]?.enumOrNull<DownloadRecordings>() ?: d.downloadRecordings,
+            downloadOnMobileData = p[Keys.downloadOnMobileData] ?: d.downloadOnMobileData,
             keepEditions = p[Keys.keepEditions]?.takeIf { it in KeptEditions.CHOICES } ?: d.keepEditions,
         )
     }

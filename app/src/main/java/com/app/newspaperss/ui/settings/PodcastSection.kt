@@ -114,7 +114,7 @@ internal fun ListeningVoices(
     }
 
     Column(Modifier.selectableGroup()) {
-        VoiceOption(
+        RadioOption(
             selected = !podcast,
             title = "Your phone's voice",
             detail = phoneVoice?.let { "Starts now · $it" } ?: "No voice on this phone",
@@ -135,7 +135,7 @@ internal fun ListeningVoices(
         }
         if (phoneVoice != null) Box(Modifier.padding(start = INDENT)) { ChangePhoneVoiceLink() }
         val unsupported = (kokoro as? KokoroState.Unsupported)?.why
-        VoiceOption(
+        RadioOption(
             selected = podcast,
             title = "A natural voice",
             detail = unsupported ?: "Kokoro · made ahead while your phone charges · $mb",
@@ -190,7 +190,7 @@ internal fun ListeningVoices(
 }
 
 @Composable
-private fun VoiceOption(selected: Boolean, title: String, detail: String, onSelect: () -> Unit, sample: (() -> Unit)?, enabled: Boolean = true) {
+internal fun RadioOption(selected: Boolean, title: String, detail: String, onSelect: () -> Unit, sample: (() -> Unit)?, enabled: Boolean = true) {
     Row(
         Modifier.fillMaxWidth().selectable(selected, enabled = enabled, role = Role.RadioButton, onClick = onSelect).heightIn(min = 48.dp).padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -270,8 +270,9 @@ private fun earlier(s: AppSettings, kokoro: KokoroState.Ready): String {
  */
 @Composable
 private fun NaturalVoiceLink(s: AppSettings, vm: SettingsViewModel, onOpen: () -> Unit) {
-    val bytes by vm.podcastBytes.collectAsStateWithLifecycle()
-    val audio = bytes?.takeIf { it > 0 }?.let { " · ${megabytes(it)} of audio" }.orEmpty()
+    val made by vm.podcastBytes.collectAsStateWithLifecycle()
+    val downloaded by vm.recordingBytes.collectAsStateWithLifecycle()
+    val audio = ((made ?: 0L) + (downloaded ?: 0L)).takeIf { it > 0 }?.let { " · ${megabytes(it)} of audio" }.orEmpty()
     Row(
         Modifier.fillMaxWidth().padding(start = INDENT).clickable(role = Role.Button, onClick = onOpen).heightIn(min = 48.dp).padding(vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -324,7 +325,7 @@ private fun Podcast(s: AppSettings, vm: SettingsViewModel, kokoro: KokoroState.R
     val context = LocalContext.current
     Column(Modifier.selectableGroup()) {
         PodcastVoice.entries.forEach { voice ->
-            VoiceOption(
+            RadioOption(
                 selected = s.podcastVoice == voice,
                 title = voice.label,
                 detail = voice.accent,
@@ -337,30 +338,50 @@ private fun Podcast(s: AppSettings, vm: SettingsViewModel, kokoro: KokoroState.R
             Modifier.padding(top = 4.dp),
         )
         Note("Listen plays an article in the natural voice once its audio is made, and in your phone's voice until then.", Modifier.padding(top = 4.dp))
-        DeletePodcasts(vm)
+        DeleteAudio(vm)
         TextButton(onClick = vm::removeKokoro, modifier = Modifier.padding(top = 4.dp)) { Text("Remove Kokoro") }
         Note("Frees $size. Listen goes back to your phone's voice.")
         PodcastLogButton(vm)
     }
 }
 
-/** The space podcasts take, and deleting them all while keeping Kokoro. Hidden with none made. */
+/**
+ * The space Listen's audio takes, the natural voice's and the recordings downloaded, and deleting
+ * all of it while keeping Kokoro. Hidden with none of either. With only downloads it says so: on
+ * a phone without the natural voice "all audio" would name something it has never had.
+ */
 @Composable
-private fun DeletePodcasts(vm: SettingsViewModel) {
-    val bytes = vm.podcastBytes.collectAsStateWithLifecycle().value ?: return
+internal fun DeleteAudio(vm: SettingsViewModel) {
+    val made = vm.podcastBytes.collectAsStateWithLifecycle().value ?: 0L
+    val downloaded = vm.recordingBytes.collectAsStateWithLifecycle().value ?: 0L
+    val bytes = made + downloaded
     if (bytes == 0L) return
     var asking by rememberSaveable { mutableStateOf(false) }
-    TextButton(onClick = { asking = true }, modifier = Modifier.padding(top = 4.dp)) { Text("Delete all audio") }
-    Note("Audio takes ${megabytes(bytes)}. Each edition's can also be deleted on its page.")
+    val what = if (made > 0) "Delete all audio" else "Delete downloaded recordings"
+    TextButton(onClick = { asking = true }, modifier = Modifier.padding(top = 4.dp)) { Text(what) }
+    Note(
+        when {
+            downloaded == 0L -> "Audio takes ${megabytes(made)}. Each edition's can also be deleted on its page."
+            made == 0L -> "Downloaded recordings take ${megabytes(downloaded)}. Each goes with its edition."
+            else -> "Audio takes ${megabytes(bytes)}: ${megabytes(made)} made in the natural voice, and ${megabytes(downloaded)} of downloaded recordings. " +
+                "Each edition's made audio can also be deleted on its page."
+        },
+    )
     if (asking) {
         AlertDialog(
             onDismissRequest = { asking = false },
-            title = { Text("Delete all audio?") },
-            text = { Text("It frees ${megabytes(bytes)}. Editions play in your phone's voice, and Kokoro stays, so the audio can be made again.") },
+            title = { Text("$what?") },
+            text = {
+                Text(
+                    "It frees ${megabytes(bytes)}." +
+                        (if (made > 0) " Editions play in your phone's voice, and Kokoro stays, so the audio can be made again." else "") +
+                        (if (downloaded > 0) " Recordings play from the web: the ones deleted aren't downloaded again, later editions' are." else ""),
+                )
+            },
             confirmButton = {
                 TextButton(onClick = {
                     asking = false
-                    vm.deletePodcasts()
+                    vm.deleteAudio()
                 }) { Text("Delete") }
             },
             dismissButton = { TextButton(onClick = { asking = false }) { Text("Cancel") } },

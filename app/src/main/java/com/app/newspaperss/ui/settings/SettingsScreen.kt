@@ -99,6 +99,10 @@ import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import com.app.newspaperss.EPISODES
 import com.app.newspaperss.settings.Recordings
+import com.app.newspaperss.settings.DownloadRecordings
+import com.app.newspaperss.settings.ListenVoice
+import com.app.newspaperss.listen.KokoroState
+import androidx.compose.foundation.selection.selectableGroup
 import com.app.newspaperss.settings.KeptEditions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.runtime.produceState
@@ -475,10 +479,16 @@ private fun ListeningSection(s: AppSettings, vm: SettingsViewModel, onOpenNatura
             ) { Text(speedLabel(speed), maxLines = 1) }
         }
     }
-    if (EPISODES) RecordingsSection(s.recordings, vm::setRecordings)
+    val kokoro by vm.kokoro.collectAsStateWithLifecycle()
+    if (EPISODES) {
+        RecordingsSection(s.recordings, vm::setRecordings)
+        // With the natural voice in use, deleting audio is on its own page, Voices and audio.
+        // Null is its state not read yet: no button, rather than one that comes and goes.
+        val onItsPage = vm.podcast != null && s.listenVoice == ListenVoice.PODCAST && (kokoro == null || kokoro is KokoroState.Ready)
+        DownloadsSection(s, vm, deleteHere = !onItsPage)
+    }
     SubHeading("Voice", Modifier.padding(top = 24.dp))
     if (vm.podcast != null) {
-        val kokoro by vm.kokoro.collectAsStateWithLifecycle()
         val size by vm.kokoroSize.collectAsStateWithLifecycle()
         ListeningVoices(s, vm, kokoro, size, voice, onGetPhoneVoice = { if (!PhoneVoice.get(context)) nothingOpens(context) }, onOpenNaturalVoice = onOpenNaturalVoice)
     } else if (voice != null) {
@@ -522,6 +532,53 @@ private fun RecordingsSection(r: Recordings, change: ((Recordings) -> Recordings
     RecordingRow("Episode notes", "Read the notes, then play the episode after the edition.", r.notes == NotesEpisode.AFTER_THE_EDITION) { on ->
         change { it.copy(notes = if (on) NotesEpisode.AFTER_THE_EDITION else NotesEpisode.OFF) }
     }
+}
+
+/**
+ * Whether the recordings Listen plays are downloaded once an edition is made, which of them, and
+ * on which connections. With [deleteHere], the space they take and deleting them follow.
+ */
+@Composable
+private fun DownloadsSection(s: AppSettings, vm: SettingsViewModel, deleteHere: Boolean) {
+    SubHeading("Download recordings", Modifier.padding(top = 24.dp))
+    Text(
+        "Once an edition is made, so they play without a connection. Until one is downloaded it plays from the web. Each is deleted with its edition.",
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(bottom = 4.dp),
+    )
+    val which = s.downloadRecordings
+    Column(Modifier.selectableGroup()) {
+        RadioOption(which == DownloadRecordings.ALL, "All", "Those that replace an article, and the episodes after the edition.", { vm.setDownloadRecordings(DownloadRecordings.ALL) }, sample = null)
+        RadioOption(
+            which == DownloadRecordings.REPLACING, "Only those that replace an article", "Episodes after the edition play from the web.",
+            { vm.setDownloadRecordings(DownloadRecordings.REPLACING) }, sample = null,
+        )
+        RadioOption(
+            which == DownloadRecordings.NEVER, "Never", "Recordings play from the web. Those already downloaded stay until their edition goes.",
+            { vm.setDownloadRecordings(DownloadRecordings.NEVER) }, sample = null,
+        )
+    }
+    val downloading = which != DownloadRecordings.NEVER
+    Row(
+        Modifier.fillMaxWidth().toggleable(s.downloadOnMobileData, enabled = downloading, role = Role.Switch, onValueChange = vm::setDownloadOnMobileData)
+            .heightIn(min = 48.dp).padding(vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text("Download over mobile data", style = MaterialTheme.typography.bodyLarge, color = if (downloading) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
+            Text(
+                when {
+                    !downloading -> "Nothing is downloaded."
+                    s.downloadOnMobileData -> "On any connection."
+                    else -> "Off, they wait for Wi-Fi."
+                },
+                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Switch(checked = s.downloadOnMobileData, onCheckedChange = null, enabled = downloading)
+    }
+    if (deleteHere) DeleteAudio(vm)
 }
 
 /** One kind of post's recording, ticked or not. */
