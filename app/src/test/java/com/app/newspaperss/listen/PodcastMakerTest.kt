@@ -6,21 +6,33 @@ import androidx.test.core.app.ApplicationProvider
 import com.app.newspaperss.testutil.TestDataStores
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import com.app.newspaperss.core.episodes.EpisodeKind
 import com.app.newspaperss.core.epub.EditionArticle
+import com.app.newspaperss.core.plural
+import com.app.newspaperss.data.ArticleEntity
 import com.app.newspaperss.data.EditionArticleEntity
 import com.app.newspaperss.data.EditionEntity
 import com.app.newspaperss.data.EditionRepository
 import com.app.newspaperss.data.EditionStatus
+import com.app.newspaperss.data.SourceEntity
 import com.app.newspaperss.settings.ListenVoice
 import com.app.newspaperss.settings.PodcastVoice
+import com.app.newspaperss.settings.Recordings
 import com.app.newspaperss.settings.SettingsStore
 import com.app.newspaperss.testutil.DbRule
+import com.app.newspaperss.testutil.FakeSpeaker
 import com.app.newspaperss.testutil.TestApp
+import com.app.newspaperss.testutil.idleUntil
 import com.app.newspaperss.testutil.kokoroInstall
 import com.app.newspaperss.testutil.writeEpub
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import org.junit.Assert.assertEquals
@@ -132,10 +144,34 @@ class PodcastMakerTest {
     private val threadsUsed = mutableListOf<Int>()
     private var threadsFor: (Long) -> Int = { KOKORO_THREADS }
     private val log by lazy { PodcastLog(tmp.newFolder("logs")) }
-    private val maker by lazy { PodcastMaker(editions, store, install, settings, engine, encoder, pieceSeconds, pieceWorkSeconds, lastExit = { exit }, threads = { threadsFor(it) }, now = { clock }, log = log, spokenAround = { around }, keepOnStopMs = keepOnStopMs) }
+    private val maker by lazy {
+        PodcastMaker(
+            editions, store, install, settings, engine, encoder, pieceSeconds, pieceWorkSeconds, lastExit = { exit }, threads = { threadsFor(it) }, now = { clock }, log = log,
+            // With what Listen would say around the edition's own recordings, found as the app finds it.
+            spokenAround = { id -> around + Readings(db, { recordings }).let { own -> ListenBook.open(editions, id, own)?.use { book -> own.spokenAround(id) { book.script(it) } }.orEmpty() } },
+            leftToRecordings = { id ->
+                if (!recordingsLookedFor) emptyMap() else Readings(db, { if (recordingsUnreadable) throw java.io.IOException("settings unreadable") else recordings }).leftToRecordings(editions, id)
+            },
+            voiceInstead = choices::voiceInstead,
+            keepOnStopMs = keepOnStopMs,
+        )
+    }
     private var around: List<String> = emptyList()
+    /** Settings › Listening's Recordings, as the maker and Listen read them. */
+    private var recordings = Recordings()
+    /** False: no page is left to a recording, as audio was made before recordings were looked for. */
+    private var recordingsLookedFor = true
+    /** Settings can't be read as the maker looks for the recordings, so it can't tell which pages play one. */
+    private var recordingsUnreadable = false
+    private val choices = object : ReadingChoices {
+        val instead = mutableSetOf<Pair<Long, Int>>()
+        override fun voiceInstead(editionId: Long, page: Int) = (editionId to page) in instead
+        override fun setVoiceInstead(editionId: Long, page: Int, instead: Boolean) {
+            if (instead) this.instead += editionId to page else this.instead -= editionId to page
+        }
+    }
     private var battery: String? = null
-    private val podcasts by lazy { Podcasts(store, settings, install, log, battery = { battery }) { started++ } }
+    private val podcasts by lazy { Podcasts(store, settings, install, log, battery = { battery }, voiceInstead = choices::voiceInstead) { started++ } }
 
     private val knots = EditionArticle(
         title = "Counting Knots", sourceTitle = "Quanta", url = "https://example.com/knots",
@@ -155,12 +191,600 @@ class PodcastMakerTest {
         bodyHtml = "<p>The sleeper is back.</p>", minutes = 1.0,
     )
 
-    private fun edition(title: String, vararg articles: EditionArticle): Long = runBlocking {
+    private fun edition(title: String, vararg articles: EditionArticle): Long = editionOf(title, *articles.map { it to null }.toTypedArray())
+
+    /** An edition of [articles], each with the post it came from, if Listen is to know of one. */
+    private fun editionOf(title: String, vararg articles: Pair<EditionArticle, Long?>): Long = runBlocking {
         val file = "${title.hashCode()}.epub"
-        File(editionsDir, file).writeEpub(articles.toList(), title = title)
-        val id = db.editions().insert(EditionEntity(title = title, status = EditionStatus.DELIVERED, fileName = file, articleCount = articles.size, minutes = articles.sumOf { it.minutes }))
-        db.editions().insertArticles(articles.mapIndexed { i, a -> EditionArticleEntity(editionId = id, articleId = null, position = i, title = a.title, sourceTitle = a.sourceTitle, minutes = a.minutes) })
+        File(editionsDir, file).writeEpub(articles.map { it.first }, title = title)
+        val id = db.editions().insert(EditionEntity(title = title, status = EditionStatus.DELIVERED, fileName = file, articleCount = articles.size, minutes = articles.sumOf { it.first.minutes }))
+        db.editions().insertArticles(articles.mapIndexed { i, (a, post) -> EditionArticleEntity(editionId = id, articleId = post, position = i, title = a.title, sourceTitle = a.sourceTitle, minutes = a.minutes) })
         id
+    }
+
+    private val show by lazy { runBlocking { db.sources().insert(SourceEntity(url = "https://example.com/feed", title = "The Example Show")) } }
+
+    /** [article]'s post, of [kind], with a minute's audio unless [audio] says otherwise. */
+    private fun post(article: EditionArticle, kind: EpisodeKind, guid: String, audio: Boolean = true, pair: String? = null): Pair<EditionArticle, Long> = runBlocking {
+        article to db.articles().insertIgnoring(
+            ArticleEntity(
+                sourceId = show, guid = guid, url = article.url, title = article.title, episodeKind = kind,
+                audioUrl = "https://cdn.example/$guid.mp3".takeIf { audio }, audioSeconds = 60.takeIf { audio }, episodePair = pair,
+            ),
+        )
+    }
+
+    /** Sixteen sentences of ten words: a minute read aloud, so a minute's audio is its episode, or a reading of it. */
+    private fun minuteOf(word: String) = "<p>" + (1..16).joinToString(" ") { "$word $it ${List(8) { "word" }.joinToString(" ")}." } + "</p>"
+
+    private val transcript = EditionArticle(title = "Transcript: the ferry planner", sourceTitle = "The Example Show", url = "https://example.com/t", bodyHtml = minuteOf("Talk"), minutes = 1.0)
+    /** The transcript's post: a minute's episode for a minute's talk, so Listen plays it in the page's place. */
+    private val talk by lazy { post(transcript, EpisodeKind.TRANSCRIPT, "t") }
+    private val narrated = EditionArticle(title = "October 15", sourceTitle = "The Example Letter", url = "https://example.com/n", bodyHtml = minuteOf("Essay"), minutes = 1.0)
+
+    private fun linesOf(id: Long, page: Int): List<String> = runBlocking { ListenBook.open(editions, id)!!.use { it.script(page)!!.lines.map { line -> line.spoken } } }
+
+    /** [page]'s lines before its body: the source and the title. */
+    private fun headingOf(id: Long, page: Int) = linesOf(id, page).takeWhile { !it.startsWith("Talk ") && !it.startsWith("Essay ") }
+
+    /** A stand-in for a Media3 player of made audio: what it was asked to play, which the test then ends. */
+    private class MadeAudio : PodcastAudio {
+        override var listener: PodcastAudio.Listener? = null
+        val played = mutableListOf<String>()
+        override fun play(files: List<File>, index: Int, fromMs: Long, speed: Float) { played += files[index].name }
+        override fun stop() {}
+        override fun release() {}
+    }
+
+    /** A stand-in for the player that streams a recording. */
+    private class Streamed : ReadingAudio {
+        override var listener: ReadingAudio.Listener? = null
+        val played = mutableListOf<String>()
+        override fun play(url: String, fromMs: Long, speed: Float) { played += url }
+        override fun stop() {}
+        override fun release() {}
+    }
+
+    /**
+     * Listen as the app wires it: the player, over the speaker that plays a page's recording, over
+     * the clips, over the natural voice's pages, over the phone's voice.
+     */
+    private inner class Listen(val id: Long) {
+        val phone = FakeSpeaker()
+        val pages = MadeAudio()
+        val clips = MadeAudio()
+        val recording = Streamed()
+        private val readings = Readings(db, { recordings })
+        val natural = PodcastSpeaker(phone, store, pages, voiceInstead = choices::voiceInstead) { true }
+        val speaker = ReadingSpeaker(ClipSpeaker(natural, clips) { e, text -> store.clip(e, text) }, recording, readings::at, choices)
+        val player = ListenPlayer(
+            speaker, StoredListenProgress(app),
+            open = { id ->
+                ListenBook.open(editions, id, readings).also { book ->
+                    podcasts.settleRecordings(id, book!!.pages.count { !it.episode }, readings.leftToRecordings(id)?.keys)
+                }
+            },
+            CoroutineScope(SupervisorJob() + Dispatchers.Main),
+        )
+
+        init {
+            speaker.restart = { line -> player.seek(ListenPosition(line.page, line.line)) }
+        }
+
+        fun start(page: Int = 0) {
+            player.start(id, ListenPosition(page, 0))
+            idleUntil { player.state.value.script != null && player.state.value.at.page == page && player.state.value.playing }
+        }
+
+        /**
+         * The reader's "Have the voice read it instead", as the app does it: the voice at once,
+         * and the page's audio asked for from a coroutine started on the thread of the tap.
+         * [wait]: until that's done.
+         */
+        fun voiceInstead(wait: Boolean = true) {
+            val at = player.state.value.at
+            speaker.setVoiceInstead(id, at.page, true, at.line)
+            player.seek(at)
+            val asking = CoroutineScope(Dispatchers.Unconfined).launch { podcasts.voiceChosen(id, at.page) }
+            if (wait) runBlocking { asking.join() }
+        }
+
+        /** Each clip plays to its end, until the recording starts: how many it took. */
+        fun clipsUntilTheRecording(): Int {
+            var ended = 0
+            while (recording.played.isEmpty()) {
+                assertEquals("a clip playing, and nothing else", ended + 1, clips.played.size)
+                clips.listener!!.onPosition(0, 0)
+                clips.listener!!.onEnded()
+                ended++
+            }
+            return ended
+        }
+    }
+
+    /**
+     * A page that plays a recording in its place is left to it: Kokoro makes its heading and what's
+     * said before the recording, as clips, and none of the body nobody would hear. The edition's
+     * audio finishes, and Listen plays the heading in the natural voice, then the recording.
+     */
+    @Test
+    fun aPageThatPlaysItsRecordingHasOnlyItsHeadingMade() {
+        inUse()
+        val id = editionOf("Thursday", talk, post(narrated, EpisodeKind.ARTICLE, "n"), lagos to null)
+        request(id)
+        make()
+
+        assertTrue(store.finished(id))
+        assertTrue("no line of either body", said.none { it.startsWith("Talk ") || it.startsWith("Essay ") })
+        assertTrue((0..1).all { store.leftToRecording(id, it) && !store.made(id, it) && store.pieces(id, it).isEmpty() })
+        assertTrue(store.made(id, 2))
+        val heading = headingOf(id, 0)
+        assertEquals(listOf("The Example Show", "Transcript: the ferry planner"), heading)
+        assertTrue((heading + headingOf(id, 1) + "Now the episode itself, 1 minute." + "Now its recorded reading, 1 minute.").all { store.clip(id, it) != null })
+        val logged = log.read()
+        assertTrue(logged.toString(), logged.any { it.endsWith("Edition $id page 0: plays its episode, so only its heading (2 lines) is made, with the clips") })
+        assertTrue(logged.toString(), logged.any { it.endsWith("Edition $id page 1: plays its recorded reading, so only its heading (2 lines) is made, with the clips") })
+        // The edition's page: nothing more to come for them, so its audio is ready.
+        val progress = runBlocking { podcasts.observe(id, 3).first()!! }
+        assertEquals(listOf(true, true, true), progress.made)
+        assertEquals(listOf(1.0, 1.0, 1.0), progress.share)
+
+        // A later run finds nothing to do, and says so once.
+        make()
+        assertEquals(1, log.read().count { it.contains("page 0: plays its episode") })
+
+        val listen = Listen(id)
+        listen.start()
+        assertEquals("the heading's two lines, then what's coming", 3, listen.clipsUntilTheRecording())
+        assertEquals(listOf("https://cdn.example/t.mp3"), listen.recording.played)
+        assertTrue("nothing in the phone's voice", listen.phone.said.isEmpty())
+        assertTrue("no page's audio", listen.pages.played.isEmpty())
+    }
+
+    /** An audio version passed over (its recording plays on its post's page) has nothing said, so nothing made. */
+    @Test
+    fun anAudioVersionPassedOverHasNothingMade() {
+        inUse()
+        val version = EditionArticle(title = "Audio version of October 15", sourceTitle = "The Example Letter", url = "https://example.com/v", bodyHtml = "<p>Listen to this post.</p>", minutes = 1.0)
+        val id = editionOf("Thursday", post(version, EpisodeKind.AUDIO_VERSION, "v", pair = "e"), post(narrated, EpisodeKind.ARTICLE, "e", audio = false, pair = "v"))
+        request(id)
+        make()
+
+        assertTrue(store.finished(id))
+        assertTrue(said.toString(), "Listen to this post." !in said && "Audio version of October 15" !in said && said.none { it.startsWith("Essay ") })
+        assertTrue((0..1).all { store.leftToRecording(id, it) })
+        assertTrue(log.read().toString(), log.read().any { it.endsWith("Edition $id page 0: is passed over (its recording plays on page 1), so none of it is made") })
+    }
+
+    /** The reader had the voice read it instead before its audio was made: the whole page is made, as any other. */
+    @Test
+    fun aPageTurnedBackToTheVoiceBeforeItsAudioIsMadeIsMadeWhole() {
+        inUse()
+        val id = editionOf("Thursday", talk)
+        choices.setVoiceInstead(id, 0, true)
+        request(id)
+        make()
+
+        assertTrue(store.made(id, 0))
+        assertFalse(store.leftToRecording(id, 0))
+        assertEquals(linesOf(id, 0), said.take(linesOf(id, 0).size))
+        assertEquals(linesOf(id, 0).size, store.linesMade(id, 0))
+    }
+
+    /**
+     * Turned back to the voice once its audio is finished, the phone's voice reads it straight
+     * away, its body is asked for, and the next run makes it; then the natural voice reads it.
+     * Back to its recording later, what was made stays.
+     */
+    @Test
+    fun aPageTurnedBackToTheVoiceAfterwardsIsReadByThePhoneUntilTheNextRunMakesIt() {
+        inUse()
+        val id = editionOf("Thursday", talk, lagos to null)
+        request(id)
+        make()
+        assertTrue(store.finished(id))
+        val listen = Listen(id)
+        listen.start()
+        val heading = listen.clipsUntilTheRecording() - 1
+
+        listen.voiceInstead()
+
+        idleUntil { listen.phone.said.isNotEmpty() }
+        assertEquals("on from where it was, in the phone's voice", linesOf(id, 0)[listen.player.state.value.at.line], listen.phone.said.first().text)
+        assertEquals(PodcastSpeaker.Instead.NOT_MADE_YET, listen.natural.instead.value)
+        assertEquals("asked for, as an edition's audio is", 2, started)
+        assertEquals(listOf(id), store.waiting())
+
+        make()
+        assertTrue(store.made(id, 0) && store.finished(id))
+        assertEquals(linesOf(id, 0), said.takeLast(linesOf(id, 0).size))
+        assertTrue(log.read().toString(), log.read().any { it.endsWith("Edition $id page 0: the voice was chosen instead of its recording, so its body is made the next time the phone charges") })
+        // Played again, it's the natural voice's.
+        listen.player.seek(ListenPosition(0, heading))
+        idleUntil { listen.pages.played.isNotEmpty() }
+        assertEquals("0-0.m4a", listen.pages.played.single())
+
+        // Back to its recording: its audio stays, and stays this edition's.
+        choices.setVoiceInstead(id, 0, false)
+        make()
+        assertTrue(store.made(id, 0) && !store.leftToRecording(id, 0))
+        assertEquals(linesOf(id, 0).size, store.linesMade(id, 0))
+    }
+
+    /** A recording that won't play is read on by the phone's voice, and that's all: a lost connection doesn't cost a night's making. */
+    @Test
+    fun aRecordingThatWontPlayIsReadByThePhoneAndNothingIsAskedFor() {
+        inUse()
+        val id = editionOf("Thursday", talk)
+        request(id)
+        make()
+        val listen = Listen(id)
+        listen.start()
+        listen.clipsUntilTheRecording()
+
+        listen.recording.listener!!.onError("ERROR_CODE_IO_NETWORK_CONNECTION_FAILED")
+
+        idleUntil { listen.phone.said.isNotEmpty() }
+        assertEquals("Talk 1 word word word word word word word word.", listen.phone.said.first().text)
+        assertEquals(PodcastSpeaker.Instead.LEFT_TO_RECORDING, listen.natural.instead.value)
+        assertEquals("only the first asking", 1, started)
+        assertTrue(store.finished(id) && store.leftToRecording(id, 0))
+        assertTrue(store.waiting().isEmpty())
+    }
+
+    /**
+     * Its kind unticked in Settings since its audio was made, Listen has the voice read the page:
+     * the phone's, as its body isn't made, and the next run makes it.
+     */
+    @Test
+    fun aPageThatNoLongerPlaysItsRecordingIsMadeAtTheNextRun() {
+        inUse()
+        val id = editionOf("Thursday", talk)
+        request(id)
+        make()
+        assertTrue(store.finished(id) && store.leftToRecording(id, 0))
+
+        recordings = Recordings(episodes = false)
+        val listen = Listen(id)
+        listen.start()
+
+        idleUntil { listen.phone.said.isNotEmpty() }
+        assertEquals("The Example Show", listen.phone.said.first().text)
+        assertTrue(listen.recording.played.isEmpty())
+        assertEquals(2, started)
+        assertTrue(log.read().toString(), log.read().any { it.endsWith("Edition $id page 0: no longer plays a recording, so its body is made the next time the phone charges") })
+
+        make()
+        assertTrue(store.made(id, 0) && store.finished(id))
+        assertEquals(linesOf(id, 0).size, store.linesMade(id, 0))
+    }
+
+    /** With Kokoro turned off nothing would make the page, so nothing is asked for: its audio stays finished, as it was. */
+    @Test
+    fun aPageThatNoLongerPlaysItsRecordingIsntAskedForWhileKokoroIsOff() {
+        inUse()
+        val id = editionOf("Thursday", talk)
+        request(id)
+        make()
+        runBlocking { settings.update { it.copy(listenVoice = ListenVoice.PHONE) } }
+
+        recordings = Recordings(episodes = false)
+        val listen = Listen(id)
+        listen.start()
+
+        idleUntil { listen.phone.said.isNotEmpty() }
+        assertEquals(1, started)
+        assertTrue(store.finished(id) && store.leftToRecording(id, 0))
+    }
+
+    /** A transcript part-made before recordings were looked for: lines 0 to 6 kept, the rest not. */
+    private fun partMade(title: String = "Wednesday"): Long {
+        val id = editionOf(title, talk, lagos to null)
+        recordingsLookedFor = false
+        request(id)
+        afterLine = { if (it.startsWith("Talk 5 ")) podcasts.stop(id) }
+        make()
+        afterLine = {}
+        recordingsLookedFor = true
+        assertEquals(7, store.linesMade(id, 0))
+        return id
+    }
+
+    /**
+     * A page part-made before this, which plays a recording: what's made is kept and not carried
+     * on. Turned back to the voice while its edition is still being made, it's carried on from
+     * where it stopped.
+     */
+    @Test
+    fun aPartMadePageThatPlaysItsRecordingIsLeftAsItIsUnlessTheVoiceIsChosen() {
+        inUse()
+        val id = partMade()
+        request(id)
+        afterLine = { if (it == "Rest of World") podcasts.stop(id) }
+        make()
+        afterLine = {}
+
+        assertTrue(store.leftToRecording(id, 0))
+        assertEquals(7, store.linesMade(id, 0))
+        assertTrue(said.toString(), said.none { it.startsWith("Talk 6 ") })
+        assertTrue(log.read().toString(), log.read().any { it.endsWith("page 0: plays its episode, so only its heading (2 lines) is made, with the clips; the 7 lines already made are kept") })
+
+        choices.setVoiceInstead(id, 0, true)
+        request(id)
+        make()
+        assertTrue(store.made(id, 0) && store.finished(id) && !store.leftToRecording(id, 0))
+        assertTrue(log.read().toString(), log.read().any { it.endsWith("Edition $id page 0: the voice was chosen instead of its recording, so its body is made the next time the phone charges") })
+        assertEquals("carried on, no line said twice", (1..16).map { "Talk $it" }, said.filter { it.startsWith("Talk ") }.map { it.substringBefore(" word") })
+    }
+
+    /**
+     * A page left to its recording isn't a page made: another edition that wants the same page
+     * whole (the voice chosen there) has it made, not handed the part of it kept here.
+     */
+    @Test
+    fun aPageLeftToItsRecordingIsntReusedAsAWholeOne() {
+        inUse()
+        val first = partMade()
+        request(first)
+        make()
+        assertTrue(store.finished(first) && store.leftToRecording(first, 0))
+        said.clear()
+
+        val second = editionOf("Thursday", talk, lagos to null)
+        choices.setVoiceInstead(second, 0, true)
+        request(second)
+        make()
+
+        assertTrue(store.made(second, 0))
+        assertEquals("every line of it made", linesOf(second, 0).size, store.linesMade(second, 0))
+        assertEquals(linesOf(second, 0), said.take(linesOf(second, 0).size))
+        assertTrue(log.read().toString(), log.read().none { it.contains("Edition $second page 0: the same as") })
+        assertEquals("the first edition's is as it was", 7, store.linesMade(first, 0))
+    }
+
+    /**
+     * An edition whose page was made whole before recordings were looked for keeps it: not marked
+     * as left to its recording, and played from when the reader has the voice read it. A later
+     * edition with the same page plays its recording, and takes nothing.
+     */
+    @Test
+    fun aPageMadeWholeBeforeStaysMadeAndStillPlays() {
+        inUse()
+        val id = editionOf("Wednesday", talk, lagos to null)
+        recordingsLookedFor = false
+        request(id)
+        afterLine = { if (it == "Rest of World") podcasts.stop(id) }
+        make()
+        afterLine = {}
+        recordingsLookedFor = true
+        assertTrue(store.made(id, 0) && !store.finished(id))
+        val pieces = store.pieces(id, 0)
+
+        request(id)
+        make()
+        assertTrue(store.finished(id) && store.made(id, 0))
+        assertFalse(store.leftToRecording(id, 0))
+        assertEquals(pieces, store.pieces(id, 0))
+
+        val later = editionOf("Thursday", talk)
+        request(later)
+        make()
+        assertTrue(store.leftToRecording(later, 0) && store.pieces(later, 0).isEmpty())
+        assertEquals(pieces, store.pieces(id, 0))
+
+        val listen = Listen(id)
+        listen.start()
+        listen.clipsUntilTheRecording()
+        assertTrue(listen.pages.played.isEmpty())
+        listen.voiceInstead()
+        idleUntil { listen.pages.played.isNotEmpty() }
+        assertEquals("0-0.m4a", listen.pages.played.single())
+        assertTrue(listen.phone.said.isEmpty())
+        assertEquals("nothing to ask for", 3, started)
+    }
+
+    /**
+     * Turned back to the voice while a later page of its edition is being made, the page is made
+     * in that same run: the edition isn't finished over a page nothing would look at again.
+     */
+    @Test
+    fun aPageTurnedBackToTheVoiceWhileItsEditionIsMadeIsMadeBeforeItsFinished() {
+        inUse()
+        val id = editionOf("Thursday", talk, lagos to null)
+        request(id)
+        afterLine = {
+            if (it == "The drivers met.") {
+                afterLine = {}
+                assertTrue("left to its recording, and the loop past it", store.leftToRecording(id, 0))
+                choices.setVoiceInstead(id, 0, true)
+                runBlocking { podcasts.voiceChosen(id, 0) }
+            }
+        }
+        make()
+
+        assertTrue(store.made(id, 0) && store.made(id, 1) && store.finished(id))
+        assertEquals(linesOf(id, 0).size, store.linesMade(id, 0))
+        assertEquals("each line of its body said once", (1..16).map { "Talk $it" }, said.filter { it.startsWith("Talk ") }.map { it.substringBefore(" word") })
+        assertTrue(store.waiting().isEmpty())
+        assertTrue(log.read().toString(), log.read().any { it.endsWith("Edition $id: not finished yet (a page was wanted after all, or its audio was removed meanwhile); looked at again") })
+    }
+
+    /** The same when Listen opens the edition while it's made, and the page plays no recording any more. */
+    @Test
+    fun aPageThatStopsPlayingItsRecordingWhileItsEditionIsMadeIsMadeBeforeItsFinished() {
+        inUse()
+        val id = editionOf("Thursday", talk, lagos to null)
+        request(id)
+        afterLine = {
+            if (it == "The drivers met.") {
+                afterLine = {}
+                recordings = Recordings(episodes = false)
+                runBlocking { podcasts.settleRecordings(id, pages = 3, recorded = emptySet()) }
+            }
+        }
+        make()
+
+        assertTrue(store.made(id, 0) && store.finished(id))
+        assertFalse(store.leftToRecording(id, 0))
+        assertEquals(linesOf(id, 0).size, store.linesMade(id, 0))
+    }
+
+    /**
+     * A podcast said to be finished with a page neither made nor left out (as a page un-marked
+     * while its edition was made once left it) is made when Listen next opens the edition. One
+     * whose pages are all made or left out is left as it is.
+     */
+    @Test
+    fun aFinishedPodcastWithAPageNeitherMadeNorLeftOutIsMadeOnceListenOpensIt() {
+        inUse()
+        val id = editionOf("Thursday", talk, french to null)
+        request(id)
+        make()
+        assertTrue(store.finished(id) && store.leftToRecording(id, 0) && store.live(id, 1))
+        runBlocking { podcasts.settleRecordings(id, pages = 3, recorded = setOf(0)) }
+        assertTrue("a page left to its recording, and one left to the phone's voice: nothing to make", store.finished(id))
+        assertEquals(1, started)
+
+        choices.setVoiceInstead(id, 0, true)
+        assertTrue(File(store.dir, "$id/0.recorded").delete())
+        said.clear()
+        val listen = Listen(id)
+        listen.start()
+
+        assertEquals(listOf(id), store.waiting())
+        assertEquals(2, started)
+        make()
+        assertTrue(store.made(id, 0) && store.finished(id) && store.live(id, 1))
+        assertEquals("only the page that was missing", linesOf(id, 0), said)
+    }
+
+    /** Not finding which pages play a recording as Listen opens doesn't hold the other repairs back. */
+    @Test
+    fun aMissingPageIsMadeEvenWhenListenCantFindWhichPagesPlayARecording() {
+        inUse()
+        val id = editionOf("Thursday", talk, french to null)
+        request(id)
+        make()
+        assertTrue(File(store.dir, "$id/0.recorded").delete())
+
+        runBlocking { podcasts.settleRecordings(id, pages = 3, recorded = null) }
+
+        assertEquals(listOf(id), store.waiting())
+    }
+
+    /**
+     * The maker holds the store while it copies a page's audio from another edition: a tap on
+     * "Have the voice read it instead" then mustn't wait for it. The phone's voice reads at once,
+     * saying the audio hasn't reached the page (not that it was left to its recording), and the
+     * page is asked for once the store is free.
+     */
+    @Test
+    fun choosingTheVoiceDoesntWaitForTheStore() {
+        inUse()
+        val id = editionOf("Thursday", talk)
+        request(id)
+        make()
+        val listen = Listen(id)
+        listen.start()
+        listen.clipsUntilTheRecording()
+        val held = java.util.concurrent.CountDownLatch(1)
+        val tapped = java.util.concurrent.CountDownLatch(1)
+        var inTime = false
+        val holder = Thread { synchronized(store) { held.countDown(); inTime = tapped.await(10, java.util.concurrent.TimeUnit.SECONDS) } }.apply { start() }
+        held.await()
+
+        listen.voiceInstead(wait = false)
+        tapped.countDown()
+
+        holder.join()
+        assertTrue("the tap came back while the store was held", inTime)
+        idleUntil { listen.phone.said.isNotEmpty() }
+        assertEquals(PodcastSpeaker.Instead.NOT_MADE_YET, listen.natural.instead.value)
+        idleUntil { started == 2 }
+        assertFalse(store.leftToRecording(id, 0))
+        assertEquals(listOf(id), store.waiting())
+    }
+
+    /**
+     * The voice chosen with Kokoro turned off asks for nothing, as nothing would make it. Turning
+     * Kokoro back on asks for the page, with the edition still open in Listen.
+     */
+    @Test
+    fun aPageTurnedBackToTheVoiceWhileKokoroIsOffIsAskedForWhenItsTurnedOn() {
+        inUse()
+        val id = editionOf("Thursday", talk)
+        request(id)
+        make()
+        runBlocking { settings.update { it.copy(listenVoice = ListenVoice.PHONE) } }
+        val listen = Listen(id)
+        listen.start()
+        listen.clipsUntilTheRecording()
+        listen.voiceInstead()
+        assertEquals(1, started)
+        assertTrue(store.finished(id) && store.leftToRecording(id, 0))
+
+        // As Settings turns it on (PodcastSetup.use).
+        inUse()
+        runBlocking { podcasts.resume() }
+
+        assertEquals(2, started)
+        assertEquals(listOf(id), store.waiting())
+        assertFalse(store.leftToRecording(id, 0))
+        assertTrue(log.read().toString(), log.read().any { it.endsWith("Edition $id page 0: the voice was chosen instead of its recording, so its body is made the next time the phone charges") })
+        make()
+        assertTrue(store.made(id, 0) && store.finished(id))
+    }
+
+    /** Asking for an edition's audio again asks for a page of it the voice was chosen for while Kokoro was off, too. */
+    @Test
+    fun askingForAnEditionsAudioAsksForAPageTurnedBackToTheVoice() {
+        inUse()
+        val id = editionOf("Thursday", talk)
+        request(id)
+        make()
+        choices.setVoiceInstead(id, 0, true)
+        assertTrue(store.finished(id) && store.leftToRecording(id, 0))
+
+        request(id)
+
+        assertEquals(listOf(id), store.waiting())
+        make()
+        assertTrue(store.made(id, 0) && store.finished(id))
+    }
+
+    /**
+     * The maker can't tell which pages play a recording (Settings won't read): it says so, and
+     * makes each as any other page, rather than leave one without audio on a guess. It looks again
+     * the next time the edition comes up, and what isn't made yet is left to its recording then.
+     */
+    @Test
+    fun recordingsThatCantBeFoundAreSaidSoAndThePagesAreMade() {
+        inUse()
+        val id = editionOf("Thursday", talk, lagos to null)
+        recordingsUnreadable = true
+        request(id)
+        afterLine = { if (it.startsWith("Talk 5 ")) podcasts.stop(id) }
+        make()
+        afterLine = {}
+
+        assertFalse(store.leftToRecording(id, 0))
+        assertEquals("made as any page, until it was stopped", 7, store.linesMade(id, 0))
+        val logged = log.read()
+        assertTrue(
+            logged.toString(),
+            logged.any {
+                it.endsWith(
+                    "Edition $id: couldn't find which pages play a recording (IOException), so each is made as any other page, " +
+                        "unless already left to its recording; looked for again the next time this edition comes up",
+                )
+            },
+        )
+
+        recordingsUnreadable = false
+        request(id)
+        make()
+        assertTrue(store.finished(id) && store.leftToRecording(id, 0) && store.made(id, 1))
+        assertEquals(7, store.linesMade(id, 0))
     }
 
     private fun inUse(voice: PodcastVoice = PodcastVoice.HEART) = runBlocking {

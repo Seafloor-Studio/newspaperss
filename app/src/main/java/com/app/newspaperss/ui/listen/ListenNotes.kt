@@ -35,6 +35,7 @@ import kotlin.math.roundToInt
 internal fun voiceNote(why: PodcastSpeaker.Instead?): String? = when (why) {
     PodcastSpeaker.Instead.NOT_MADE_YET -> "From here, your phone's voice: the audio hasn't reached this article yet."
     PodcastSpeaker.Instead.LEFT_OUT -> "This article plays in your phone's voice: it was left out of the audio, as it's not in English or couldn't be made."
+    PodcastSpeaker.Instead.LEFT_TO_RECORDING -> "From here, your phone's voice: the audio left this article to its recording."
     null -> null
 }
 

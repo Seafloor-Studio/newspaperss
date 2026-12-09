@@ -163,6 +163,33 @@ class ReadingsTest {
         )
     }
 
+    /**
+     * A page nested deeper than the parser's stack, or too large to hold, is an Error rather than
+     * an Exception: it too costs only its own recording, and the edition's are still found.
+     */
+    @Test
+    fun aPageTooDeepOrTooLargeToReadLeavesTheOthersTheirRecordings() = runTest {
+        val source = db.sources().insert(SourceEntity(url = "https://a.example/feed", title = "A"))
+        suspend fun post(guid: String, kind: EpisodeKind, seconds: Int? = 640) = db.articles().insertIgnoring(
+            ArticleEntity(sourceId = source, guid = guid, url = "https://a.example/$guid", title = guid, episodeKind = kind, audioUrl = "https://cdn.example/$guid.mp3", audioSeconds = seconds),
+        )
+        val ids = listOf(post("deep", EpisodeKind.TRANSCRIPT), post("narrated", EpisodeKind.ARTICLE), post("large", EpisodeKind.AUDIO_VERSION), post("notes", EpisodeKind.NOTES))
+        val contents = ids.mapIndexed { i, id -> EditionContent(EditionArticleEntity(editionId = 3, articleId = id, position = i, title = "$i", sourceTitle = "A", minutes = 7.0), state = null) }
+
+        readings.load(3, contents) {
+            when (it) {
+                0 -> throw StackOverflowError()
+                1 -> page(1_600)
+                else -> throw OutOfMemoryError()
+            }
+        }
+
+        assertEquals(setOf(1), readings.leftToRecordings(3)?.keys)
+        assertTrue(logged.single(), logged.single().contains("read by the voice instead: page 0 (its page wouldn't read), page 2 (its page wouldn't read)"))
+        assertEquals(Outcome.Read(Outcome.Why.UNREADABLE), readings.outcomes(3)?.get(2))
+        assertEquals("its notes are still followed by their episode", listOf(3), readings.ending(3).map { it.notesPage })
+    }
+
     /** A source, or one tt-rss feed, whose recordings are off is read by the voice; the rest play as before. */
     @Test
     fun aSourceWithItsRecordingsOffIsReadByTheVoice() = runTest {

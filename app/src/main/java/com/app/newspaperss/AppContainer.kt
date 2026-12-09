@@ -248,11 +248,14 @@ class AppContainer(
         val editionId = state.editionId ?: return
         readingSpeaker.setVoiceInstead(editionId, state.at.page, instead, state.at.line)
         listen.seek(state.at)
+        // After the seek, and off this thread: the voice reads on at once, and asking for the page's
+        // audio waits for the store, which the maker can hold for as long as a file takes to copy.
+        if (instead) appScope.launch { runCatching { podcasts.voiceChosen(editionId, state.at.page) } }
     }
 
     /** Listen's voice: a made podcast where there is one, the phone's elsewhere. */
     private val listenSpeaker by lazy {
-        PodcastSpeaker(speaker(), podcastStore, Media3Audio(podcastPlayer), log = logPlaying, inUse = podcastInUse)
+        PodcastSpeaker(speaker(), podcastStore, Media3Audio(podcastPlayer), log = logPlaying, voiceInstead = readingChoices::voiceInstead, inUse = podcastInUse)
     }
 
     /** Listen is to play the natural voice's audio where it's made. */
@@ -279,7 +282,17 @@ class AppContainer(
 
     private val listenMade: Lazy<ListenPlayer> = lazy {
         ListenPlayer(
-            if (EPISODES) readingSpeaker else listenSpeaker, listenProgress, open = { ListenBook.open(editions, it, readings.takeIf { EPISODES }) }, appScope,
+            if (EPISODES) readingSpeaker else listenSpeaker, listenProgress,
+            open = { id ->
+                ListenBook.open(editions, id, readings.takeIf { EPISODES }).also { book ->
+                    // Audio made when a page played a recording it no longer does: wanted after all. Best effort.
+                    // Null when they can't be found: the rest is still settled.
+                    val recorded = if (EPISODES) readings.leftToRecordings(id)?.keys else emptySet()
+                    // The book's own pages are what the maker makes: not the episodes after its end.
+                    if (book != null) runCatching { podcasts.settleRecordings(id, book.pages.count { !it.episode }, recorded) }
+                }
+            },
+            appScope,
             savedSpeed = settings.settings.map { it.listenSpeed }.distinctUntilChanged(),
             saveSpeed = { speed -> settings.update { it.copy(listenSpeed = speed) } },
             chime = MediaPlayerChime(context),
@@ -345,7 +358,10 @@ class AppContainer(
     /** The maker's, taking the thread count too, so [KokoroTrial] can try two against four. */
     private val podcastMakerEngine = { voice: PodcastVoice, threads: Int -> kokoroEngine(kokoroInstall, voice, threads) }
     internal val podcastStore = PodcastStore(File(context.filesDir, "podcasts"))
-    private val podcasts = Podcasts(podcastStore, settings, kokoroInstall, log = podcastLog, battery = { PodcastWorker.batteryNow(context) }, start = { PodcastWorker.enqueue(context) })
+    private val podcasts = Podcasts(
+        podcastStore, settings, kokoroInstall, log = podcastLog, battery = { PodcastWorker.batteryNow(context) },
+        voiceInstead = readingChoices::voiceInstead, start = { PodcastWorker.enqueue(context) },
+    )
 
     /** The notification's Stop: no more podcasts are made, until one is asked for. */
     fun stopMakingPodcasts() = podcasts.stopAll()
@@ -362,6 +378,12 @@ class AppContainer(
                 val around = Readings(db, choices = { settings.current().recordings })
                 if (!EPISODES) emptyList() else ListenBook.open(editions, editionId, around)?.use { book -> around.spokenAround(editionId) { book.script(it) } }.orEmpty()
             },
+            leftToRecordings = { editionId ->
+                // A release build plays no recordings. Where they can't be found this throws, and the
+                // maker makes the pages and says so: no page goes without audio on a guess.
+                if (!EPISODES) emptyMap() else Readings(db, choices = { settings.current().recordings }).leftToRecordings(editions, editionId)
+            },
+            voiceInstead = readingChoices::voiceInstead,
         )
     }
 

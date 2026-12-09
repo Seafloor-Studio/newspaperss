@@ -970,6 +970,41 @@ whose Kindle and KOReader answers ask for more on the same page).
     Listen plays a clip wherever there is one. Without one (not made yet,
     not English, or one that took the app down while made), the phone's
     voice says it.
+  - **A page that plays a recording isn't made in the natural voice**
+    beyond that: nobody hears a two-hour transcript read under its episode,
+    and making one took Kokoro longer than the episode runs. An audio
+    version that's passed over has nothing made either. The edition's audio
+    is ready without them, and their pieces of its bar are filled.
+    - **Have the voice read it instead** is the phone's voice at first, and
+      asks for the page: it's made the next time the phone charges, and the
+      natural voice reads it from then. Chosen before the audio is made, or
+      while the edition's other pages are being made, the page is made with
+      the rest. Back with the recording, what was made stays. Until it's
+      made the quiet line says the audio hasn't reached the article yet.
+    - A page that no longer plays its recording when the edition is opened
+      in Listen (its kind unticked, its source's recordings switched off)
+      is treated the same: the phone's voice, and made at the next charge.
+    - With the natural voice turned off, neither asks for anything. A page
+      turned to the voice then is asked for when the natural voice is
+      turned on, or the edition's audio asked for; the other when the
+      edition is next opened in Listen.
+    - An edition's audio is finished only when every page is made or left
+      out. One said to be finished with a page that's neither stops being
+      finished when the edition is opened in Listen, and the page is made
+      at the next charge.
+    - A recording that won't play is read on by the phone's voice, with
+      "From here, your phone's voice: the audio left this article to its
+      recording." Nothing is made for that: the connection may be back
+      tomorrow.
+    - Audio made before this stays. A page that was part-made isn't
+      carried on unless the voice is chosen.
+    - If the maker can't find which pages play a recording, it makes them
+      as any other page (all but those already left to a recording) and
+      looks again the next time the edition comes up: audio nobody may
+      hear, rather than a page without any. A page too deep or too large
+      to read is just not known to play one.
+    - The audio log says which pages were left to a recording, why one
+      was made after all, and when the recordings couldn't be found.
     - The page shows a mark every 30 seconds ("0:00", "0:30"), tinted as
       the episode reaches it: a pause, a call or a speed change plays on
       from where it got, ↶ goes back to the last mark, ↷ skips 30 seconds,
@@ -1400,7 +1435,7 @@ whose Kindle and KOReader answers ask for more on the same page).
     its audio is made, and in the phone's voice until then: from the next play or
     jump once it's made, never mid-sentence. The player shows the natural voice's name by
     the source, and a quiet line when an article of an edition with
-    audio plays in the phone's voice (not made yet, or left out).
+    audio plays in the phone's voice (not made yet, left out, or left to a recording that then wouldn't play).
     Under Listen on the edition page, a bar of its articles fills as each
     is made (an article being made fills as each ~2-minute piece is kept),
     with how many minutes are made, and whether it's being made now or

@@ -73,7 +73,7 @@ class PodcastLineTest {
         // Then made as it's being looked at.
         store.complete(7, 1)
         store.complete(7, 2)
-        store.finish(7)
+        store.finish(7, pages = 3)
         waitFor("Audio ready.")
     }
 
@@ -138,7 +138,7 @@ class PodcastLineTest {
     fun aFinishedPodcastOffersNoStop() {
         store.want(7, PodcastVoice.HEART)
         (0..2).forEach { store.complete(7, it) }
-        store.finish(7)
+        store.finish(7, pages = 3)
         show()
         waitFor("Audio ready.")
         assertTrue(compose.onAllNodes(androidx.compose.ui.test.hasText("Stop making")).fetchSemanticsNodes().isEmpty())
@@ -152,7 +152,7 @@ class PodcastLineTest {
         show()
         waitFor("articles it left out always do")
         store.complete(7, 2)
-        store.finish(7)
+        store.finish(7, pages = 3)
         waitFor("Audio ready. Articles left out")
     }
 
@@ -160,7 +160,7 @@ class PodcastLineTest {
     fun anEditionAllLeftOutIsntCalledReady() {
         store.want(7, PodcastVoice.HEART)
         (0..2).forEach { store.leaveLive(7, it) }
-        store.finish(7)
+        store.finish(7, pages = 3)
         show()
         waitFor("No audio could be made for this edition")
     }

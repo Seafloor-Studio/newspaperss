@@ -12,7 +12,8 @@ import kotlinx.coroutines.withContext
 /**
  * An edition's podcast as its page shows it.
  *
- * @param made for each article, in book order, whether it plays from the podcast.
+ * @param made for each article, in book order, whether it plays from the podcast, or is left to
+ *   the recording that plays in its place: nothing more is to be made for it.
  * @param leftOut for each article, whether the podcast left it to the phone's voice: not in
  *   English, or something Kokoro couldn't say.
  * @param share for each article, how much of it is made, 0 to 1.
@@ -44,6 +45,8 @@ class Podcasts(
     private val log: PodcastLog = PodcastLog(null),
     /** The battery now, for the log ("plugged in, charging, 64%"), or null if Android won't say. */
     private val battery: () -> String? = { null },
+    /** Whether the reader has the voice read a page instead of its recording ([ReadingChoices]). */
+    private val voiceInstead: (editionId: Long, page: Int) -> Boolean = { _, _ -> false },
     /** Starts [PodcastMaker] once the phone charges. */
     private val start: () -> Unit,
 ) {
@@ -53,7 +56,7 @@ class Podcasts(
         if (s.listenVoice != ListenVoice.PODCAST || pace == null || !install.complete) return@combine null
         PodcastProgress(
             asked = store.voice(editionId) != null,
-            made = (0 until articles).map { store.made(editionId, it) },
+            made = (0 until articles).map { store.made(editionId, it) || store.leftToRecording(editionId, it) },
             leftOut = (0 until articles).map { store.live(editionId, it) },
             finished = store.finished(editionId),
             pace = pace.toDouble(),
@@ -72,15 +75,75 @@ class Podcasts(
     suspend fun request(editionId: Long) {
         val s = settings.current()
         if (s.listenVoice != ListenVoice.PODCAST || !withContext(Dispatchers.IO) { install.complete }) return
-        withContext(Dispatchers.IO) { store.want(editionId, s.podcastVoice) }
+        withContext(Dispatchers.IO) {
+            store.want(editionId, s.podcastVoice)
+            wantChosen(editionId)
+        }
         // While it waits for the charger, Android holds the work and nothing is logged: a morning
         // with no run says nothing of why, unless the battery as it was asked for is here.
         log.add("Edition $editionId's audio asked for, in ${s.podcastVoice.label}; made once the phone charges" + (runCatching { battery() }.getOrNull()?.let { " (now $it)" } ?: ""))
         start()
     }
 
+    /**
+     * Kokoro is in use again: what was asked for before carries on, and so does a page the reader
+     * turned back to the voice while it was off, which nothing asked for then.
+     */
     suspend fun resume() {
-        if (withContext(Dispatchers.IO) { store.waiting().isNotEmpty() }) start()
+        val waiting = withContext(Dispatchers.IO) {
+            store.editions().forEach(::wantChosen)
+            store.waiting().isNotEmpty()
+        }
+        if (waiting) start()
+    }
+
+    /**
+     * The reader has the voice read [page] instead of its recording: if its audio was left to the
+     * recording, it's wanted after all, and made the next time the phone charges. The phone's
+     * voice reads it until then. Not while Kokoro isn't in use: [resume] asks then.
+     *
+     * Off the main thread, though it's a tap: [PodcastMaker] holds the store's lock while it
+     * copies a page's audio from another edition, and the log's while it writes.
+     */
+    suspend fun voiceChosen(editionId: Long, page: Int) = withContext(Dispatchers.IO) {
+        if (inUse() && wantWhole(editionId, page, CHOSEN)) startIfWaiting(editionId)
+    }
+
+    /**
+     * As Listen opens [editionId], whose book has [pages] pages: [recorded] are the pages it plays
+     * a recording for now, or passes over, null when that couldn't be found. A page left to a recording when its audio was made that
+     * isn't one of them any more (its kind unticked in Settings, its source's recordings switched
+     * off), or that the reader turned back to the voice, is wanted after all. So is one of a
+     * podcast said to be finished that's neither made nor left out, as a page un-marked while its
+     * edition was made once came to be. Not while Kokoro isn't in use: nothing would make it, and
+     * it's asked again when Kokoro is turned on, or the edition next opened.
+     */
+    suspend fun settleRecordings(editionId: Long, pages: Int, recorded: Set<Int>?) = withContext(Dispatchers.IO) {
+        if (!inUse()) return@withContext
+        var wanted = recorded != null && store.leftToRecordings(editionId).filter { it !in recorded }.count { wantWhole(editionId, it, "no longer plays a recording") } > 0
+        if (wantChosen(editionId)) wanted = true
+        if (store.unfinishUnsettled(editionId, pages)) {
+            log.add("Edition $editionId: its audio was said to be finished with a page neither made nor left out, so that's made the next time the phone charges")
+            wanted = true
+        }
+        if (wanted) startIfWaiting(editionId)
+    }
+
+    private suspend fun inUse() = settings.current().listenVoice == ListenVoice.PODCAST && install.complete
+
+    /** Wants each page of [editionId] left to its recording that the reader has the voice read instead: true if any was. */
+    private fun wantChosen(editionId: Long): Boolean =
+        store.leftToRecordings(editionId).filter { voiceInstead(editionId, it) }.count { wantWhole(editionId, it, CHOSEN) } > 0
+
+    private fun wantWhole(editionId: Long, page: Int, why: String): Boolean {
+        if (!store.wantWhole(editionId, page)) return false
+        log.add("Edition $editionId page $page: $why, so its body is made the next time the phone charges")
+        return true
+    }
+
+    // One the reader stopped waits for Make the rest.
+    private fun startIfWaiting(editionId: Long) {
+        if (editionId in store.waiting()) start()
     }
 
     /** Stops making [editionId]'s podcast between sentences, keeping what's made; [request] carries on. */
@@ -105,4 +168,8 @@ class Podcasts(
     val bytes: Flow<Long> = store.changes.map { store.bytes() }.flowOn(Dispatchers.IO)
 
     fun deleteAll() = store.deleteAll()
+
+    private companion object {
+        const val CHOSEN = "the voice was chosen instead of its recording"
+    }
 }

@@ -24,6 +24,8 @@ class PodcastSpeaker(
     private val audio: PodcastAudio,
     /** For the podcast log: where each play starts, and what interrupted one. */
     private val log: (String) -> Unit = {},
+    /** Whether the reader has the voice read a page instead of its recording ([ReadingChoices]). */
+    private val voiceInstead: (editionId: Long, page: Int) -> Boolean = { _, _ -> false },
     private val inUse: () -> Boolean,
 ) : Speaker {
     override var listener: Speaker.Listener? = null
@@ -48,6 +50,9 @@ class PodcastSpeaker(
 
         /** The podcast left it to the phone's voice: not in English, or something Kokoro couldn't say. */
         LEFT_OUT,
+
+        /** The podcast left it to its recording ([PodcastStore.leftToRecording]), which isn't playing though the reader didn't choose the voice. */
+        LEFT_TO_RECORDING,
     }
 
     /** The article the voice was chosen for, and its pieces if it plays from the podcast. */
@@ -119,6 +124,9 @@ class PodcastSpeaker(
             pieces.isNotEmpty() || !inUse() || podcasts.voice(editionId) == null -> null
             // Left to the phone's voice, or made from other sentences than the book now has.
             podcasts.live(editionId, page) || made.isNotEmpty() -> Instead.LEFT_OUT
+            // The reader chose the voice, so the recording isn't why: the page is to be made, whether
+            // or not the store has been told yet (that trails the tap, and waits for Kokoro to be on).
+            podcasts.leftToRecording(editionId, page) && !voiceInstead(editionId, page) -> Instead.LEFT_TO_RECORDING
             else -> Instead.NOT_MADE_YET
         }
     }

@@ -24,6 +24,10 @@ import java.util.UUID
  * Each page also notes its [saidKey]: what's said on it and in which voice. An article that comes
  * back in a later edition (one not sent gives its articles back) has the same key, and [reuse]
  * links the audio already made rather than Kokoro making it again.
+ *
+ * A page Listen plays a recording for is left to it ([leaveToRecording]): none of it is made, and
+ * it's settled all the same. It isn't [made], which is what keeps it from being played as a page's
+ * audio or passed to another edition as one.
  */
 class PodcastStore(val dir: File) {
     private val _changes = MutableStateFlow(0)
@@ -50,9 +54,12 @@ class PodcastStore(val dir: File) {
         changed()
     }
 
-    /** How much of [page] is made, 0 to 1: whole once it's made, by its lines while it's being made. */
+    /**
+     * How much of [page] is made, 0 to 1: whole once it's made or left to its recording (nothing
+     * more is coming), by its lines while it's being made.
+     */
     fun share(editionId: Long, page: Int): Double {
-        if (made(editionId, page)) return 1.0
+        if (made(editionId, page) || leftToRecording(editionId, page)) return 1.0
         val lines = read(editionId, "$page.$LINES")?.toIntOrNull()?.takeIf { it > 0 } ?: return 0.0
         return (linesMade(editionId, page).toDouble() / lines).coerceIn(0.0, 1.0)
     }
@@ -96,11 +103,11 @@ class PodcastStore(val dir: File) {
     /** [wanted], and still the asking a run started on ([asked]). */
     fun wanted(editionId: Long, asked: String?): Boolean = wanted(editionId) && asked(editionId) == asked
 
+    /** Every edition with a podcast's folder, whether or not it's still wanted. */
+    fun editions(): List<Long> = (dir.listFiles() ?: emptyArray()).mapNotNull { it.name.toLongOrNull() }
+
     /** Editions whose podcast was asked for and isn't finished or stopped, newest first. */
-    fun waiting(): List<Long> = (dir.listFiles() ?: emptyArray())
-        .mapNotNull { it.name.toLongOrNull() }
-        .filter { wanted(it) && !finished(it) }
-        .sortedDescending()
+    fun waiting(): List<Long> = editions().filter { wanted(it) && !finished(it) }.sortedDescending()
 
     /** The space [editionId]'s podcast's audio takes, in bytes: none until a piece is kept. */
     fun bytes(editionId: Long): Long = audioBytes(folder(editionId))
@@ -184,7 +191,38 @@ class PodcastStore(val dir: File) {
     /** Whether [page] is left to the phone's voice: not English, or something Kokoro couldn't say. */
     fun live(editionId: Long, page: Int): Boolean = File(folder(editionId), "$page.$LIVE").exists()
 
-    fun settled(editionId: Long, page: Int): Boolean = made(editionId, page) || live(editionId, page)
+    /**
+     * Whether [page] is left to the recording Listen plays in its place (or, an audio version
+     * passed over, on its post's page): the voice isn't asked for its body, so it isn't made.
+     */
+    fun leftToRecording(editionId: Long, page: Int): Boolean = File(folder(editionId), "$page.$RECORDED").exists()
+
+    /** The pages of [editionId] left to a recording. */
+    fun leftToRecordings(editionId: Long): List<Int> = (folder(editionId).listFiles() ?: emptyArray())
+        .mapNotNull { it.name.takeIf { n -> n.endsWith(".$RECORDED") }?.removeSuffix(".$RECORDED")?.toIntOrNull() }
+        .sorted()
+
+    /** Leaves [page] to its recording, keeping whatever of it is made: it's wanted again if the voice is ([wantWhole]). */
+    @Synchronized
+    fun leaveToRecording(editionId: Long, page: Int) {
+        write(editionId, "$page.$RECORDED", "")
+        changed()
+    }
+
+    /**
+     * Wants [page] made after all: the voice is to read it, not its recording. Its podcast is no
+     * longer finished, so the next run makes it, from whatever of it is made. False if it wasn't
+     * left to a recording.
+     */
+    @Synchronized
+    fun wantWhole(editionId: Long, page: Int): Boolean {
+        if (!File(folder(editionId), "$page.$RECORDED").delete()) return false
+        File(folder(editionId), FINISHED).delete()
+        changed()
+        return true
+    }
+
+    fun settled(editionId: Long, page: Int): Boolean = made(editionId, page) || live(editionId, page) || leftToRecording(editionId, page)
 
     fun finished(editionId: Long): Boolean = File(folder(editionId), FINISHED).exists()
 
@@ -211,6 +249,7 @@ class PodcastStore(val dir: File) {
     @Synchronized
     fun complete(editionId: Long, page: Int) {
         write(editionId, "$page.$MADE", "")
+        File(folder(editionId), "$page.$RECORDED").delete()
         changed()
     }
 
@@ -222,10 +261,29 @@ class PodcastStore(val dir: File) {
         changed()
     }
 
+    /**
+     * Finishes [editionId]'s podcast, of [pages] pages, if every one is [settled] at this moment.
+     * False, and not finished, if one isn't: a page left to its recording can be wanted after all
+     * ([wantWhole]) while the pages after it are made, and nothing would look at it again.
+     */
     @Synchronized
-    fun finish(editionId: Long) {
+    fun finish(editionId: Long, pages: Int): Boolean {
+        if ((0 until pages).any { !settled(editionId, it) }) return false
         write(editionId, FINISHED, "")
         changed()
+        return true
+    }
+
+    /**
+     * Unfinishes a podcast said to be finished with one of its [pages] pages not [settled], so the
+     * next run makes it: true if it was one.
+     */
+    @Synchronized
+    fun unfinishUnsettled(editionId: Long, pages: Int): Boolean {
+        if (!finished(editionId) || (0 until pages).all { settled(editionId, it) }) return false
+        File(folder(editionId), FINISHED).delete()
+        changed()
+        return true
     }
 
     /** Adds to what making [editionId]'s podcast has cost: time spent, and seconds of speech made. */
@@ -363,6 +421,7 @@ class PodcastStore(val dir: File) {
             }
         }
         write(editionId, "$page.$MADE", "")
+        File(folder, "$page.$RECORDED").delete()
         saidKey(from, fromPage)?.let { write(editionId, "$page.$KEY", it) }
         changed()
         return true
@@ -419,6 +478,7 @@ class PodcastStore(val dir: File) {
         private const val PART = "part"
         private const val KEY = "said"
         private const val CLIP = "clip"
+        private const val RECORDED = "recorded"
 
         private fun hash(text: String): String =
             java.security.MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).take(16).joinToString("") { "%02x".format(it) }

@@ -54,7 +54,9 @@ class PodcastSpeakerTest {
     }
 
     private val logged = mutableListOf<String>()
-    private val speaker by lazy { PodcastSpeaker(phone, store, audio, logged::add) { inUse } }
+    /** Pages the reader has the voice read instead of their recording. */
+    private val voiceChosen = mutableSetOf<Pair<Long, Int>>()
+    private val speaker by lazy { PodcastSpeaker(phone, store, audio, logged::add, voiceInstead = { e, p -> (e to p) in voiceChosen }) { inUse } }
     private val heard = mutableListOf<String>()
 
     private fun listen() {
@@ -309,6 +311,23 @@ class PodcastSpeakerTest {
         // An edition without a podcast needs no word about it.
         speaker.speak(LineId(1, 8, 0, 0, 5).toString(), "Nautilus", null, 1f, flush = true)
         assertNull(speaker.instead.value)
+    }
+
+    /**
+     * A page left to its recording says so when the phone's voice reads it (the recording wouldn't
+     * play). Once the reader chose the voice, the recording isn't why: its audio just isn't made
+     * yet, whether or not the page has been asked for since (Kokoro may have been off at the tap).
+     */
+    @Test
+    fun aPageTheReaderTurnedToTheVoiceIsntSaidToBeLeftToItsRecording() {
+        made(page = 0)
+        store.leaveToRecording(7, 1)
+        speaker.speak(id(0, page = 1), "The Example Show", null, 1f, flush = true)
+        assertEquals(PodcastSpeaker.Instead.LEFT_TO_RECORDING, speaker.instead.value)
+
+        voiceChosen += 7L to 1
+        speaker.speak(id(0, page = 1, generation = 2), "The Example Show", null, 1f, flush = true)
+        assertEquals(PodcastSpeaker.Instead.NOT_MADE_YET, speaker.instead.value)
     }
 
     @Test

@@ -9,6 +9,7 @@ import com.app.newspaperss.core.listen.ListenTime
 import com.app.newspaperss.data.AppDatabase
 import com.app.newspaperss.data.ArticleEntity
 import com.app.newspaperss.data.EditionContent
+import com.app.newspaperss.data.EditionRepository
 import com.app.newspaperss.data.PublicationEntity
 import com.app.newspaperss.settings.Recordings
 import kotlinx.coroutines.CancellationException
@@ -78,6 +79,14 @@ data class EndEpisode(val notesPage: Int, val title: String, val source: String?
         const val MARK_SECONDS = 30
     }
 }
+
+/**
+ * A page whose body Listen doesn't ask the voice for (see [Readings.leftToRecordings]).
+ *
+ * @param why for the audio log, after the page's number: "plays its episode".
+ * @param heading how many lines the voice still says, before the recording.
+ */
+data class LeftToRecording(val why: String, val heading: Int)
 
 /** What the voice says between a recording's heading and the recording: "Now the episode itself, 58 minutes." */
 fun announcement(reading: Reading): String {
@@ -185,6 +194,29 @@ class Readings(
      */
     fun passedOver(editionId: Long): Set<Int> = loaded?.takeIf { it.editionId == editionId }?.passedOver.orEmpty()
 
+    /**
+     * The pages of [editionId] whose body Listen doesn't ask the voice for, and why: one that plays
+     * a recording in its place, after its heading, or is passed over. Not the episodes after the
+     * edition, which aren't pages of its book. For [PodcastMaker], which makes only what the voice
+     * will say. Null unless [load] has read the edition.
+     */
+    fun leftToRecordings(editionId: Long): Map<Int, LeftToRecording>? = loaded?.takeIf { it.editionId == editionId }?.let { l ->
+        l.readings.mapValues { (_, reading) -> LeftToRecording("plays ${if (reading.episode) "its episode" else "its recorded reading"}", reading.bodyLine) } +
+            l.passedOver.associateWith { LeftToRecording("is passed over (its recording plays on page ${(l.outcomes[it] as? Outcome.PlaysWith)?.page})", 0) }
+    }
+
+    /**
+     * [leftToRecordings] for an edition's book, opened here to find them. Throws what kept them
+     * from being found, where Listen carries on without: [PodcastMaker] says so in its log. Null
+     * if the book is gone.
+     */
+    suspend fun leftToRecordings(editions: EditionRepository, editionId: Long): Map<Int, LeftToRecording>? {
+        var notFound: Exception? = null
+        val found = ListenBook.open(editions, editionId, this) { notFound = it }?.use { leftToRecordings(editionId) }
+        notFound?.let { throw it }
+        return found
+    }
+
     /** The pages passed over whose recording plays on [page] of [editionId]: heard when it is. */
     fun passedOverWith(editionId: Long, page: Int): List<Int> = loaded?.takeIf { it.editionId == editionId }?.let { l ->
         l.passedOver.filter { l.outcomes[it] == Outcome.PlaysWith(page) }
@@ -219,8 +251,24 @@ class Readings(
      * episode to play: how often each reason comes up, on a reader's own feeds. A source whose
      * recordings are switched off ([PublicationEntity.recordingsOff]) is read by the voice; the
      * switch is read here, so an edition already open carries on as it started.
+     *
+     * A page nested too deep or too large to read is one that wouldn't read, as it is for the
+     * maker: it has no recording, and the pages around it still have theirs.
      */
-    suspend fun load(editionId: Long, contents: List<EditionContent>, script: suspend (page: Int) -> ListenScript?) {
+    suspend fun load(editionId: Long, contents: List<EditionContent>, script: suspend (page: Int) -> ListenScript?) = find(editionId, contents) { page ->
+        try {
+            script(page)
+        } catch (e: StackOverflowError) {
+            throw Unreadable(e)
+        } catch (e: OutOfMemoryError) {
+            throw Unreadable(e)
+        }
+    }
+
+    /** An Error reading a page, as the Exception every page's reading is guarded against. */
+    private class Unreadable(cause: Throwable) : Exception(cause)
+
+    private suspend fun find(editionId: Long, contents: List<EditionContent>, script: suspend (page: Int) -> ListenScript?) {
         val found = mutableMapOf<Int, Reading>()
         val outcomes = mutableMapOf<Int, Outcome>()
         val notes = mutableListOf<String>()

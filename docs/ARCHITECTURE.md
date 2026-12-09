@@ -392,6 +392,30 @@ flowchart LR
     app down every run doesn't keep the pages after it from audio that's
     already there. A page whose book can't be read in that pass is left for
     its turn.
+  - A page Listen plays a recording for, or passes over, is left to it.
+    Each time an edition comes up the maker asks a `Readings` of its own
+    which pages those are (`leftToRecordings`, from the same `load` Listen
+    runs), marks each (`PodcastStore.leaveToRecording`, a `<page>.recorded`
+    file) and makes none of it: its heading is among the clips. A marked
+    page is settled but not `made`, so `PodcastSpeaker` doesn't play it as
+    a page and `reuse` doesn't pass it on; whatever was made of it before
+    stays. A page the reader turned back to the voice (`ReadingChoices`)
+    isn't marked. `PodcastStore.wantWhole` takes the mark and the
+    edition's `finished` away, so the next run makes the page: from
+    `Podcasts.voiceChosen` when the reader picks the voice (off the main
+    thread: the maker can hold the store's lock for a file copy), and from
+    `Podcasts.settleRecordings` when Listen opens an edition whose marked
+    page no longer plays a recording. Both queue the work. `resume`
+    (Kokoro turned on) and `request` do the same for pages the reader
+    turned to the voice while Kokoro was off. A recording that fails to
+    play asks for nothing.
+  - `PodcastStore.finish` refuses while a page is neither made, left to
+    the phone's voice nor marked: a mark taken away while later pages were
+    made brings the edition up again in the same run. `settleRecordings`
+    un-finishes a podcast that says it's finished with such a page.
+  - A lookup that fails (`Readings.leftToRecordings(editions, id)` throws
+    what `ListenBook.open` would only log) is logged, and the pages are
+    made.
   - `KokoroEngine.lock` keeps one Kokoro loaded at a time, the speed check
     included: a stopped run's native code runs on until its sentence ends.
   - `KokoroThread` runs all of Kokoro's native calls on one thread at

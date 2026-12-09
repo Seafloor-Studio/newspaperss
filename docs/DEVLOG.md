@@ -18,6 +18,23 @@ caught, and what got in the way. Newest first. Times are Pacific.
 
 ## Wed 9 Dec
 
+### The natural voice doesn't make a page its recording plays instead of
+- **Why:** the audio log showed Kokoro spending most of three charging sessions on one transcript, a page whose episode plays in its place. Nobody hears that audio unless they pick the voice instead.
+- **Built:**
+  - A page that plays a recording (a transcript's episode, a narrated article's narration or audio version) has none of its body made, and an audio version passed over has nothing made. The maker asks which pages those are the way Listen does (`Readings`, with the Recordings settings, each source's switch, the length checks and "once an edition"), each time the edition comes up. The edition's audio finishes without them.
+  - The heading before a recording was already made as clips, so "only its heading" needed no new audio: the page itself is marked as left to its recording, and nothing of it is made. A marked page isn't "made", so it's never played as a page or reused by another edition as one.
+  - **Have the voice read it instead** is the phone's voice at once, and queues the page: made at the next charge, then read in the natural voice. Chosen before the audio is made, the page is made with the rest. Back with the recording, the audio stays.
+  - A page that no longer plays its recording when Listen opens the edition (a tick taken off, a source switched off) is queued the same way. Neither queues anything while Kokoro is turned off: a page turned to the voice is queued when Kokoro is turned on or the edition's audio asked for, the other when the edition is next opened.
+  - A recording that won't play is read on by the phone's voice and queues nothing. The quiet line says the audio left the article to its recording; for a page the reader turned to the voice, that the audio hasn't reached it yet.
+  - Review fixes:
+    - A page turned back to the voice (or found to play no recording) while the edition's later pages were being made was never made, and the edition said "Audio ready". An edition now finishes only if every page is made or left out at that moment, checked under the store's lock; otherwise it comes up again in the same run. Listen opening an edition already in that state un-finishes it.
+    - The tap did the store's work on the main thread, behind a lock the maker holds while it copies a page's audio. The voice now starts first and the asking follows on a background thread.
+    - If the maker can't find which pages play a recording, it used to say nothing and make everything. It still makes them (audio nobody may hear beats a page with none), says so in the log, and looks again the next time the edition comes up. A page too deep or too large to read no longer ends the run: it's just not known to play a recording.
+  - Audio already made is left alone: a page made whole stays made, a part-made one stops there unless the voice is chosen.
+  - The log: "Edition 79 page 5: plays its episode, so only its heading (2 lines) is made, with the clips", and "…the voice was chosen instead of its recording, so its body is made the next time the phone charges".
+- **Not done:** a page left to its recording doesn't take another edition's whole audio for the same page, though it could for free; finding it means reading the page every run, which is what this saves. If the voice is chosen, it's taken then.
+- **Tested:** seventeen cases in `PodcastMakerTest`, with the stand-in Kokoro, the real store, `Readings` on a real database, and Listen's own speakers and player for the playing; one each in `ReadingsTest` and `PodcastSpeakerTest`. `AppContainer`'s two hooks (the switch, and opening an edition) are only compiled.
+
 ### How many editions stay on the phone is the reader's choice
 - **Why:** the newest 14 editions kept their book, a number fixed in code. Audio made for an edition, and soon recordings downloaded for it, take far more space than the book, so how much is kept should be one choice the reader makes.
 - **Built:**

@@ -31,8 +31,12 @@ class ListenBook(
     override fun close() = onClose()
 
     companion object {
-        /** The edition's book, or null if the edition or its file is gone; [readings] learns which of its pages have a recording. */
-        suspend fun open(editions: EditionRepository, editionId: Long, readings: Readings? = null): ListenBook? {
+        /**
+         * The edition's book, or null if the edition or its file is gone; [readings] learns which
+         * of its pages have a recording. The book opens without them if they can't be found:
+         * [recordingsNotFound] is told why.
+         */
+        suspend fun open(editions: EditionRepository, editionId: Long, readings: Readings? = null, recordingsNotFound: (Exception) -> Unit = {}): ListenBook? {
             val edition = editions.byId(editionId) ?: return null
             val file = editions.fileOf(edition) ?: return null
             val contents = editions.observeContents(editionId).first().sortedBy { it.entry.position }
@@ -60,6 +64,7 @@ class ListenBook(
                 throw e
             } catch (e: Exception) {
                 Log.w("ListenBook", "Couldn't find the recordings: ${e.javaClass.name}")
+                recordingsNotFound(e)
             }
             finding = false
             ending = readings?.ending(editionId).orEmpty()
