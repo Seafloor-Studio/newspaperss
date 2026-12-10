@@ -870,8 +870,11 @@ whose Kindle and KOReader answers ask for more on the same page).
   more than an article says so under its title, in an edition's contents and a
   source's newest articles: "Episode notes", "Transcript of …", "Audio version of
   “October 15”", or "Has an audio version" on the post a reading belongs to. The
-  article screen has a banner above the page, for the article on screen, saying
-  what Listen does with it. It comes from the choices Listen makes as it opens the
+  article screen has a banner at the top of the page, for the article on screen, saying
+  what Listen does with it. It and Listen's notes ("Playing its episode", the
+  voice's note) are the page's first row and scroll away with it, so the
+  screen is the article's; an error and "You've heard the whole edition." stay
+  put. It comes from the choices Listen makes as it opens the
   edition (its Settings › Listening ticks, the source's switch, the audio's
   length, a recording already played by another post), worked out again when the
   article screen opens or the ticks change; none shows until then. So:

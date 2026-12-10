@@ -50,6 +50,7 @@ import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTouchInput
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
@@ -800,6 +801,10 @@ class ScreenshotTest {
     @Test
     fun listenPlayingEpisode() = shootListening("11f-listen-episode", voice = null, recording = true, episode = true)
 
+    /** Scrolled, the notes over the page go with it: the screen is the article's. */
+    @Test
+    fun listenPlayingEpisodeScrolled() = shootListening("11f2-listen-episode-scrolled", voice = null, recording = true, episode = true, scrolled = true)
+
     /** Past the edition's end: a notes post's episode, playing on a page of its own. */
     @Test
     fun listenPlayingAnEpisodeAtTheEnd() = shootEditionWithEpisodes("11g-listen-episode-at-the-end", page = 4)
@@ -846,7 +851,7 @@ class ScreenshotTest {
         }
     }
 
-    private fun shootListening(name: String, voice: PodcastVoice?, instead: PodcastSpeaker.Instead? = null, textSize: PreviewTextSize = PreviewTextSize.DEFAULT, recording: Boolean = false, episode: Boolean = false) {
+    private fun shootListening(name: String, voice: PodcastVoice?, instead: PodcastSpeaker.Instead? = null, textSize: PreviewTextSize = PreviewTextSize.DEFAULT, recording: Boolean = false, episode: Boolean = false, scrolled: Boolean = false) {
         val files = tmp.newFolder()
         val picture = Bitmap.createBitmap(600, 300, Bitmap.Config.ARGB_8888).apply {
             val canvas = Canvas(this)
@@ -883,7 +888,9 @@ class ScreenshotTest {
         speaker.startNext()
         val now = ReadingSpeaker.Now(id, 1, Reading("https://example.com/knots.mp3", if (episode) 5_220 else 540, own = episode, bodyLine = 3, starts = listOf(0.0), episode = episode), voiceInstead = false).takeIf { recording }
         val listen = Listening(player, StoredListenProgress(ApplicationProvider.getApplicationContext()), EditionRepository(db, tmp.newFolder(), clock), podcastVoice = MutableStateFlow(voice), instead = MutableStateFlow(instead), reading = MutableStateFlow(now)) {}
-        shoot(name, ready = { player.state.value.at.line == 6 && compose.onAllNodes(hasText("Opening…")).fetchSemanticsNodes().isEmpty() }) {
+        shoot(name, ready = { player.state.value.at.line == 6 && compose.onAllNodes(hasText("Opening…")).fetchSemanticsNodes().isEmpty() }, act = {
+            if (scrolled) compose.onNode(hasScrollToIndexAction()).performScrollToNode(hasText("Mathematicians had", substring = true))
+        }) {
             ArticlePreviewScreen(
                 loadFile = { File(files, "l.epub") }, position = 1, title = knots.title, onBack = {}, onListen = {}, textSize = textSize,
                 listen = listen,

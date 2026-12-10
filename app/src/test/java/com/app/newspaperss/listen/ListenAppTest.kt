@@ -625,6 +625,22 @@ class ListenAppTest {
         compose.onNodeWithText("no timings", substring = true).assertDoesNotExist()
     }
 
+    /** The notes over a page are its first row, so they leave the screen to the article once it's scrolled. */
+    @Test
+    fun thePagesNotesScrollAwayWithIt() {
+        val id = edition()
+        startAndWait(id)
+        val now = kotlinx.coroutines.flow.MutableStateFlow<ReadingSpeaker.Now?>(
+            ReadingSpeaker.Now(id, 0, Reading("https://cdn.example/e.mp3", 900, own = true, bodyLine = 3, starts = listOf(0.0), episode = true), voiceInstead = false),
+        )
+        compose.setContent(playing(id, reading = now))
+        compose.idleUntil { compose.onAllNodesWithText("Have the voice read it instead").fetchSemanticsNodes().isNotEmpty() }
+        // In the page's own list, where a page that fills the screen scrolls them off it.
+        val inThePage = hasAnyAncestor(hasScrollToIndexAction())
+        compose.onNode(hasText("Have the voice read it instead") and inThePage).assertIsDisplayed()
+        compose.onNode(hasText("no timings", substring = true) and inThePage).assertIsDisplayed()
+    }
+
     @Test
     fun anArticlePlayingItsRecordingSaysSoAndOffersTheVoiceInstead() {
         val id = edition()

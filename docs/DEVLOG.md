@@ -16,6 +16,13 @@ caught, and what got in the way. Newest first. Times are Pacific.
   3. Once it's published, tell people where readers are (r/rss, r/androidapps): F-Droid's only early exception is "proven to have some users".
 - **Also waiting on you:** on a phone, ⋮ › Save a copy… on a sent edition, saved to Downloads, then opened from Files in an e-reader app (#338). The F-Droid merge request now has a date on it: **not before late December 2026**, three months of active development from this repository's first commit (29 Sep) — the one exception in reach is "proven to have some users", so readers on the GitHub APK are what moves it earlier. `docs/RELEASING.md` has the template's requirements. Also: two weeks of episode labels in real use (report a wrong one with Send for a look), and how the recordings sound in Listen; an `episodes` label on the repo; whether the `handle-issues` skill learns about "Episode label:" issues (claude-playground). [#18](https://github.com/Seafloor-Studio/newspaperss/issues/18), a Dropbox app key (only matters for Kobo). Five rss-to-e-reader PRs (#24–#28) are open for your batch review.
 
+## Thu 10 Dec
+
+### The notes over an article scroll away with it
+- **Why:** reported from a phone: a transcript playing its episode had the recording note, the "no timings" line and the episode banner pinned over the page and the player under it, leaving the article about a third of the screen.
+- **Built:** Listen's notes and the banner are the page's first row, so scrolling gives their space to the article; scrolling back to the top finds them. An error and "You've heard the whole edition." stay above the page. The player is unchanged.
+- **Tested:** `ListenAppTest.thePagesNotesScrollAwayWithIt` (fails on main); a scrolled shot, `11f2-listen-episode-scrolled`.
+
 ## Wed 9 Dec
 
 ### Recordings are downloaded for Listen (debug builds)
