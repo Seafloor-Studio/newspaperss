@@ -33,6 +33,7 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.isDisplayed
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.media3.common.Player
@@ -641,6 +642,42 @@ class ListenAppTest {
         compose.onNode(hasText("no timings", substring = true) and inThePage).assertIsDisplayed()
     }
 
+    /** The page turns to the paragraph the voice is in, not the one before it, however tall that is. */
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE) // Text that wraps, so a paragraph can be taller than the screen.
+    fun thePageFollowsTheVoiceToItsOwnParagraph() {
+        val tall = (1..300).joinToString(" ") { "Sentence $it takes room on the page." }
+        val id = edition("Friday Morning Edition", EditionArticle(title = "A long one", sourceTitle = "S", url = "https://example.com/long", bodyHtml = "<p>It starts.</p><p>$tall</p><p>The line after it.</p>", minutes = 9.0))
+        startAndWait(id)
+        compose.setContent(playing(id))
+        compose.idleUntil { compose.onAllNodesWithText("It starts.").fetchSemanticsNodes().isNotEmpty() }
+
+        assertFalse(compose.onNode(hasText("The line after it.")).isDisplayed())
+        val line = player.state.value.script!!.lines.indexOfFirst { it.spoken == "The line after it." }
+        player.seek(ListenPosition(0, line))
+
+        compose.idleUntil { compose.onAllNodesWithText("The line after it.").fetchSemanticsNodes().isNotEmpty() && compose.onNode(hasText("The line after it.")).isDisplayed() }
+    }
+
+    /** A tap reads from a sentence of the article; the notes over it aren't the article. */
+    @Test
+    fun aTapOnTheNotesOverThePageDoesntMoveTheVoice() {
+        val id = edition()
+        startAndWait(id)
+        val now = kotlinx.coroutines.flow.MutableStateFlow<ReadingSpeaker.Now?>(
+            ReadingSpeaker.Now(id, 0, Reading("https://cdn.example/e.mp3", 900, own = true, bodyLine = 3, starts = listOf(0.0), episode = true), voiceInstead = false),
+        )
+        compose.setContent(playing(id, reading = now, banner = com.app.newspaperss.ui.components.Banner("Transcript of an episode. Listen plays the episode in its place.")))
+        compose.idleUntil { compose.onAllNodesWithText("Transcript of an episode.", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        val at = player.state.value.at
+
+        for (note in listOf("Transcript of an episode.", "Playing its episode", "no timings")) {
+            compose.onNodeWithText(note, substring = true).performTouchInput { click() }
+            compose.waitForIdle()
+            assertEquals(note, at, player.state.value.at)
+        }
+    }
+
     @Test
     fun anArticlePlayingItsRecordingSaysSoAndOffersTheVoiceInstead() {
         val id = edition()
@@ -765,6 +802,7 @@ class ListenAppTest {
         onVoiceInstead: (Boolean) -> Unit = {},
         instead: kotlinx.coroutines.flow.StateFlow<PodcastSpeaker.Instead?> = kotlinx.coroutines.flow.MutableStateFlow(null),
         podcastVoice: kotlinx.coroutines.flow.StateFlow<com.app.newspaperss.settings.PodcastVoice?> = kotlinx.coroutines.flow.MutableStateFlow(null),
+        banner: com.app.newspaperss.ui.components.Banner? = null,
     ): @androidx.compose.runtime.Composable () -> Unit {
         val at = player.state.value.at.page
         return {
@@ -772,6 +810,7 @@ class ListenAppTest {
                 loadFile = { repo.byId(id)?.let(repo::fileOf) }, position = at, title = "An article", onBack = {}, textSize = textSize,
                 onListen = { listening.start(id, ListenPosition(it, 0)) }, editionId = id,
                 listen = listenOf(player, reading = reading, instead = instead, podcastVoice = podcastVoice, voiceInstead = onVoiceInstead),
+                bannerFor = { banner },
             )
         }
     }

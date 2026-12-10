@@ -360,9 +360,11 @@ class ArticlePreviewScreenTest {
     }
 
     @Test
+    @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE) // Text that wraps, for the tall paragraph.
     fun aFootnotesLinkGoesToItsNote() {
         val file = tmp.newFile("fn.epub")
-        val filler = "<p>A paragraph that takes room on the page.</p>".repeat(40)
+        // Its last paragraph is taller than the screen: landing a row short of the note leaves the note off it.
+        val filler = "<p>A paragraph that takes room on the page.</p>".repeat(40) + "<p>" + (1..300).joinToString(" ") { "Sentence $it takes room on the page." } + "</p>"
         file.writeEpub(listOf(EditionArticle(title = "A story", sourceTitle = "S", url = "https://a.example/", bodyHtml = "<p>A claim.<sup><a href=\"#fn1\">1</a></sup></p>$filler<p id=\"fn1\">The source of the claim.</p>", minutes = 1.0)))
         compose.setContent { ArticlePreviewScreen(loadFile = { file }, position = 0, title = "A story", onBack = {}) }
         compose.idleUntil { compose.onAllNodesWithText("A claim.1").fetchSemanticsNodes().isNotEmpty() }
