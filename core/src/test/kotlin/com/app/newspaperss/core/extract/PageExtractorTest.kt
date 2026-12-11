@@ -298,6 +298,16 @@ class PageExtractorTest {
         assertEquals(slides.flatMap { listOf("image $it", "notes $it") }, order)
     }
 
+    @Test
+    fun aPageOfFortyThousandSlidesIsReadInSeconds() {
+        // 2 MB. Moving the images one at a time renumbered their siblings on every move: 25 s.
+        val n = 40_000
+        val slides = "<div>" + (0 until n).joinToString("") { "<i data-for-slide=$it></i>" } +
+            (0 until n).joinToString("") { "<b data-slide=$it>$it</b>" } + "</div>"
+        val seconds = secondsToExtract(pageOf(slides))
+        assertTrue("$seconds s", seconds < 10)
+    }
+
     /** A page of empty blocks: nested past 512 levels, jsoup lays them side by side too. */
     private fun pageOf(blocks: String) = """<html><head><title>Story</title></head><body><article><h1>Story</h1>
         ${(1..8).joinToString("") { "<p>$sentence</p>" }}$blocks</article></body></html>"""

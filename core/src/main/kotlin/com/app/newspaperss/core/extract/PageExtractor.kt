@@ -357,7 +357,24 @@ internal object PageExtractor {
         val notes = HashMap<Pair<Element?, String>, Element>()
         for (slide in doc.body().select("[data-slide]")) notes.putIfAbsent(slide.parent() to slide.attr("data-slide"), slide)
         if (notes.isEmpty()) return
-        for (image in doc.body().select("[data-for-slide]")) notes[image.parent() to image.attr("data-for-slide")]?.before(image)
+        // Notes stay where they are, even ones marked as another slide's image too.
+        val isNotes = notes.values.toHashSet()
+        val images = doc.body().select("[data-for-slide]").filter { it !in isNotes && (it.parent() to it.attr("data-for-slide")) in notes }
+        // Each parent's children rebuilt in one pass: moving them one at a time renumbers the
+        // siblings on every move, and a page of thousands of slides took minutes.
+        for ((parent, moved) in images.groupBy { it.parent()!! }) {
+            val before = moved.groupBy { notes.getValue(parent to it.attr("data-for-slide")) }
+            val movedSet = moved.toHashSet()
+            val order = parent.childNodes().flatMap { node ->
+                when (node) {
+                    in movedSet -> emptyList()
+                    is Element -> before[node].orEmpty() + node
+                    else -> listOf(node)
+                }
+            }
+            parent.empty()
+            parent.appendChildren(order)
+        }
     }
 
     /**
