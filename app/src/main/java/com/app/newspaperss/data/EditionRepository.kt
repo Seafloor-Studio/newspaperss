@@ -70,7 +70,7 @@ class EditionRepository(
             editions = byEdition.keys.toList(),
             finished = byEdition.mapNotNull { (edition, marks) ->
                 val now = marks.filter { it.markId != null }.map { EditionMark(edition.id, it.state, it.ending) }
-                (if (edition.status == EditionStatus.READY) finishOf(now) else finishedSince(now))?.let { edition.id to it }
+                (if (edition.status == EditionStatus.READY) finishOf(now) else finishedSince(now, starred = marks.any { it.starred }))?.let { edition.id to it }
             }.toMap(),
         )
     }.distinctUntilChanged()

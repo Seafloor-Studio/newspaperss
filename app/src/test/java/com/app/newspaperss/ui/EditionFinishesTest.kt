@@ -433,6 +433,19 @@ class EditionFinishesTest {
         compose.idleUntil { says("2 articles · about 8 min · read") }
     }
 
+    /** A done article starred is on its way back into an edition: the one that gave it back isn't done. */
+    @Test
+    fun anEditionLetGoAsNotSentStaysNotSentWhileAnArticleOfItsIsStarred() {
+        val (id, articles) = edition("Read here", "Skipped, then starred", status = EditionStatus.FAILED, error = EditionBuilder.NOT_SENT) {
+            if (it == 0) ArticleState.DELIVERED to ArticleEnd.READ_HERE else ArticleState.SKIPPED to ArticleEnd.SKIPPED
+        }
+        page(id)
+        pageSays("Read")
+
+        runBlocking { db.articles().starAll(listOf(articles[1]), java.time.Instant.parse("2026-10-01T08:00:00Z")) }
+        pageSays("Not sent")
+    }
+
     /** One whose article went out in a later edition wasn't read: "not sent" and its note still say where it went. */
     @Test
     fun anEditionLetGoAsNotSentStaysNotSentWhenWhatItGaveBackWasSentLater() {

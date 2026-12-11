@@ -64,7 +64,7 @@ data class EditionDetail(
      */
     val finish: EditionFinish? = when (edition?.status) {
         EditionStatus.READY -> finishOf(marks())
-        EditionStatus.FAILED -> EditionBuilder.finishedWhenReleased(edition) ?: finishedSince(marks()).takeIf { EditionBuilder.released(edition) }
+        EditionStatus.FAILED -> EditionBuilder.finishedWhenReleased(edition) ?: finishedSince(marks(), starred = contents.any { it.state != null && it.starredAt != null }).takeIf { EditionBuilder.released(edition) }
         else -> null
     }
 

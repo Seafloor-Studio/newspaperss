@@ -436,9 +436,11 @@ fun finishOf(marks: List<EditionMark>, goneCounts: Boolean = true): EditionFinis
  * How an edition let go as not sent has finished since: every article it gave back was read,
  * heard or skipped, with none still waiting. Null if any went out in a later edition: "Not sent"
  * and its note already say where that one went.
+ *
+ * @param starred one of them is starred, which brings a done article back: it waits for an edition again.
  */
-fun finishedSince(marks: List<EditionMark>): EditionFinish? =
-    if (marks.any { it.state != null && sentInEdition(it.state, it.ending) }) null else finishOf(marks, goneCounts = false)
+fun finishedSince(marks: List<EditionMark>, starred: Boolean): EditionFinish? =
+    if (starred || marks.any { it.state != null && sentInEdition(it.state, it.ending) }) null else finishOf(marks, goneCounts = false)
 
 @Entity(tableName = "editions")
 data class EditionEntity(
