@@ -276,6 +276,28 @@ class PageExtractorTest {
         assertTrue(HtmlCleaner.countWords(PageExtractor.extract(member, url).html) >= 150)
     }
 
+    /**
+     * Shaped like a talk written up as slides beside notes (maggieappleton.com, #521): every slide's
+     * image comes first in the page, and a stylesheet puts each before its slide's notes.
+     */
+    @Test
+    fun slideImagesGoBeforeTheirSlidesNotes() {
+        val slides = 0..3
+        val images = slides.joinToString("") { n ->
+            """<div class="mobile-image" data-for-slide="$n" style="order: ${2 * n}"><picture><img src="/slides/$n.png" width="1280" height="720" alt></picture></div>"""
+        }
+        val notes = slides.joinToString("") { n -> """<div data-slide="$n"><p>Notes for slide $n. $sentence $sentence</p></div>""" }
+        val html = """<html><head><title>Talk</title><style>${slides.joinToString("") { n -> "[data-slide=\"$n\"]{order:${2 * n + 1}}" }}</style></head>
+            <body><article><h1>Talk</h1><p>$sentence $sentence</p>
+            <div class="scrolly-section"><div class="scrolly-images"><iframe src="/deck"></iframe></div>
+            <div class="scrolly-text">$images$notes</div></div></article></body></html>"""
+
+        val text = HtmlCleaner.clean(PageExtractor.extract(html, url).html, url).html
+        val order = Regex("""/slides/(\d)\.png|Notes for slide (\d)""").findAll(text)
+            .map { m -> m.groupValues[1].ifEmpty { null }?.let { "image $it" } ?: "notes ${m.groupValues[2]}" }.toList()
+        assertEquals(slides.flatMap { listOf("image $it", "notes $it") }, order)
+    }
+
     /** A page of empty blocks: nested past 512 levels, jsoup lays them side by side too. */
     private fun pageOf(blocks: String) = """<html><head><title>Story</title></head><body><article><h1>Story</h1>
         ${(1..8).joinToString("") { "<p>$sentence</p>" }}$blocks</article></body></html>"""

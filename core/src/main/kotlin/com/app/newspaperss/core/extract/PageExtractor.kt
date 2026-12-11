@@ -84,6 +84,7 @@ internal object PageExtractor {
         // Declarative shadow DOM is shown on the page, so its templates stay.
         doc.select("script, style, svg, template:not([shadowrootmode])").remove()
         removeOverlays(doc)
+        interleaveSlides(doc)
         // Not schema.org's isAccessibleForFree: metered sites set it false and serve the whole story.
         // After the overlays go, so a sign-in dialog inside the article doesn't count.
         val paidWall = doc.selectFirst(PAYWALL) != null || signInPaywall(doc)
@@ -345,6 +346,18 @@ internal object PageExtractor {
         val headline = doc.body().selectFirst("h1") ?: return
         val total = HtmlCleaner.countWords(doc.body()).coerceAtLeast(1)
         headline.parents().filter { it.normalName() == "form" && !HtmlCleaner.isSmallPart(it, total) }.forEach { it.unwrap() }
+    }
+
+    /**
+     * Puts each slide's image back before its notes, in a talk written up as slides beside notes
+     * (maggieappleton.com's talks): the page lists every image first, marked `data-for-slide`, and
+     * only a stylesheet's CSS `order` puts each before the notes marked with the same `data-slide`.
+     */
+    internal fun interleaveSlides(doc: Document) {
+        val notes = HashMap<Pair<Element?, String>, Element>()
+        for (slide in doc.body().select("[data-slide]")) notes.putIfAbsent(slide.parent() to slide.attr("data-slide"), slide)
+        if (notes.isEmpty()) return
+        for (image in doc.body().select("[data-for-slide]")) notes[image.parent() to image.attr("data-for-slide")]?.before(image)
     }
 
     /**
