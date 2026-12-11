@@ -365,6 +365,7 @@ stops asking to be sent:
   or skipped since." It's worked out from its articles each time, so a mark
   put back to `●` makes it "Not sent" again. One with an article that went
   out in a later edition stays "Not sent": that article was sent, not read.
+  So does one with a starred article, which is on its way back into an edition.
 
 **What sending marks.** Sending an edition, or marking it sent, marks sent
 only the articles still `●`. One already `✓` on the phone keeps "Read"
