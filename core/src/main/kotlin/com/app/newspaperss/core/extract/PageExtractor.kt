@@ -84,6 +84,7 @@ internal object PageExtractor {
         // Declarative shadow DOM is shown on the page, so its templates stay.
         doc.select("script, style, svg, template:not([shadowrootmode])").remove()
         removeOverlays(doc)
+        interleaveSlides(doc)
         // Not schema.org's isAccessibleForFree: metered sites set it false and serve the whole story.
         // After the overlays go, so a sign-in dialog inside the article doesn't count.
         val paidWall = doc.selectFirst(PAYWALL) != null || signInPaywall(doc)
@@ -345,6 +346,35 @@ internal object PageExtractor {
         val headline = doc.body().selectFirst("h1") ?: return
         val total = HtmlCleaner.countWords(doc.body()).coerceAtLeast(1)
         headline.parents().filter { it.normalName() == "form" && !HtmlCleaner.isSmallPart(it, total) }.forEach { it.unwrap() }
+    }
+
+    /**
+     * Puts each slide's image back before its notes, in a talk written up as slides beside notes
+     * (maggieappleton.com's talks): the page lists every image first, marked `data-for-slide`, and
+     * only a stylesheet's CSS `order` puts each before the notes marked with the same `data-slide`.
+     */
+    internal fun interleaveSlides(doc: Document) {
+        val notes = HashMap<Pair<Element?, String>, Element>()
+        for (slide in doc.body().select("[data-slide]")) notes.putIfAbsent(slide.parent() to slide.attr("data-slide"), slide)
+        if (notes.isEmpty()) return
+        // Notes stay where they are, even ones marked as another slide's image too.
+        val isNotes = notes.values.toHashSet()
+        val images = doc.body().select("[data-for-slide]").filter { it !in isNotes && (it.parent() to it.attr("data-for-slide")) in notes }
+        // Each parent's children rebuilt in one pass: moving them one at a time renumbers the
+        // siblings on every move, and a page of thousands of slides took minutes.
+        for ((parent, moved) in images.groupBy { it.parent()!! }) {
+            val before = moved.groupBy { notes.getValue(parent to it.attr("data-for-slide")) }
+            val movedSet = moved.toHashSet()
+            val order = parent.childNodes().flatMap { node ->
+                when (node) {
+                    in movedSet -> emptyList()
+                    is Element -> before[node].orEmpty() + node
+                    else -> listOf(node)
+                }
+            }
+            parent.empty()
+            parent.appendChildren(order)
+        }
     }
 
     /**
