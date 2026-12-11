@@ -396,7 +396,9 @@ private fun Header(
         if (edition.status == EditionStatus.FAILED) {
             // One finished on the phone wasn't a failure: its note is a footnote to "Read" or
             // "Skipped", there because unlike a ready one it can't be made ready to send again.
-            if (finish != null) Text(edition.error.orEmpty(), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            // Let go as not sent and done since, its stored note is no longer the whole story.
+            val note = if (EditionBuilder.finishedWhenReleased(edition) == null) EditionBuilder.DONE_SINCE_NOTE else edition.error.orEmpty()
+            if (finish != null) Text(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
             else Text(edition.error ?: "This edition couldn't be made.", color = failureColor(edition.error))
         }
         if (edition.articleCount > 0) {

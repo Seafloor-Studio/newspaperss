@@ -18,6 +18,11 @@ caught, and what got in the way. Newest first. Times are Pacific.
 
 ## Thu 10 Dec
 
+### A past edition says "Read" once everything in it is read or skipped
+- **Why:** reported from a phone: an edition let go as "Not sent" showed all three of its articles ✓ Read, under "its articles went back for your next edition". Its status was fixed when the next edition was made, and the articles were read after.
+- **Built:** an edition let go as not sent says "Read" or "Skipped" once every article it gave back is read, heard or skipped, on its page and in Today's list, with a note saying they were done since. Mark as sent moves to its ⋮ menu, as for any finished edition. One with an article sent in a later edition stays "Not sent". Nothing stored changes: it's worked out from the articles.
+- **Tested:** three cases in `EditionFinishesTest`; the two that expect "Read" fail with the rule off.
+
 ### The notes over an article scroll away with it
 - **Why:** reported from a phone: a transcript playing its episode had the recording note, the "no timings" line and the episode banner pinned over the page and the player under it, leaving the article about a third of the screen.
 - **Built:** Listen's notes and the banner are the page's first row, so scrolling gives their space to the article; scrolling back to the top finds them. An error and "You've heard the whole edition." stay above the page. The player is unchanged.

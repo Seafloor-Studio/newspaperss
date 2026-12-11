@@ -397,6 +397,55 @@ class EditionFinishesTest {
     }
 
     /**
+     * Let go as not sent with an article still waiting, which went back: once that one is read
+     * too, nothing of the edition's is left to reach the reader, and it says "Read" like one that
+     * finished before it was let go. Its note no longer says only that its articles went back.
+     */
+    @Test
+    fun anEditionLetGoAsNotSentSaysReadOnceWhatItGaveBackIsDone() {
+        val (id, articles) = edition("Read here", "Went back", status = EditionStatus.FAILED, error = EditionBuilder.NOT_SENT) {
+            if (it == 0) ArticleState.DELIVERED to ArticleEnd.READ_HERE else ArticleState.NEW to null
+        }
+        page(id)
+        pageSays("Not sent")
+        compose.onNodeWithText(EditionBuilder.NOT_SENT).assertExists()
+
+        runBlocking { db.articles().setDelivered(listOf(articles[1]), ArticleEnd.HEARD_HERE) }
+
+        pageSays("Read")
+        compose.onNodeWithText(EditionBuilder.DONE_SINCE_NOTE).assertExists()
+        compose.onNodeWithText(EditionBuilder.NOT_SENT).assertDoesNotExist()
+        compose.onNodeWithText("Sent it another way?").assertDoesNotExist()
+        compose.onNodeWithContentDescription("More options").performClick()
+        compose.onNodeWithText("Mark as sent").assertExists()
+    }
+
+    /** The same in Today's list of editions, whichever wording its note has. */
+    @Test
+    fun todayListsAnEditionLetGoAsNotSentAsReadOnceWhatItGaveBackIsDone() {
+        val (_, articles) = edition("Read here", "Went back", status = EditionStatus.FAILED, error = EditionBuilder.OLD_NOT_SENT) {
+            if (it == 0) ArticleState.DELIVERED to ArticleEnd.READ_HERE else ArticleState.NEW to null
+        }
+        today()
+        compose.idleUntil { says("2 articles · about 8 min · not sent") }
+
+        runBlocking { db.articles().setDelivered(listOf(articles[1]), ArticleEnd.HEARD_HERE) }
+        compose.idleUntil { says("2 articles · about 8 min · read") }
+    }
+
+    /** One whose article went out in a later edition wasn't read: "not sent" and its note still say where it went. */
+    @Test
+    fun anEditionLetGoAsNotSentStaysNotSentWhenWhatItGaveBackWasSentLater() {
+        val (id, _) = edition("Read here", "Sent later", status = EditionStatus.FAILED, error = EditionBuilder.NOT_SENT) {
+            if (it == 0) ArticleState.DELIVERED to ArticleEnd.READ_HERE else ArticleState.DELIVERED to ArticleEnd.SENT
+        }
+        page(id)
+        pageSays("Not sent")
+        compose.onNodeWithText(EditionBuilder.NOT_SENT).assertExists()
+        compose.onNodeWithText("Sent it another way?").assertExists()
+    }
+
+    /**
      * On Today, the newest edition left being one let go finished (the one made after it was
      * deleted): the card of a finished edition, with its headlines, no note and no line; all
      * skipped, it offers what a ready one all skipped does.

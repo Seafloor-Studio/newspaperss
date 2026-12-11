@@ -358,6 +358,13 @@ stops asking to be sent:
   skipped, so nothing went back for your next edition.": unlike a ready
   one, a mark put back to `●` there waits for the next edition. Its book
   stays while it's among the newest.
+- An edition let go as not sent catches up. Once every article it gave
+  back has been read, heard or skipped, with none still `●`, it says "Read"
+  or "Skipped" too, on its page and in Today's list, and its small print
+  reads "Its articles went back for a later edition, and have all been read
+  or skipped since." It's worked out from its articles each time, so a mark
+  put back to `●` makes it "Not sent" again. One with an article that went
+  out in a later edition stays "Not sent": that article was sent, not read.
 
 **What sending marks.** Sending an edition, or marking it sent, marks sent
 only the articles still `●`. One already `✓` on the phone keeps "Read"

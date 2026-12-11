@@ -1107,7 +1107,7 @@ data class EditionContent(
  */
 data class ArticleSource(val id: Long, val kind: SourceKind, val feedKey: String?, val title: String, val paused: Boolean)
 
-/** One row of [EditionDao.observeAllWithMarks]: an edition, and one of its rows if it's ready ([markId] null if it has none). */
+/** One row of [EditionDao.observeAllWithMarks]: an edition, and one of its rows if its articles are read ([markId] null if it has none). */
 data class EditionWithMark(@Embedded val edition: EditionEntity, val markId: Long?, val state: ArticleState?, val ending: ArticleEnd?)
 
 /** A stored article never judged ([ArticleDao.unjudgedForEpisodes]), and whether it kept its audio. */
@@ -1216,14 +1216,16 @@ interface EditionDao {
 
     /**
      * [observeAll] with each ready edition's rows as their articles stand now ([observeReadyMarks]),
-     * read together: one row per edition, or per article of a ready one.
+     * read together: one row per edition, or per article of a ready one. One let go with a note
+     * among [notSent] has its rows too, to say whether what it gave back is done since.
      */
     @Query(
         """SELECT e.*, ea.id AS markId, a.state AS state, a.ending AS ending FROM editions e
-           LEFT JOIN edition_articles ea ON ea.editionId = e.id AND e.status = 'READY' LEFT JOIN articles a ON a.id = ea.articleId
+           LEFT JOIN edition_articles ea ON ea.editionId = e.id AND (e.status = 'READY' OR (e.status = 'FAILED' AND e.error IN (:notSent)))
+           LEFT JOIN articles a ON a.id = ea.articleId
            WHERE e.status != 'DELETED' ORDER BY e.createdAt DESC, e.id, ea.position""",
     )
-    fun observeAllWithMarks(): Flow<List<EditionWithMark>>
+    fun observeAllWithMarks(notSent: List<String>): Flow<List<EditionWithMark>>
 
     /** Every ready edition's rows as their articles stand now, for [finishOf]: a handful of rows, one edition as a rule. */
     @Query(

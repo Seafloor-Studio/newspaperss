@@ -9,6 +9,7 @@ import com.app.newspaperss.data.ArticleState
 import com.app.newspaperss.data.EditionFinish
 import com.app.newspaperss.data.EditionMark
 import com.app.newspaperss.data.finishOf
+import com.app.newspaperss.data.finishedSince
 import com.app.newspaperss.data.EditionContent
 import com.app.newspaperss.data.EditionEntity
 import com.app.newspaperss.data.EditionRepository
@@ -57,12 +58,13 @@ data class EditionDetail(
     fun isStarred(content: EditionContent): Boolean = canStar(content) && content.starredAt != null
 
     /**
-     * How the edition finished by itself: a ready one from the contents on screen, one let go for
-     * a newer edition since from its note. Null while it's ready to send, and for any other edition.
+     * How the edition finished by itself: a ready one from the contents on screen; one let go for
+     * a newer edition since from its note, or, let go as not sent, from the contents once the
+     * articles it gave back are all done. Null while it's ready to send, and for any other edition.
      */
     val finish: EditionFinish? = when (edition?.status) {
         EditionStatus.READY -> finishOf(marks())
-        EditionStatus.FAILED -> EditionBuilder.finishedWhenReleased(edition)
+        EditionStatus.FAILED -> EditionBuilder.finishedWhenReleased(edition) ?: finishedSince(marks()).takeIf { EditionBuilder.released(edition) }
         else -> null
     }
 

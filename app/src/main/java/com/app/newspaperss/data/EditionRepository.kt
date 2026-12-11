@@ -14,7 +14,11 @@ import kotlinx.coroutines.flow.first
 import java.io.File
 import java.time.Clock
 
-/** The editions, newest first, and how the ready ones among them have finished ([EditionRepository.observeAllWithFinished]). */
+/**
+ * The editions, newest first, and how those among them have finished whose articles say so now
+ * ([EditionRepository.observeAllWithFinished]): the ready ones, and those let go as not sent
+ * whose articles are all done since ([finishedSince]).
+ */
 data class EditionsNow(val editions: List<EditionEntity>, val finished: Map<Long, EditionFinish>)
 
 /**
@@ -60,12 +64,13 @@ class EditionRepository(
      * how its own ready editions have finished, never with the answer for the list before or
      * after it. It reads articles, as [observeFinished] does, and speaks only on a change.
      */
-    fun observeAllWithFinished(): Flow<EditionsNow> = db.editions().observeAllWithMarks().map { rows ->
+    fun observeAllWithFinished(): Flow<EditionsNow> = db.editions().observeAllWithMarks(EditionBuilder.NOT_SENT_NOTES).map { rows ->
         val byEdition = rows.groupBy { it.edition }
         EditionsNow(
             editions = byEdition.keys.toList(),
             finished = byEdition.mapNotNull { (edition, marks) ->
-                finishOf(marks.filter { it.markId != null }.map { EditionMark(edition.id, it.state, it.ending) })?.let { edition.id to it }
+                val now = marks.filter { it.markId != null }.map { EditionMark(edition.id, it.state, it.ending) }
+                (if (edition.status == EditionStatus.READY) finishOf(now) else finishedSince(now))?.let { edition.id to it }
             }.toMap(),
         )
     }.distinctUntilChanged()

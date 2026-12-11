@@ -432,6 +432,14 @@ fun finishOf(marks: List<EditionMark>, goneCounts: Boolean = true): EditionFinis
     return if (here.any { reachedReader(it.state!!, it.ending) }) EditionFinish.READ else EditionFinish.SKIPPED
 }
 
+/**
+ * How an edition let go as not sent has finished since: every article it gave back was read,
+ * heard or skipped, with none still waiting. Null if any went out in a later edition: "Not sent"
+ * and its note already say where that one went.
+ */
+fun finishedSince(marks: List<EditionMark>): EditionFinish? =
+    if (marks.any { it.state != null && sentInEdition(it.state, it.ending) }) null else finishOf(marks, goneCounts = false)
+
 @Entity(tableName = "editions")
 data class EditionEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
