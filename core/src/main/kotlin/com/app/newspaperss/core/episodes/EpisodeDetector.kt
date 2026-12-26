@@ -76,6 +76,8 @@ data class Signals(
     val turns: Int,
     val transcriptTitle: Boolean,
     val transcriptHeading: Boolean,
+    /** The post's address is in a site's podcast section and its text speaks of an episode. */
+    val episodePage: Boolean,
     val spotifyEpisode: Boolean,
     val music: Boolean,
     val video: Boolean,
@@ -92,6 +94,7 @@ data class Signals(
         if (turns > 0) add("$turns speaker turns")
         if (transcriptTitle) add("\"transcript\" in title")
         if (transcriptHeading) add("transcript heading")
+        if (episodePage) add("episode page")
         if (spotifyEpisode) add("Spotify episode")
         if (music) add("music embed")
         if (video) add("video embed")
@@ -143,6 +146,9 @@ object EpisodeDetector {
         "update", "note", "source", "sources", "editor", "correction", "disclosure", "photo", "credit", "image", "caption",
         "share", "subscribe", "advertisement", "listen", "watch", "read more", "related", "transcript",
     )
+    /** A site's podcast section, as in /podcast/the-show-ep-12. Not "episodes": a TV site's recaps live there too. */
+    private val EPISODE_FOLDERS = setOf("podcast", "podcasts")
+    private val EPISODE_WORD = Regex("\\bepisodes?\\b", RegexOption.IGNORE_CASE)
     private val EPISODE_TITLE = Regex("\\b(podcast|episode|ep)\\b", RegexOption.IGNORE_CASE)
     private val STOPWORDS = setOf("the", "and", "with", "for", "from", "that", "this", "what", "how", "why", "are", "was", "you", "our", "your")
     private val STUB_CUES = Regex("\\b(listen to this (article|post|essay|story)|(audio|narrated) version of|audio|narrated|voiceover|listen|podcast|version|read by)\\b", RegexOption.IGNORE_CASE)
@@ -179,6 +185,7 @@ object EpisodeDetector {
             turns = turns,
             transcriptTitle = TRANSCRIPT.containsMatchIn(post.title),
             transcriptHeading = headings.any { TRANSCRIPT.containsMatchIn(it) && it.split(' ').size <= 4 },
+            episodePage = inEpisodeFolder(post.link) && EPISODE_WORD.containsMatchIn(text),
             spotifyEpisode = spotify.any { "/episode/" in it || "/show/" in it },
             music = iframes.any { src -> MUSIC.any { it in src } || ("spotify.com" in src && listOf("/track/", "/album/", "/playlist/", "/artist/").any { it in src }) },
             video = iframes.any { src -> VIDEO.any { it in src } },
@@ -286,6 +293,14 @@ object EpisodeDetector {
             verdicts[episode.guid] = own.copy(pair = p.guid)
         }
 
+        // A site's feed of everything it publishes: most of its posts on one host, its own, and at
+        // most half of them in a podcast folder. A show's own site (every post, or all but an
+        // announcement, an episode's page) and a link blog (each post on whatever site it links to)
+        // aren't one.
+        val hosts = feed.posts.groupingBy { hostOf(it.link) }.eachCount()
+        val site = hosts.maxByOrNull { it.value }?.takeIf { it.key.isNotEmpty() && it.value * 2 > feed.posts.size }?.key
+        val sitewide = site != null && feed.posts.count { inEpisodeFolder(it.link) } * 2 <= feed.posts.size
+
         // The video an episode post carries, embedded again in a newsletter about the episode.
         val episodeVideos = feed.posts.filter { audio[it.guid] != null }.flatMap { p -> signals.getValue(p.guid).videos.map { it to p } }.toMap()
 
@@ -308,6 +323,10 @@ object EpisodeDetector {
                     Verdict(EpisodeKind.NOTES, null, "an episode player with a list of timestamps", s)
                 s.video && s.timestamps >= TIMESTAMPS && s.words < NOTES_WORDS_WITH_TIMESTAMPS ->
                     Verdict(EpisodeKind.NOTES, null, "a video with a list of timestamps", s)
+                // A sitewide feed lists its show's episode pages among its articles, their audio only
+                // in the show's own feed. A show's own site posts each episode's write-up: an article.
+                s.episodePage && sitewide && hostOf(p.link) == site && s.audio == null && s.embed == null && s.words < NOTES_WORDS ->
+                    Verdict(EpisodeKind.NOTES, null, "a short post about an episode, at the address of a site's podcast section", s)
                 else -> Verdict(EpisodeKind.ARTICLE, null, when {
                     s.audio != null -> "audio, but not from a podcast host, in a feed that isn't a podcast"
                     s.embed != null -> "only someone's episode embedded, without timestamps"
@@ -375,6 +394,14 @@ object EpisodeDetector {
         return share.takeIf { shorter >= 3 && it >= if (numbered) 0.5 else 0.75 }
     }
 
+
+    /** A page inside a podcast folder, not the folder's own index. */
+    private fun inEpisodeFolder(link: String): Boolean {
+        val folders = link.substringBefore('?').substringBefore('#').substringAfter("://").split('/').drop(1).filter { it.isNotEmpty() }
+        return folders.dropLast(1).any { it.lowercase() in EPISODE_FOLDERS }
+    }
+
+    private fun hostOf(link: String) = link.substringAfter("://", "").substringBefore('/').substringBefore('?').substringBefore('#').lowercase().removePrefix("www.")
 
     private fun urlKey(url: String) = url.substringBefore('?').substringBefore('#').substringAfter("://").removePrefix("www.").trimEnd('/')
 

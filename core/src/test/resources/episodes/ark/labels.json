@@ -1,0 +1,84 @@
+{
+  "items": {
+    "https://www.ark-invest.com/podcast/the-brainstorm-ep-163": {
+      "kind": "notes",
+      "shape": "notes-no-audio",
+      "why": "a podcast episode's page in a sitewide feed: a paragraph about the episode, with no audio or player in the feed"
+    },
+    "https://www.ark-invest.com/articles/analyst-research/tunnels-could-be-the-premium-tier-of-autonomous-mobility": {
+      "kind": "article",
+      "shape": "excerpt",
+      "why": "a research article or newsletter whose feed item carries only its summary"
+    },
+    "https://www.ark-invest.com/newsletters/issue-538": {
+      "kind": "article",
+      "shape": "excerpt",
+      "why": "a research article or newsletter whose feed item carries only its summary"
+    },
+    "https://www.ark-invest.com/podcast/bitcoin-brainstorm-24": {
+      "kind": "notes",
+      "shape": "notes-no-audio",
+      "why": "a podcast episode's page in a sitewide feed: a paragraph about the episode, with no audio or player in the feed"
+    },
+    "https://www.ark-invest.com/podcast/the-brainstorm-ep-162": {
+      "kind": "notes",
+      "shape": "notes-no-audio",
+      "why": "a podcast episode's page in a sitewide feed: a paragraph about the episode, with no audio or player in the feed"
+    },
+    "https://www.ark-invest.com/newsletters/issue-537": {
+      "kind": "article",
+      "shape": "excerpt",
+      "why": "a research article or newsletter whose feed item carries only its summary"
+    },
+    "https://www.ark-invest.com/podcast/the-brainstorm-ep-161": {
+      "kind": "notes",
+      "shape": "notes-no-audio",
+      "why": "a podcast episode's page in a sitewide feed: a paragraph about the episode, with no audio or player in the feed"
+    },
+    "https://www.ark-invest.com/newsletters/issue-536": {
+      "kind": "article",
+      "shape": "excerpt",
+      "why": "a research article or newsletter whose feed item carries only its summary"
+    },
+    "https://www.ark-invest.com/videos/market-commentary/december-2026-in-the-know-cathie-wood": {
+      "kind": "notes",
+      "shape": "video-post",
+      "why": "a video conversation's page: a paragraph about it, nothing to read"
+    },
+    "https://www.ark-invest.com/articles/analyst-research/breaking-the-copper-wall": {
+      "kind": "article",
+      "shape": "excerpt",
+      "why": "a research article or newsletter whose feed item carries only its summary"
+    },
+    "https://www.ark-invest.com/podcast/kodiak-ai": {
+      "kind": "notes",
+      "shape": "notes-no-audio",
+      "why": "a podcast episode's page in a sitewide feed: a paragraph about the episode, with no audio or player in the feed"
+    },
+    "https://www.ark-invest.com/podcast/the-brainstorm-ep-160": {
+      "kind": "notes",
+      "shape": "notes-no-audio",
+      "why": "a podcast episode's page in a sitewide feed: a paragraph about the episode, with no audio or player in the feed"
+    },
+    "https://www.ark-invest.com/podcast/the-brainstorm-ep-159": {
+      "kind": "notes",
+      "shape": "notes-no-audio",
+      "why": "a podcast episode's page in a sitewide feed: a paragraph about the episode, with no audio or player in the feed"
+    },
+    "https://www.ark-invest.com/newsletters/issue-535": {
+      "kind": "article",
+      "shape": "excerpt",
+      "why": "a research article or newsletter whose feed item carries only its summary"
+    },
+    "https://www.ark-invest.com/podcast/the-brainstorm-ep-158": {
+      "kind": "notes",
+      "shape": "notes-no-audio",
+      "why": "a podcast episode's page in a sitewide feed: a paragraph about the episode, with no audio or player in the feed"
+    },
+    "https://www.ark-invest.com/newsletters/issue-534": {
+      "kind": "article",
+      "shape": "excerpt",
+      "why": "a research article or newsletter whose feed item carries only its summary"
+    }
+  }
+}
