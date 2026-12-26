@@ -18,6 +18,7 @@ import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToNode
+import androidx.room.InvalidationTracker
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -55,6 +56,7 @@ import java.time.Duration
 import java.time.Instant
 import java.time.ZoneOffset
 import java.util.Locale
+import java.util.concurrent.atomic.AtomicInteger
 
 /** The top of a source's page: what it has done for the paper, its problems and their fixes, and the legend under its list. */
 @RunWith(AndroidJUnit4::class)
@@ -268,11 +270,16 @@ class SourcePageHeaderTest {
         }
         assertEquals(false, vm.detail.value?.source?.paused)
 
+        // Either way the second tap writes the row, so wait for that write, not for a fixed time.
+        val writes = AtomicInteger()
+        val observer = object : InvalidationTracker.Observer("sources") {
+            override fun onInvalidated(tables: Set<String>) { writes.incrementAndGet() }
+        }
+        db.invalidationTracker.addObserver(observer)
         compose.runOnUiThread { tap() }
         compose.mainClock.autoAdvance = true
-        compose.waitForIdle()
-        Thread.sleep(200)
-        compose.waitForIdle()
+        compose.idleUntil { writes.get() > 0 }
+        db.invalidationTracker.removeObserver(observer)
         assertFalse(runBlocking { db.sources().byId(id)!!.paused })
     }
 
