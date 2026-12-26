@@ -172,12 +172,12 @@ private fun Chapters(state: ListenState, episodes: List<Int>, modifier: Modifier
 }
 
 /**
- * Brings the voice's [line] on a page of [script]'s blocks, a row each in [list], into view. A
+ * Brings the voice's [line] on a page of [script]'s blocks, a row each in [list] from row [first], into view. A
  * line already on screen leaves it be; one that isn't turns a screen, putting the line a little
  * below the top. On e-ink each scroll redraws the screen, so it moves by whole screens, and jumps
  * rather than animates, which smears there.
  */
-internal suspend fun follow(list: LazyListState, script: ListenScript, line: ListenScript.Line, layouts: Map<Int, TextLayoutResult>, tables: Map<Int, TableRows>) {
+internal suspend fun follow(list: LazyListState, script: ListenScript, line: ListenScript.Line, layouts: Map<Int, TextLayoutResult>, tables: Map<Int, TableRows>, first: Int = 0) {
     val block = script.blocks[line.block]
     val text = drawnAsText(block)
     // The line's top and bottom within its block, when its block has been drawn.
@@ -195,9 +195,9 @@ internal suspend fun follow(list: LazyListState, script: ListenScript, line: Lis
     // Items' offsets count from inside the content padding, as do the viewport's bounds here.
     val info = list.layoutInfo
     val viewport = info.viewportSize.height
-    val shown = info.visibleItemsInfo.firstOrNull { it.index == line.block }
+    val shown = info.visibleItemsInfo.firstOrNull { it.index == line.block + first }
     if (shown != null && span != null && shown.offset + span.first >= info.viewportStartOffset && shown.offset + span.second <= info.viewportEndOffset) return
-    list.scrollToItem(line.block)
+    list.scrollToItem(line.block + first)
     val top = span?.first ?: return
     if (top > viewport / 3) list.scrollBy(top - viewport / 4f)
 }

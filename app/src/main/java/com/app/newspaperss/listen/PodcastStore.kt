@@ -389,6 +389,8 @@ class PodcastStore(val dir: File) {
         val pages = (folder.listFiles() ?: emptyArray())
             .mapNotNull { it.name.takeIf { n -> n.endsWith(".$MADE") }?.removeSuffix(".$MADE")?.toIntOrNull() }
             .filter { saidKey(editionId, it) == null }
+            // In page order: a folder lists its files in whatever order the file system keeps them.
+            .sorted()
         (editionId to pages).takeIf { pages.isNotEmpty() }
     }.toMap()
 

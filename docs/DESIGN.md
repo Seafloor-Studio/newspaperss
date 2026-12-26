@@ -358,6 +358,14 @@ stops asking to be sent:
   skipped, so nothing went back for your next edition.": unlike a ready
   one, a mark put back to `●` there waits for the next edition. Its book
   stays while it's among the newest.
+- An edition let go as not sent catches up. Once every article it gave
+  back has been read, heard or skipped, with none still `●`, it says "Read"
+  or "Skipped" too, on its page and in Today's list, and its small print
+  reads "Its articles went back for a later edition, and have all been read
+  or skipped since." It's worked out from its articles each time, so a mark
+  put back to `●` makes it "Not sent" again. One with an article that went
+  out in a later edition stays "Not sent": that article was sent, not read.
+  So does one with a starred article, which is on its way back into an edition.
 
 **What sending marks.** Sending an edition, or marking it sent, marks sent
 only the articles still `●`. One already `✓` on the phone keeps "Read"
@@ -870,8 +878,11 @@ whose Kindle and KOReader answers ask for more on the same page).
   more than an article says so under its title, in an edition's contents and a
   source's newest articles: "Episode notes", "Transcript of …", "Audio version of
   “October 15”", or "Has an audio version" on the post a reading belongs to. The
-  article screen has a banner above the page, for the article on screen, saying
-  what Listen does with it. It comes from the choices Listen makes as it opens the
+  article screen has a banner at the top of the page, for the article on screen, saying
+  what Listen does with it. It and Listen's notes ("Playing its episode", the
+  voice's note) are the page's first row and scroll away with it, so the
+  screen is the article's; an error and "You've heard the whole edition." stay
+  put. It comes from the choices Listen makes as it opens the
   edition (its Settings › Listening ticks, the source's switch, the audio's
   length, a recording already played by another post), worked out again when the
   article screen opens or the ticks change; none shows until then. So:

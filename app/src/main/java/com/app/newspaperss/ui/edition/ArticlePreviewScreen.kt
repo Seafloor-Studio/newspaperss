@@ -42,6 +42,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.contextmenu.builder.item
 import androidx.compose.foundation.text.contextmenu.modifier.appendTextContextMenuComponents
+import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.text.selection.rememberSelectionState
 import androidx.compose.material.icons.Icons
@@ -366,40 +367,52 @@ fun ArticlePreviewScreen(
                 mine?.takeIf { listening == null }?.error?.let { error ->
                     Text(error, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp))
                 }
-                listening?.let { state ->
-                    val here = state.at.page == onScreen.article
-                    val recording = listen?.reading?.collectAsStateWithLifecycle()?.value
-                    val why = listen?.instead?.collectAsStateWithLifecycle()?.value
-                    val playing = state.playing && !state.between
-                    val now = recording?.takeIf { here && playing && it.editionId == state.editionId && it.page == state.at.page }
-                    ListenNotes(
-                        state,
-                        voiceNote(why).takeIf { here && playing && (now == null || now.voiceInstead) },
-                        now, { listen?.useVoiceInstead(it) },
-                        Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
-                    )
-                    val hint = when {
-                        state.finished -> "You've heard the whole edition."
-                        // An episode's last block is its time marks, each a tap away while it plays.
-                        here && playing && state.pages.getOrNull(state.at.page)?.episode == true &&
-                            (state.script?.let { s -> s.lines.count { it.block == s.blocks.lastIndex } } ?: 0) > 1 -> "Tap a time to play from there."
-                        here && recording?.takeIf { it.editionId == state.editionId && it.page == state.at.page }?.let(::untimed) == true ->
-                            "The transcript has no timings, so the page doesn't follow the episode."
-                        else -> null
-                    }
-                    hint?.let {
-                        Text(
-                            it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            // Said when the edition ends, not each time an episode's hint comes back with Play.
-                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp).semantics { if (state.finished) liveRegion = LiveRegionMode.Polite },
-                        )
-                    }
-                }
-                (bannerFor(onScreen.article) ?: episodeFor(onScreen.article)?.let(::episodeNote)?.let(::Banner))?.takeIf { bannersReady }?.let { banner ->
-                    ArticleBanner(banner) { onBannerLink(onScreen.article, it) }
-                    HorizontalDivider()
+                // What must be seen wherever the page is scrolled to stays above it; the rest is the
+                // page's first row and scrolls away with it, leaving the screen to the article.
+                listening?.error?.let { error ->
+                    Text(error, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp))
                 }
                 val recording = listen?.reading?.collectAsStateWithLifecycle()?.value
+                val why = listen?.instead?.collectAsStateWithLifecycle()?.value
+                val here = listening?.at?.page == onScreen.article
+                val playing = listening?.playing == true && !listening.between
+                val pinned = when {
+                    listening == null -> null
+                    listening.finished -> "You've heard the whole edition."
+                    // An episode's last block is its time marks, each a tap away while it plays: said
+                    // where it's seen with them, not a page's length above.
+                    here && playing && listening.pages.getOrNull(listening.at.page)?.episode == true &&
+                        (listening.script?.let { s -> s.lines.count { it.block == s.blocks.lastIndex } } ?: 0) > 1 -> "Tap a time to play from there."
+                    else -> null
+                }
+                pinned?.let {
+                    Text(
+                        it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        // Said when the edition ends, not each time an episode's hint comes back with Play.
+                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp).semantics { if (listening?.finished == true) liveRegion = LiveRegionMode.Polite },
+                    )
+                }
+                val banner = (bannerFor(onScreen.article) ?: episodeFor(onScreen.article)?.let(::episodeNote)?.let(::Banner))?.takeIf { bannersReady }
+                val above: @Composable () -> Unit = {
+                    listening?.let { state ->
+                        val now = recording?.takeIf { here && playing && it.editionId == state.editionId && it.page == state.at.page }
+                        ListenNotes(
+                            state.copy(error = null),
+                            voiceNote(why).takeIf { here && playing && (now == null || now.voiceInstead) },
+                            now, { listen?.useVoiceInstead(it) },
+                        )
+                        if (pinned == null && here && recording?.takeIf { it.editionId == state.editionId && it.page == state.at.page }?.let(::untimed) == true) {
+                            Text(
+                                "The transcript has no timings, so the page doesn't follow the episode.",
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 12.dp),
+                            )
+                        }
+                    }
+                    banner?.let {
+                        ArticleBanner(it) { link -> onBannerLink(onScreen.article, link) }
+                        HorizontalDivider(Modifier.padding(bottom = 12.dp))
+                    }
+                }
                 val guessedFrom = recording?.takeIf { it.editionId == listening?.editionId && it.page == onScreen.article && untimed(it) }?.reading?.bodyLine
                 key(onScreen.article) {
                     PreviewPageView(
@@ -412,6 +425,7 @@ fun ArticlePreviewScreen(
                         modifier = Modifier.fillMaxWidth().weight(1f),
                         voice = listening?.takeIf { it.at.page == onScreen.article },
                         guessedFrom = guessedFrom,
+                        above = above,
                         onReadFrom = { line -> player?.seek(ListenPosition(onScreen.article, line)) },
                         footer = finished(onScreen.article)?.takeIf { onScreen.article == open.articles - 1 }?.let { done ->
                             { DoneAtTheEnd(onScreen.title.orEmpty(), done, textSize ?: PreviewTextSize.DEFAULT) { onFinished(onScreen.article) } }
@@ -433,6 +447,9 @@ private fun parsed(xhtml: String): ListenScript = try {
     val next = BOOK_NEXT_LINE.find(xhtml)?.value.orEmpty()
     ListenScript.parse("<html><body><p class=\"note\">This article is built too deeply to show here; it's whole in the book.</p>$next</body></html>")
 }
+
+/** The row of the page's list its first block is in, after the notes above it. */
+private const val BLOCKS_FROM = 1
 
 /**
  * A transcript's episode: where it's reached is guessed from the transcript read aloud, which
@@ -459,6 +476,8 @@ private fun PreviewPageView(
     onReadFrom: (line: Int) -> Unit = {},
     /** The first line whose place is only a guess: from there on, the line [voice] is at isn't tinted or followed. */
     guessedFrom: Int? = null,
+    /** The page's first row, over its first block: it scrolls away with the page. */
+    above: @Composable () -> Unit = {},
     /** Under the page's last block. */
     footer: (@Composable () -> Unit)? = null,
 ) {
@@ -478,7 +497,7 @@ private fun PreviewPageView(
         if (anchor.page != null && anchor.page != page.article) {
             onArticle(anchor.page)
         } else {
-            script.anchors[anchor.id]?.let { at -> following = false; scope.launch { list.scrollToItem(at) } }
+            script.anchors[anchor.id]?.let { at -> following = false; scope.launch { list.scrollToItem(at + BLOCKS_FROM) } }
         }
         Unit
     }
@@ -493,7 +512,7 @@ private fun PreviewPageView(
     LaunchedEffect(dragged) { if (dragged) following = false }
     LaunchedEffect(line, following, textSize) {
         if (!following || line == null) return@LaunchedEffect
-        follow(list, script, line, layouts, tables)
+        follow(list, script, line, layouts, tables, BLOCKS_FROM)
     }
     val readFrom: ((Int, Int) -> Unit)? = spoken?.takeIf { voice.playing }?.let { lines ->
         { block, sentence -> lines.lines.indexOfFirst { it.block == block && it.index == sentence }.takeIf { it >= 0 }?.let(onReadFrom) }
@@ -510,6 +529,8 @@ private fun PreviewPageView(
         },
     ) {
         LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp)) {
+            // Always there, empty or not, so a block's row doesn't move when a note comes or goes.
+            item { DisableSelection { Column { above() } } }
             itemsIndexed(script.blocks) { index, block ->
                 val current = line?.takeIf { it.block == index }?.index
                 val onTap = readFrom?.let { read -> { sentence: Int -> read(index, sentence) } }
@@ -534,7 +555,7 @@ private fun PreviewPageView(
     }
         if (voice != null && followed && !following) {
             TextButton(
-                onClick = { following = true; scope.launch { list.scrollToItem(line?.block ?: 0) } },
+                onClick = { following = true; scope.launch { list.scrollToItem(line?.let { it.block + BLOCKS_FROM } ?: 0) } },
                 modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp)
                     .background(MaterialTheme.colorScheme.inverseSurface, CircleShape),
             ) { Text("Back to where it's reading", color = MaterialTheme.colorScheme.inverseOnSurface) }
@@ -670,7 +691,7 @@ private fun TextSizeMenu(textSize: PreviewTextSize, onTextSize: (PreviewTextSize
 /**
  * A [Banner] above the article. With a link, the whole banner is the tap, a finger tall, and isn't
  * cut short, so its last words, the link's, are always there; its linked words are underlined.
- * Without one it's held to four lines: it stays above the article for the whole read.
+ * Without one it's held to four lines.
  */
 @Composable
 private fun ArticleBanner(banner: Banner, onLink: (BannerLink) -> Unit) {
@@ -691,7 +712,7 @@ private fun ArticleBanner(banner: Banner, onLink: (BannerLink) -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .then(if (link == null || linked == null) Modifier else Modifier.heightIn(min = 48.dp).clickable(onClickLabel = "Open $linked", role = Role.Button) { onLink(link) })
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(vertical = 8.dp),
     )
 }
 
