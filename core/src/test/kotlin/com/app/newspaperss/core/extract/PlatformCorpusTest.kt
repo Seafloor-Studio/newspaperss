@@ -168,6 +168,23 @@ class PlatformCorpusTest(private val post: Post, @Suppress("unused") private val
         assertTrue("notes missing: $missing", missing.isEmpty())
     }
 
+    /**
+     * A post read from its page keeps its section headings: what the app does with a saved link,
+     * and with a feed that sends only an excerpt. Substack's, marked for its link button, are
+     * the ones Readability took for the page's own header.
+     */
+    @Test
+    fun itsPageKeepsTheSectionHeadings() {
+        assumeTrue(post.via == "feed" && post.page != null)
+        val marked = Jsoup.parse(post.page!!).select((1..6).joinToString(", ") { "h$it.header-anchor-post" })
+            .map { it.text().trim() }.filter { it.isNotEmpty() && !it.equals(post.title, ignoreCase = true) }
+        assumeTrue(marked.isNotEmpty())
+        val content = PageExtractor.extract(post.page!!, post.pageUrl)
+        val headings = Jsoup.parseBodyFragment(HtmlCleaner.clean(content.html, post.pageUrl, content.title).html)
+            .select("h2, h3, h4, h5, h6").map { it.text().trim() }
+        assertEquals(marked, headings.filter { it in marked })
+    }
+
     /** Longreads' picks point at a story on another site: the story is the article, not the pitch. */
     @Test
     fun linkPostsReadTheStory() {
