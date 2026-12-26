@@ -176,7 +176,7 @@ class PlatformCorpusTest(private val post: Post, @Suppress("unused") private val
     @Test
     fun itsPageKeepsTheSectionHeadings() {
         assumeTrue(post.via == "feed" && post.page != null)
-        val marked = Jsoup.parse(post.page!!).select("h1.header-anchor-post, h2.header-anchor-post, h3.header-anchor-post, h4.header-anchor-post")
+        val marked = Jsoup.parse(post.page!!).select((1..6).joinToString(", ") { "h$it.header-anchor-post" })
             .map { it.text().trim() }.filter { it.isNotEmpty() && !it.equals(post.title, ignoreCase = true) }
         assumeTrue(marked.isNotEmpty())
         val content = PageExtractor.extract(post.page!!, post.pageUrl)

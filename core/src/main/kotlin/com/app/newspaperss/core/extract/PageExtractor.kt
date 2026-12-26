@@ -185,11 +185,6 @@ internal object PageExtractor {
     }
 
     /**
-     * Removes cookie/consent banners and modal dialogs. They have to go
-     * before extraction: Readability drops attributes, so their text would
-     * otherwise reach the cleaner looking like ordinary paragraphs.
-     */
-    /**
      * Substack classes each of a post's section headings `header-anchor-post`, for the link button
      * it puts beside them. Readability takes any element whose class says "header" for the page's
      * own header and drops it, so without this every section heading of a post read from its page
@@ -202,6 +197,11 @@ internal object PageExtractor {
         }
     }
 
+    /**
+     * Removes cookie/consent banners and modal dialogs. They have to go
+     * before extraction: Readability drops attributes, so their text would
+     * otherwise reach the cleaner looking like ordinary paragraphs.
+     */
     fun removeOverlays(doc: Document) {
         val body = doc.body()
         val total = HtmlCleaner.countWords(body).coerceAtLeast(1)
