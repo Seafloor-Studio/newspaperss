@@ -146,8 +146,8 @@ object EpisodeDetector {
         "update", "note", "source", "sources", "editor", "correction", "disclosure", "photo", "credit", "image", "caption",
         "share", "subscribe", "advertisement", "listen", "watch", "read more", "related", "transcript",
     )
-    /** The folders of a site's podcast section, as in /podcast/the-show-ep-12. */
-    private val EPISODE_FOLDERS = setOf("podcast", "podcasts", "episode", "episodes")
+    /** A site's podcast section, as in /podcast/the-show-ep-12. Not "episodes": a TV site's recaps live there too. */
+    private val EPISODE_FOLDERS = setOf("podcast", "podcasts")
     private val EPISODE_WORD = Regex("\\bepisodes?\\b", RegexOption.IGNORE_CASE)
     private val EPISODE_TITLE = Regex("\\b(podcast|episode|ep)\\b", RegexOption.IGNORE_CASE)
     private val STOPWORDS = setOf("the", "and", "with", "for", "from", "that", "this", "what", "how", "why", "are", "was", "you", "our", "your")
@@ -293,7 +293,13 @@ object EpisodeDetector {
             verdicts[episode.guid] = own.copy(pair = p.guid)
         }
 
-        val sections = feed.posts.any { !inEpisodeFolder(it.link) }
+        // A site's feed of everything it publishes: most of its posts on one host, its own, and at
+        // most half of them in a podcast folder. A show's own site (every post, or all but an
+        // announcement, an episode's page) and a link blog (each post on whatever site it links to)
+        // aren't one.
+        val hosts = feed.posts.groupingBy { hostOf(it.link) }.eachCount()
+        val site = hosts.maxByOrNull { it.value }?.takeIf { it.key.isNotEmpty() && it.value * 2 > feed.posts.size }?.key
+        val sitewide = site != null && feed.posts.count { inEpisodeFolder(it.link) } * 2 <= feed.posts.size
 
         // The video an episode post carries, embedded again in a newsletter about the episode.
         val episodeVideos = feed.posts.filter { audio[it.guid] != null }.flatMap { p -> signals.getValue(p.guid).videos.map { it to p } }.toMap()
@@ -317,10 +323,9 @@ object EpisodeDetector {
                     Verdict(EpisodeKind.NOTES, null, "an episode player with a list of timestamps", s)
                 s.video && s.timestamps >= TIMESTAMPS && s.words < NOTES_WORDS_WITH_TIMESTAMPS ->
                     Verdict(EpisodeKind.NOTES, null, "a video with a list of timestamps", s)
-                // A site's feed of everything it publishes, with its show's episode pages among its
-                // articles and their audio only in the show's own feed. A show's own site, every post
-                // an episode's page, posts each episode's write-up there: an article.
-                s.episodePage && sections && s.audio == null && s.embed == null && s.words < NOTES_WORDS ->
+                // A sitewide feed lists its show's episode pages among its articles, their audio only
+                // in the show's own feed. A show's own site posts each episode's write-up: an article.
+                s.episodePage && sitewide && hostOf(p.link) == site && s.audio == null && s.embed == null && s.words < NOTES_WORDS ->
                     Verdict(EpisodeKind.NOTES, null, "a short post about an episode, at the address of a site's podcast section", s)
                 else -> Verdict(EpisodeKind.ARTICLE, null, when {
                     s.audio != null -> "audio, but not from a podcast host, in a feed that isn't a podcast"
@@ -395,6 +400,8 @@ object EpisodeDetector {
         val folders = link.substringBefore('?').substringBefore('#').substringAfter("://").split('/').drop(1).filter { it.isNotEmpty() }
         return folders.dropLast(1).any { it.lowercase() in EPISODE_FOLDERS }
     }
+
+    private fun hostOf(link: String) = link.substringAfter("://", "").substringBefore('/').substringBefore('?').substringBefore('#').lowercase().removePrefix("www.")
 
     private fun urlKey(url: String) = url.substringBefore('?').substringBefore('#').substringAfter("://").removePrefix("www.").trimEnd('/')
 

@@ -130,8 +130,10 @@ it, and every mistake found later is added to it. It's the thing to fall back to
   - timestamps count only as a list gives them, opening a line or in brackets: a clock time in a
     sentence isn't one;
   - a site's feed of everything it publishes can list its show's episode pages with no audio
-    (ARK's, under /podcast/): a short one that speaks of "this episode" is notes. On a show's
-    own site, where every post is an episode's page, the post is its write-up (99% Invisible).
+    (ARK's, under /podcast/): a short one on the site's own host that speaks of "this episode" is
+    notes, when at most half the feed is in its podcast folder. On a show's own site, where all
+    or nearly all posts are episode pages, the post is its write-up (99% Invisible); on a link
+    blog, the post is commentary on someone else's episode. Both stay articles.
 - **Still missed:** transcripts whose audio is only in a paid feed, a solo episode's transcript,
   and players the feed strips but the page keeps. The last wants the post's page.
 
