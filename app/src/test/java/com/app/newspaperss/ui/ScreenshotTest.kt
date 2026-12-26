@@ -658,6 +658,14 @@ class ScreenshotTest {
         shoot("05j-edition-detail-not-sent", ready = { vm.detail.value?.contents?.isNotEmpty() == true }) { EditionDetailScreen(vm, onBack = {}, listening = listening) }
     }
 
+    /** Released as not sent, and everything it gave back read or skipped since: it says "Read". */
+    @Test
+    fun editionDetailNotSentDoneSince() {
+        val vm = sentEdition(notSent = true, doneSince = true)
+        val listening = listening()
+        shoot("05j3-edition-detail-not-sent-done-since", ready = { vm.detail.value?.contents?.isNotEmpty() == true }) { EditionDetailScreen(vm, onBack = {}, listening = listening) }
+    }
+
     /** Released as not sent while a newer edition is being made: Mark as sent waits, and says why. */
     @Test
     fun editionDetailNotSentWhileOneIsMade() {
@@ -912,7 +920,7 @@ class ScreenshotTest {
      * @param finished with [ready], how the two articles still waiting ended, so the edition has finished.
      * @param letGo with [finished], a newer edition has taken its place since.
      */
-    private fun sentEdition(notSent: Boolean = false, ready: Boolean = false, finished: ArticleEnd? = null, letGo: Boolean = false): EditionDetailViewModel {
+    private fun sentEdition(notSent: Boolean = false, ready: Boolean = false, finished: ArticleEnd? = null, letGo: Boolean = false, doneSince: Boolean = false): EditionDetailViewModel {
         val id = runBlocking {
             val source = db.sources().insert(SourceEntity(url = "https://example.com/feed", title = "The Example Review"))
             val titles = listOf(
@@ -931,6 +939,7 @@ class ScreenshotTest {
                                 i == 1 || finished != null -> ArticleState.DELIVERED
                                 else -> ArticleState.IN_EDITION
                             }
+                            doneSince -> if (i == 3) ArticleState.SKIPPED else ArticleState.DELIVERED
                             notSent -> ArticleState.NEW
                             else -> ArticleState.DELIVERED
                         },
@@ -940,10 +949,11 @@ class ScreenshotTest {
                                 i == 1 -> ArticleEnd.HEARD_HERE
                                 else -> finished
                             }
+                            doneSince -> if (i == 3) ArticleEnd.SKIPPED else ArticleEnd.READ_HERE
                             notSent -> null
                             else -> ArticleEnd.SENT
                         },
-                        starredAt = if (i == 1 && !ready) Instant.parse("2026-09-29T08:00:00Z") else null,
+                        starredAt = if (i == 1 && !ready && !doneSince) Instant.parse("2026-09-29T08:00:00Z") else null,
                     ),
                 )
             }
