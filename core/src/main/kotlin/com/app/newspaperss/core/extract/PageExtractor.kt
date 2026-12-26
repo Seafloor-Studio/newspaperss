@@ -72,6 +72,8 @@ internal object PageExtractor {
     private val NOT_MAIN_IMAGE = setOf("logo", "avatar", "headshot", "author", "profile", "icon", "icons")
     private const val JSON_LD_PREFERENCE_RATIO = 1.5
     private const val FREE_PART_PROBE = 60
+    private const val SUBSTACK_HEADING = "header-anchor-post"
+    private val SUBSTACK_HEADINGS = (1..6).joinToString(", ") { "h$it.$SUBSTACK_HEADING" }
     private const val EMPTY_BLOCKS = "div, section, header, h1, h2, h3, h4, h5, h6"
     private const val MANY_EMPTY_BLOCKS = 100
 
@@ -85,6 +87,7 @@ internal object PageExtractor {
         doc.select("script, style, svg, template:not([shadowrootmode])").remove()
         removeOverlays(doc)
         interleaveSlides(doc)
+        keepSubstackHeadings(doc)
         // Not schema.org's isAccessibleForFree: metered sites set it false and serve the whole story.
         // After the overlays go, so a sign-in dialog inside the article doesn't count.
         val paidWall = doc.selectFirst(PAYWALL) != null || signInPaywall(doc)
@@ -186,6 +189,19 @@ internal object PageExtractor {
      * before extraction: Readability drops attributes, so their text would
      * otherwise reach the cleaner looking like ordinary paragraphs.
      */
+    /**
+     * Substack classes each of a post's section headings `header-anchor-post`, for the link button
+     * it puts beside them. Readability takes any element whose class says "header" for the page's
+     * own header and drops it, so without this every section heading of a post read from its page
+     * goes.
+     */
+    private fun keepSubstackHeadings(doc: Document) {
+        for (heading in doc.select(SUBSTACK_HEADINGS)) {
+            heading.removeClass(SUBSTACK_HEADING)
+            heading.select(".header-anchor-parent").remove()
+        }
+    }
+
     fun removeOverlays(doc: Document) {
         val body = doc.body()
         val total = HtmlCleaner.countWords(body).coerceAtLeast(1)
