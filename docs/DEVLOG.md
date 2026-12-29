@@ -16,6 +16,14 @@ caught, and what got in the way. Newest first. Times are Pacific.
   3. Once it's published, tell people where readers are (r/rss, r/androidapps): F-Droid's only early exception is "proven to have some users".
 - **Also waiting on you:** on a phone, ⋮ › Save a copy… on a sent edition, saved to Downloads, then opened from Files in an e-reader app (#338). The F-Droid merge request now has a date on it: **not before late December 2026**, three months of active development from this repository's first commit (29 Sep) — the one exception in reach is "proven to have some users", so readers on the GitHub APK are what moves it earlier. `docs/RELEASING.md` has the template's requirements. Also: two weeks of episode labels in real use (report a wrong one with Send for a look), and how the recordings sound in Listen; an `episodes` label on the repo; whether the `handle-issues` skill learns about "Episode label:" issues (claude-playground). [#18](https://github.com/Seafloor-Studio/newspaperss/issues/18), a Dropbox app key (only matters for Kobo). Five rss-to-e-reader PRs (#24–#28) are open for your batch review.
 
+## Tue 29 Dec
+
+### Audio made before is used without waiting for the charger
+- **Why:** reported from a phone's audio log: an edition asked for on battery had no audio at all until the phone was plugged in, hours later, though most of it was an article an earlier edition had already made.
+- **Built:** asking for an edition's audio takes the pages another edition has made at once, charging or not; the run behind the charger makes only the rest. It's the pass the run already did, now shared (`PodcastMaker.takeMadeNow`), and skipped while a run is under way.
+- **Tested:** `audioMadeBeforeIsTakenAsThePodcastIsAskedForWithoutARun` in `PodcastMakerTest`.
+- **Not built:** an article that changed by a line or two is still made whole (the match is the whole page).
+
 ## Thu 10 Dec
 
 ### A past edition says "Read" once everything in it is read or skipped
