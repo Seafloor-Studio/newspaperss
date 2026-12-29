@@ -391,7 +391,10 @@ flowchart LR
     Kokoro, then the rest are made in order: a page that fails or takes the
     app down every run doesn't keep the pages after it from audio that's
     already there. A page whose book can't be read in that pass is left for
-    its turn.
+    its turn. The same pass runs as a podcast is asked for
+    (`Podcasts.request`, `PodcastMaker.takeMadeNow`), before the run is
+    queued behind the charger: it loads no Kokoro. It does nothing while a
+    run is under way, which has the pages' files to itself.
   - A page Listen plays a recording for, or passes over, is left to it.
     Each time an edition comes up the maker asks a `Readings` of its own
     which pages those are (`leftToRecordings`, from the same `load` Listen

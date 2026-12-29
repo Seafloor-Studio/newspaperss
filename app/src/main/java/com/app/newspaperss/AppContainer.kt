@@ -394,7 +394,7 @@ class AppContainer(
     internal val podcastStore = PodcastStore(File(context.filesDir, "podcasts"))
     private val podcasts = Podcasts(
         podcastStore, settings, kokoroInstall, log = podcastLog, battery = { PodcastWorker.batteryNow(context) },
-        voiceInstead = readingChoices::voiceInstead, start = { PodcastWorker.enqueue(context) },
+        voiceInstead = readingChoices::voiceInstead, takeMade = { podcastMaker.takeMadeNow() }, start = { PodcastWorker.enqueue(context) },
     )
 
     internal val recordingStore = RecordingStore(File(context.filesDir, "recordings"))

@@ -1486,7 +1486,9 @@ whose Kindle and KOReader answers ask for more on the same page).
     (one not sent gives its articles back) isn't made again: if it says
     exactly the same in the same voice, the audio already made is used,
     taking no more space, before any article is made: one Kokoro keeps
-    failing on doesn't hold back the rest. An edition's audio is deleted with its book,
+    failing on doesn't hold back the rest. It's used as soon as the
+    edition's audio is asked for, off the charger too, since nothing is
+    made for it; only the articles still to make wait for the charger. An edition's audio is deleted with its book,
     so it's kept for as many editions as Settings keeps (see Housekeeping; an
     article reused in a later one keeps its audio there), and all of it
     with Kokoro. Listen plays an article in the natural voice once

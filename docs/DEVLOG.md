@@ -18,6 +18,12 @@ caught, and what got in the way. Newest first. Times are Pacific.
 
 ## Tue 29 Dec
 
+### Audio made before is used without waiting for the charger
+- **Why:** reported from a phone's audio log: an edition asked for on battery had no audio at all until the phone was plugged in, hours later, though most of it was an article an earlier edition had already made.
+- **Built:** asking for an edition's audio takes the pages another edition has made at once, charging or not; the run behind the charger makes only the rest. It's the pass the run already did, now shared (`PodcastMaker.takeMadeNow`), and skipped while a run is under way.
+- **Tested:** `audioMadeBeforeIsTakenAsThePodcastIsAskedForWithoutARun` in `PodcastMakerTest`.
+- **Not built:** an article that changed by a line or two is still made whole (the match is the whole page).
+
 ### A long article keeps its place, for reading and listening
 - **Why:** asked for after a 24-minute article: left part way, it opened at its top again, and its row still said 24 min. Other readers (Instapaper, Pocket, Kindle, Readwise Reader) reopen at the last place without asking, show what's left in the list, and anchor to a paragraph so a text-size change doesn't move it.
 - **Built:** the paragraph at the top of the screen is saved per article as the page scrolls (`ReadingPlaces`, in SharedPreferences, the 200 most recent). The article opens there, with a line in the margin until the page moves. Its row says "11 min left of 24 min" with a half-filled dot and a progress line. **Listen from here** starts the voice on that paragraph, and while the voice reads an article its place moves with it, so reading picks up where listening stopped. Read or heard to the end, the place is forgotten.

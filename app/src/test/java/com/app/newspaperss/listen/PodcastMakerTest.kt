@@ -171,7 +171,7 @@ class PodcastMakerTest {
         }
     }
     private var battery: String? = null
-    private val podcasts by lazy { Podcasts(store, settings, install, log, battery = { battery }, voiceInstead = choices::voiceInstead) { started++ } }
+    private val podcasts by lazy { Podcasts(store, settings, install, log, battery = { battery }, voiceInstead = choices::voiceInstead, takeMade = { maker.takeMadeNow() }) { started++ } }
 
     private val knots = EditionArticle(
         title = "Counting Knots", sourceTitle = "Quanta", url = "https://example.com/knots",
@@ -1269,6 +1269,37 @@ class PodcastMakerTest {
         assertTrue(store.made(thursday, 1))
     }
 
+    /**
+     * Audio another edition has made is taken as the podcast is asked for, with the phone off the
+     * charger and no run: Listen has it at once, and only the rest waits to be made.
+     */
+    @Test
+    fun audioMadeBeforeIsTakenAsThePodcastIsAskedForWithoutARun() {
+        inUse()
+        val wednesday = edition("Wednesday", knots, lagos)
+        request(wednesday)
+        make()
+        val made = store.pieces(wednesday, 1).single()
+
+        said.clear()
+        val loads = voices.size
+        val thursday = edition("Thursday", trains, lagos)
+        request(thursday)
+        assertTrue(store.made(thursday, 1))
+        assertEquals(made.audio.readText(), store.pieces(thursday, 1).single().audio.readText())
+        assertTrue(log.read().toString(), log.read().any { it.contains("Edition $thursday page 1: the same as edition $wednesday page 1, its audio reused") })
+        // Kokoro wasn't loaded for it, and nothing else of the edition is made.
+        assertEquals(loads, voices.size)
+        assertEquals(emptyList<String>(), said.toList())
+        assertFalse(store.made(thursday, 0))
+        assertFalse(store.finished(thursday))
+
+        make()
+        assertTrue(store.finished(thursday))
+        assertTrue(said.toString(), "Night Trains" in said)
+        assertFalse(said.toString(), "Lagos Drivers" in said)
+    }
+
     /** In the same voice, an article with a word changed isn't given the old audio, though the pages after it are. */
     @Test
     fun anArticleChangedInTheSameVoiceIsMadeAgain() {
@@ -1350,7 +1381,8 @@ class PodcastMakerTest {
         val asked = store.asked(wednesday)
         make()
         podcasts.delete(wednesday)
-        request(wednesday)
+        // Asked of the store: asked as the app does, Thursday's page is taken on the spot.
+        store.want(wednesday, PodcastVoice.HEART)
         assertFalse(store.reuse(thursday, 0, wednesday, 0, asked))
         assertTrue(store.pieces(wednesday, 0).isEmpty())
         assertTrue(store.reuse(thursday, 0, wednesday, 0, store.asked(wednesday)))
