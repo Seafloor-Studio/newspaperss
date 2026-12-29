@@ -658,6 +658,19 @@ class ScreenshotTest {
         shoot("05j-edition-detail-not-sent", ready = { vm.detail.value?.contents?.isNotEmpty() == true }) { EditionDetailScreen(vm, onBack = {}, listening = listening) }
     }
 
+    /** An article left part way through: its row says what's left of it. */
+    @Test
+    fun editionDetailPartRead() {
+        val vm = sentEdition(ready = true)
+        val listening = listening()
+        // The first article, by the id a new database gives it.
+        val places = object : com.app.newspaperss.ui.edition.ReadingPlaces {
+            override val places = kotlinx.coroutines.flow.MutableStateFlow(mapOf(1L to com.app.newspaperss.ui.edition.ReadingPlace(9, 0.55f)))
+            override fun set(articleId: Long, place: com.app.newspaperss.ui.edition.ReadingPlace?) {}
+        }
+        shoot("05j4-edition-detail-part-read", ready = { vm.detail.value?.contents?.isNotEmpty() == true }) { EditionDetailScreen(vm, onBack = {}, listening = listening, readingPlaces = places) }
+    }
+
     /** Released as not sent, and everything it gave back read or skipped since: it says "Read". */
     @Test
     fun editionDetailNotSentDoneSince() {
@@ -990,6 +1003,18 @@ class ScreenshotTest {
     }
 
     /** The edition's last article, with no "Next" line: one marking it read in its place. */
+    /** Opened again after being left part way: at that paragraph, marked in the margin. */
+    @Test
+    fun articlePreviewLeftPartWay() {
+        val file = tmp.newFile("left.epub")
+        val body = (1..12).joinToString("") { "<p>Paragraph $it. Sleeper services are coming back, one borrowed carriage at a time, and the people who kept the keys are coming back with them.</p>" }
+        val article = EditionArticle(title = "The quiet return of the night train", sourceTitle = "The Example Review", url = "https://example.com/night-train", bodyHtml = body, minutes = 24.0)
+        file.writeEpub(listOf(article), title = "Tuesday Morning Edition")
+        shoot("05c-article-preview-left-part-way", ready = { compose.onAllNodes(hasText("Opening…")).fetchSemanticsNodes().isEmpty() }) {
+            ArticlePreviewScreen(loadFile = { file }, position = 0, title = article.title, onBack = {}, onListen = {}, placeOf = { com.app.newspaperss.ui.edition.ReadingPlace(7, 0.4f) })
+        }
+    }
+
     @Test
     fun articlePreviewLastArticle() {
         val file = tmp.newFile("last.epub")

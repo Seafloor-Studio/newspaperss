@@ -30,6 +30,9 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -108,7 +111,10 @@ fun EditionDetailScreen(
     onOpenPlayer: () -> Unit = {},
     /** Plays an episode after the edition, from where it was left. */
     onPlayEpisode: (EpisodeAfter) -> Unit = {},
+    /** Where articles being read were left, for their rows; null says nothing of it. */
+    readingPlaces: ReadingPlaces? = null,
 ) {
+    val places = readingPlaces?.places?.collectAsStateWithLifecycle()?.value.orEmpty()
     val detail by viewModel.detail.collectAsStateWithLifecycle()
     val episodes by viewModel.episodes.collectAsStateWithLifecycle()
     val building by viewModel.building.collectAsStateWithLifecycle()
@@ -341,6 +347,7 @@ fun EditionDetailScreen(
                     onOpen = if (current.file != null) { { onReadArticle(content.entry.position) } } else null,
                     editionSent = current.edition?.status == EditionStatus.DELIVERED,
                     onToggleDone = if (articleId != null && content.state != null) { { viewModel.toggleDone(articleId) } } else null,
+                    place = articleId?.let(places::get),
                 )
                 HorizontalDivider()
             }
@@ -463,6 +470,8 @@ private fun ContentRow(
     onOpen: (() -> Unit)?,
     editionSent: Boolean = false,
     onToggleDone: (() -> Unit)? = null,
+    /** Where it was left part way through, while it's still to read. */
+    place: ReadingPlace? = null,
 ) {
     val entry = content.entry
     val state = content.state
@@ -473,17 +482,19 @@ private fun ContentRow(
     val sentWithIt = editionSent && state != null && sentInEdition(state, content.ending)
     // "You starred it": words, not the glyph, so it isn't mistaken for the toggle beside it; past
     // tense, since that toggle is about the next edition and may be off.
+    // Part read, and still waiting to be finished: not once it's done or went out with the edition.
+    val left = place?.takeIf { state != null && !ended }?.let { minutesLeft(entry.minutes, it) }
     val details = if (state != null && ended && !sentWithIt) {
         endingLine(state, content.ending, content.paidSkipped, sentDay = null)
     } else {
-        listOfNotNull(entry.sourceTitle, minutesLabel(entry.minutes), "You starred it".takeIf { entry.starred }).joinToString(" · ")
+        listOfNotNull(entry.sourceTitle, left ?: minutesLabel(entry.minutes), "You starred it".takeIf { entry.starred }).joinToString(" · ")
     }
     // Dimmed as on a source's page, so what's left stands out. In a sent edition that would be
     // every row, so there only one that didn't go to the reader with it.
     val done = ended && !(editionSent && reached) && content.starredAt == null
     ArticleRowFrame(
         modifier = if (onOpen != null) Modifier.clickable(onClickLabel = "Read", onClick = onOpen) else Modifier,
-        leading = if (onToggleDone != null && state != null) { { DoneToggle(entry.title, state, content.ending, content.paidSkipped, wentOut = editionSent, onToggle = onToggleDone) } } else null,
+        leading = if (onToggleDone != null && state != null) { { DoneToggle(entry.title, state, content.ending, content.paidSkipped, wentOut = editionSent, partRead = left != null, onToggle = onToggleDone) } } else null,
         title = {
             Text(
                 entry.title,
@@ -497,6 +508,7 @@ private fun ContentRow(
         details = {
             Column {
                 Text(details, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                if (left != null && place != null) ReadSoFar(place.read)
                 episodeLabel(content.episodeKind, content.pair)?.let { EpisodeLabelTag(it) }
                 if (starred) {
                     Text("Starred for your next edition", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.primary)
@@ -510,6 +522,17 @@ private fun ContentRow(
     )
 }
 
+/** How far through a part-read article is, as a line under its row's words: still, so it reads on e-ink. */
+@Composable
+private fun ReadSoFar(read: Float) {
+    val track = MaterialTheme.colorScheme.outlineVariant
+    val done = MaterialTheme.colorScheme.primary
+    // The words beside it say the minutes; the line adds nothing for TalkBack.
+    Canvas(Modifier.padding(top = 6.dp, bottom = 2.dp).width(200.dp).height(3.dp)) {
+        drawRect(track)
+        drawRect(done, size = size.copy(width = size.width * read.coerceIn(0f, 1f)))
+    }
+}
 
 private fun dateOf(instant: Instant, zone: ZoneId): String =
     instant.atZone(zone).toLocalDate().format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL))
