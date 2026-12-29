@@ -84,6 +84,8 @@ import com.app.newspaperss.ui.settings.SettingsScreen
 import com.app.newspaperss.ui.settings.SettingsViewModel
 import com.app.newspaperss.work.SyncWorker
 import kotlinx.coroutines.flow.map
+import com.app.newspaperss.data.ArticleState
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 private enum class Tab(val route: String, val label: String, val icon: ImageVector) {
@@ -304,6 +306,7 @@ private fun App(
                     },
                     onBack = { nav.navigateUp() },
                     onReadArticle = { position -> nav.navigate("edition/$id/article/$position") { launchSingleTop = true } },
+                    readingPlaces = container.readingPlaces,
                 )
             }
             composable(
@@ -318,6 +321,14 @@ private fun App(
                 // Resume that starts it fetching beside the tt-rss feed it became.
                 val moving by remember { container.feedMoves.state }.collectAsStateWithLifecycle(initialValue = FeedMoves.State())
                 val editionTitle by produceState<String?>(null, id) { value = container.editions.byId(id)?.title }
+                // The page waits for these: an article opens where it was left, which they say, not at
+                // the top and then there.
+                val contentsRead by produceState(false, id) {
+                    container.editions.observeContents(id).first()
+                    value = true
+                }
+                // An article still to read keeps its place; one that's done opens at its top.
+                val placeKey = { article: Int -> contents.getOrNull(article)?.takeIf { it.state == ArticleState.NEW || it.state == ArticleState.IN_EDITION }?.entry?.articleId }
                 val edition by remember(id) { container.editions.observe(id) }.collectAsStateWithLifecycle(initialValue = null)
                 val building by remember { container.editions.observeBuilding() }.collectAsStateWithLifecycle(initialValue = false)
                 val textSize by remember { container.settings.settings.map { it.previewTextSize } }.collectAsStateWithLifecycle(initialValue = null)
@@ -372,7 +383,13 @@ private fun App(
                     },
                     listen = container.listening,
                     editionId = id,
-                    onFinished = { article -> container.appScope.launch { container.editions.markFinished(id, article) } },
+                    onFinished = { article ->
+                        placeKey(article)?.let { container.readingPlaces.set(it, null) }
+                        container.appScope.launch { container.editions.markFinished(id, article) }
+                    },
+                    ready = contentsRead,
+                    placeOf = { article -> placeKey(article)?.let(container.readingPlaces.places.value::get) },
+                    onPlace = { article, place -> placeKey(article)?.let { container.readingPlaces.set(it, place) } },
                     finished = { article -> markedAtTheEnd(contents.getOrNull(article), edition?.status, building) },
                 )
             }

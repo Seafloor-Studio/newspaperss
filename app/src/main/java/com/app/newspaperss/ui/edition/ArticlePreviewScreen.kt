@@ -65,6 +65,10 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -225,6 +229,12 @@ fun ArticlePreviewScreen(
      * marked: the last article, with no "Next" line, ends in a line marking it read instead.
      */
     finished: (article: Int) -> Boolean? = { null },
+    /** False while what [placeOf] answers from is still being read: the page waits, to open once and in its place. */
+    ready: Boolean = true,
+    /** Where the article at this position was left, if part way: it opens there. */
+    placeOf: (article: Int) -> ReadingPlace? = { null },
+    /** The article at this position scrolled to a place, or back to its top (null). */
+    onPlace: (article: Int, ReadingPlace?) -> Unit = { _, _ -> },
 ) {
     val player = listen?.player
     // Read in the background so the screen shows at once: reading a large edition during
@@ -360,7 +370,7 @@ fun ArticlePreviewScreen(
                 Text("This article can't be read from the edition's file.")
             }
             // Words, not an animated bar, which smears on e-ink.
-            open == null || shown == null || textSize == null -> Text("Opening…", Modifier.padding(padding).padding(24.dp))
+            open == null || shown == null || textSize == null || !ready -> Text("Opening…", Modifier.padding(padding).padding(24.dp))
             else -> Column(Modifier.fillMaxSize().padding(padding)) {
                 val onScreen = shown!!
                 // An error before the page was read, as when the book can't be opened: said here.
@@ -426,6 +436,9 @@ fun ArticlePreviewScreen(
                         voice = listening?.takeIf { it.at.page == onScreen.article },
                         guessedFrom = guessedFrom,
                         above = above,
+                        // Not the closing page or an episode after the edition, which only Listen has.
+                        place = remember(onScreen.article) { placeOf(onScreen.article) }.takeIf { onScreen.article < open.articles },
+                        onPlace = { place -> if (onScreen.article < open.articles) onPlace(onScreen.article, place) },
                         onReadFrom = { line -> player?.seek(ListenPosition(onScreen.article, line)) },
                         footer = finished(onScreen.article)?.takeIf { onScreen.article == open.articles - 1 }?.let { done ->
                             { DoneAtTheEnd(onScreen.title.orEmpty(), done, textSize ?: PreviewTextSize.DEFAULT) { onFinished(onScreen.article) } }
@@ -480,10 +493,27 @@ private fun PreviewPageView(
     above: @Composable () -> Unit = {},
     /** Under the page's last block. */
     footer: (@Composable () -> Unit)? = null,
+    /** Where the article was left on an earlier visit: it opens there, with a mark beside the block. */
+    place: ReadingPlace? = null,
+    /** The block now at the top of the screen, or null back at the article's top. */
+    onPlace: (ReadingPlace?) -> Unit = {},
 ) {
     val script = page.script
-    // Where the reader was in this article, across rotation and coming back to it.
-    val list = rememberSaveable(page.article, saver = LazyListState.Saver) { LazyListState() }
+    val leftAt = place?.block?.takeIf { it in 1..script.blocks.lastIndex }
+    // Where the reader was in this article, across rotation and coming back to it; on a new visit,
+    // where they left it.
+    val list = rememberSaveable(page.article, saver = LazyListState.Saver) { LazyListState(leftAt?.let { it + BLOCKS_FROM } ?: 0) }
+    // The block to pick up from, marked until the page moves: a page opened part way through
+    // otherwise looks like any other.
+    var marked by remember(page.article) { mutableStateOf(leftAt) }
+    val placed by rememberUpdatedState(onPlace)
+    LaunchedEffect(list, script) {
+        snapshotFlow { list.firstVisibleItemIndex to list.canScrollForward }.collect { (first, more) ->
+            val block = first - BLOCKS_FROM
+            // The notes or the heading still at the top is the article's top: nothing to come back to.
+            placed(if (block <= 0) null else placeAt(script, block.coerceAtMost(script.blocks.lastIndex), atEnd = !more))
+        }
+    }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val selection = rememberSelectionState()
@@ -509,7 +539,7 @@ private fun PreviewPageView(
     val layouts = remember(page.article) { mutableStateMapOf<Int, TextLayoutResult>() }
     val tables = remember(page.article) { mutableMapOf<Int, TableRows>() }
     val dragged by list.interactionSource.collectIsDraggedAsState()
-    LaunchedEffect(dragged) { if (dragged) following = false }
+    LaunchedEffect(dragged) { if (dragged) { following = false; marked = null } }
     LaunchedEffect(line, following, textSize) {
         if (!following || line == null) return@LaunchedEffect
         follow(list, script, line, layouts, tables, BLOCKS_FROM)
@@ -528,7 +558,13 @@ private fun PreviewPageView(
             }
         },
     ) {
-        LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp)) {
+        val markColor = MaterialTheme.colorScheme.primary
+        val mark = Modifier.drawBehind {
+            val row = marked?.let { at -> list.layoutInfo.visibleItemsInfo.firstOrNull { it.index == at + BLOCKS_FROM } } ?: return@drawBehind
+            // In the page's left margin, the height of the block.
+            drawRect(markColor, Offset(8.dp.toPx(), (row.offset - list.layoutInfo.viewportStartOffset).toFloat()), Size(3.dp.toPx(), row.size.toFloat()))
+        }
+        LazyColumn(Modifier.fillMaxSize().then(mark), state = list, contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp)) {
             // Always there, empty or not, so a block's row doesn't move when a note comes or goes.
             item { DisableSelection { Column { above() } } }
             itemsIndexed(script.blocks) { index, block ->

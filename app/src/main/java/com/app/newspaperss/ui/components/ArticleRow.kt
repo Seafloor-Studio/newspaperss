@@ -141,7 +141,7 @@ fun StarToggle(title: String, starred: Boolean, onToggle: (Boolean) -> Unit, ena
  * wait, rather than letting it open the article underneath.
  */
 @Composable
-fun DoneToggle(title: String, state: ArticleState, ending: ArticleEnd?, paidSkipped: Boolean, wentOut: Boolean = false, onToggle: () -> Unit) {
+fun DoneToggle(title: String, state: ArticleState, ending: ArticleEnd?, paidSkipped: Boolean, wentOut: Boolean = false, partRead: Boolean = false, onToggle: () -> Unit) {
     val mark = statusMark(state, ending)
     // Its own node, not merged into the row's, so TalkBack can reach it apart from opening the article.
     val toggle = Modifier
@@ -156,6 +156,6 @@ fun DoneToggle(title: String, state: ArticleState, ending: ArticleEnd?, paidSkip
         }
     Box(toggle, contentAlignment = Alignment.Center) {
         // A shape per state, not a colour, so it reads on e-ink; the words are in the line below.
-        Text(mark, style = MaterialTheme.typography.bodyLarge, softWrap = false, modifier = Modifier.clearAndSetSemantics {})
+        Text(if (partRead && mark == "●") "◐" else mark, style = MaterialTheme.typography.bodyLarge, softWrap = false, modifier = Modifier.clearAndSetSemantics {})
     }
 }

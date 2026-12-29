@@ -44,6 +44,8 @@ import com.app.newspaperss.listen.ListenService
 import com.app.newspaperss.listen.Listening
 import com.app.newspaperss.listen.Speaker
 import com.app.newspaperss.listen.StoredListenProgress
+import com.app.newspaperss.ui.edition.ReadingPlaces
+import com.app.newspaperss.ui.edition.StoredReadingPlaces
 import com.app.newspaperss.listen.SystemSpeaker
 import com.app.newspaperss.listen.AudioLengths
 import com.app.newspaperss.listen.KokoroDownload
@@ -220,6 +222,9 @@ class AppContainer(
 
     /** Reading editions aloud. Made on first use: the voice takes a moment to start. */
     private val listenProgress = StoredListenProgress(context)
+
+    /** Where each article being read was left. */
+    val readingPlaces: ReadingPlaces = StoredReadingPlaces(context)
     private val listenSettings by lazy { settings.settings.stateIn(appScope, SharingStarted.Eagerly, null) }
 
     /**
