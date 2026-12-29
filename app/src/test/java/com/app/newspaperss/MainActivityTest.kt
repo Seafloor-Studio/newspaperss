@@ -389,6 +389,8 @@ class MainActivityTest {
         // The paragraph at the top of the page: the first drawn, unless only its last sliver is, in the page's top margin.
         val startedOn = script.lines[listen.state.value.at.line].spoken
         assertTrue(startedOn, startedOn in listOf(leftOn, leftOn + 1).map { "Paragraph $it of the long one." })
+        // And the page goes with it from there, as when Listen starts on any article.
+        compose.onNodeWithText("Back to where it's reading").assertDoesNotExist()
 
         // The voice reads on with the article closed, and is stopped: reading picks up where it got to.
         compose.onNodeWithContentDescription("Back").performClick()

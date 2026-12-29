@@ -321,9 +321,11 @@ class AppContainer(
                 // An audio version passed over is heard with the post that played its recording.
                 val alsoHeard = if (EPISODES) readings.passedOverWith(id, page) else emptyList()
                 appScope.launch {
-                    // Heard to its end: nowhere to come back to.
-                    toRead(id, page)?.let { readingPlaces.set(it, null) }
-                    (listOf(page) + alsoHeard).forEach { editions.markFinished(id, it, heard = true) }
+                    val kept = toRead(id, page)
+                    (listOf(page) + alsoHeard).forEach { at ->
+                        // Heard to its end and marked so: nowhere to come back to.
+                        if (editions.markFinished(id, at, heard = true) && at == page) kept?.let { readingPlaces.set(it, null) }
+                    }
                 }
             },
         ).also { player ->

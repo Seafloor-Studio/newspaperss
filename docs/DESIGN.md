@@ -810,8 +810,10 @@ whose Kindle and KOReader answers ask for more on the same page).
   voice reads an article, the screen on or off, the article's place moves on
   with the voice: stopped, the article opens where the voice got to. Only
   onward: a voice behind where the reader has read to leaves their place, and
-  an article opened at that place doesn't scroll back to a paused voice. A
-  transcript's guessed line (no timings) is no place. A tap on
+  an article opened at that place doesn't scroll back to a paused voice (it
+  does once the voice plays). While the voice plays an article the place is
+  the furthest it has been heard or read to, and scrolling doesn't move it. A
+  transcript's guessed line (no timings) is no place: there the scrolling is. A tap on
   a sentence reads from it while it plays, and does nothing but links while
   paused. The page and the voice stay on one article: the voice going on
   turns the page, and "Next" or a link to another article moves the voice.

@@ -42,6 +42,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.produceState
 import com.app.newspaperss.ui.edition.ArticlePreviewScreen
 import androidx.compose.ui.Modifier
@@ -325,7 +326,9 @@ private fun App(
                 // the top and then there.
                 val contentsFirst by produceState<List<EditionContent>?>(null, id) { value = container.editions.observeContents(id).first() }
                 // Read, and the list the places are looked up in has caught up with that.
-                val contentsRead = contentsFirst?.let { it.isEmpty() || contents.isNotEmpty() } == true
+                // Once: an edition deleted under an open article empties the list, and the page stays.
+                var contentsRead by remember(id) { mutableStateOf(false) }
+                if (contentsFirst?.let { it.isEmpty() || contents.isNotEmpty() } == true) contentsRead = true
                 // An article still to read keeps its place; one that's done opens at its top.
                 val placeKey = { article: Int -> contents.getOrNull(article)?.let(::placeKey) }
                 val placeOf = { article: Int -> placeKey(article)?.let(container.readingPlaces.places.value::get) }

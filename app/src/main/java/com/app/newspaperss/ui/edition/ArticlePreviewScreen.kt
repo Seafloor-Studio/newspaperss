@@ -439,8 +439,9 @@ fun ArticlePreviewScreen(
                         above = above,
                         // Not the closing page or an episode after the edition, which only Listen has.
                         place = remember(onScreen.article) { placeOf(onScreen.article) }.takeIf { onScreen.article < open.articles },
-                        // While the voice reads this article its place is the voice's, wherever the page is scrolled to.
-                        onPlace = { place -> if (onScreen.article < open.articles && !(here && playing)) onPlace(onScreen.article, place) },
+                        // While the voice reads this article its place is the voice's, wherever the page is
+                        // scrolled to; unless where the voice is can only be guessed, which is no place.
+                        onPlace = { place -> if (onScreen.article < open.articles && !(here && playing && guessedFrom == null)) onPlace(onScreen.article, place) },
                         onReadFrom = { line -> player?.seek(ListenPosition(onScreen.article, line)) },
                         footer = finished(onScreen.article)?.takeIf { onScreen.article == open.articles - 1 }?.let { done ->
                             { DoneAtTheEnd(onScreen.title.orEmpty(), done, textSize ?: PreviewTextSize.DEFAULT) { onFinished(onScreen.article) } }
@@ -525,9 +526,17 @@ private fun PreviewPageView(
     // Kept for the page, so a picture scrolled away and back isn't decoded again and doesn't pop in.
     val decoded = remember(page.article) { mutableMapOf<String, ImageBitmap?>() }
     // Following the voice until the reader moves the page; the chip brings them back.
-    // Not on a page opened where it was left while the voice is paused elsewhere in it: the
-    // reader's own place, further on than the voice, would be lost to the voice's.
-    var following by rememberSaveable(page.article) { mutableStateOf(leftAt == null || voice?.playing == true) }
+    // A page opened where it was left stays there while the voice is paused elsewhere in it, or
+    // the reader's own place, further on than the voice, would be lost to the voice's. Once the
+    // voice plays it, the page goes with it as any other does.
+    var keptAtPlace by rememberSaveable(page.article) { mutableStateOf(leftAt != null && voice?.playing != true) }
+    var following by rememberSaveable(page.article) { mutableStateOf(!keptAtPlace) }
+    LaunchedEffect(voice?.playing) {
+        if (keptAtPlace && voice?.playing == true) {
+            keptAtPlace = false
+            following = true
+        }
+    }
     val goTo = { anchor: LinkTarget.Anchor ->
         if (anchor.page != null && anchor.page != page.article) {
             onArticle(anchor.page)
@@ -544,7 +553,7 @@ private fun PreviewPageView(
     val layouts = remember(page.article) { mutableStateMapOf<Int, TextLayoutResult>() }
     val tables = remember(page.article) { mutableMapOf<Int, TableRows>() }
     val dragged by list.interactionSource.collectIsDraggedAsState()
-    LaunchedEffect(dragged) { if (dragged) { following = false; marked = null } }
+    LaunchedEffect(dragged) { if (dragged) { following = false; keptAtPlace = false; marked = null } }
     LaunchedEffect(line, following, textSize) {
         if (!following || line == null) return@LaunchedEffect
         marked = null
