@@ -6,6 +6,7 @@ import androidx.core.content.edit
 import com.app.newspaperss.core.listen.ListenScript
 import com.app.newspaperss.data.ArticleState
 import com.app.newspaperss.data.EditionContent
+import com.app.newspaperss.listen.ListenPosition
 import com.app.newspaperss.listen.ListenState
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -84,15 +85,24 @@ internal fun placeAt(script: ListenScript, block: Int, atEnd: Boolean): ReadingP
 
 /**
  * Keeps each article's place up with the voice while Listen plays it, the screen on or off, so
- * reading picks up where listening stopped. [toRead] is the article at a page of an edition while
- * it's still to be read: not the closing page, an episode after the edition, or one that's done.
+ * reading picks up where listening stopped. Only ever onward: the voice resumed from where it was
+ * paused, or come round to an article from the one before, is behind a reader who has read further,
+ * and their place stays. [toRead] is the article at a page of an edition while it's still to be
+ * read: not the closing page, an episode after the edition, or one that's done. [guessed] says
+ * the voice's line there is only a guess (a transcript with no timings), which is no place to keep.
  */
-suspend fun followTheVoice(states: Flow<ListenState>, places: ReadingPlaces, toRead: suspend (editionId: Long, page: Int) -> Long?) {
+suspend fun followTheVoice(
+    states: Flow<ListenState>,
+    places: ReadingPlaces,
+    guessed: (editionId: Long, at: ListenPosition) -> Boolean = { _, _ -> false },
+    toRead: suspend (editionId: Long, page: Int) -> Long?,
+) {
     states.filter { it.playing && !it.between }.map { Triple(it.editionId, it.at, it.script) }.distinctUntilChanged().collect { (edition, at, script) ->
         val block = script?.lines?.getOrNull(at.line)?.block ?: return@collect
         // Still on its heading: nothing to come back to yet, and a place further in stays.
-        if (edition == null || block <= 0) return@collect
-        toRead(edition, at.page)?.let { places.set(it, placeAt(script, block, atEnd = false).copy(line = at.line)) }
+        if (edition == null || block <= 0 || guessed(edition, at)) return@collect
+        val article = toRead(edition, at.page) ?: return@collect
+        if ((places.places.value[article]?.line ?: -1) < at.line) places.set(article, placeAt(script, block, atEnd = false).copy(line = at.line))
     }
 }
 

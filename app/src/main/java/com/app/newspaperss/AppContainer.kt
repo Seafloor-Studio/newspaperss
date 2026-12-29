@@ -48,6 +48,7 @@ import com.app.newspaperss.ui.edition.ReadingPlaces
 import kotlinx.coroutines.flow.first
 import com.app.newspaperss.ui.edition.followTheVoice
 import com.app.newspaperss.ui.edition.placeKey
+import com.app.newspaperss.ui.edition.untimed
 import com.app.newspaperss.ui.edition.StoredReadingPlaces
 import com.app.newspaperss.listen.SystemSpeaker
 import com.app.newspaperss.listen.AudioLengths
@@ -331,7 +332,13 @@ class AppContainer(
             // Only from the page it's about: a skip asked for there mustn't skip the next one.
             if (EPISODES) readingSpeaker.skip = { line -> player.state.value.takeIf { it.editionId == line.editionId && it.at.page == line.page }?.let { player.next() } }
             appScope.launch { player.state.collect { _listenNow.value = it } }
-            appScope.launch { followTheVoice(player.state, readingPlaces, ::toRead) }
+            appScope.launch {
+                followTheVoice(
+                    player.state, readingPlaces,
+                    guessed = { id, at -> readingNow.value?.takeIf { it.editionId == id && it.page == at.page && untimed(it) }?.let { at.line >= it.reading.bodyLine } == true },
+                    toRead = ::toRead,
+                )
+            }
             // Whatever starts it (the bar, the article view's player, a seek), playing needs the
             // service for its notification and focus, and the service may have gone while paused.
             appScope.launch { player.state.map { it.playing }.distinctUntilChanged().collect { if (it) connectListening() } }

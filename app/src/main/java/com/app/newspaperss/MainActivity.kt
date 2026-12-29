@@ -323,10 +323,9 @@ private fun App(
                 val editionTitle by produceState<String?>(null, id) { value = container.editions.byId(id)?.title }
                 // The page waits for these: an article opens where it was left, which they say, not at
                 // the top and then there.
-                val contentsRead by produceState(false, id) {
-                    container.editions.observeContents(id).first()
-                    value = true
-                }
+                val contentsFirst by produceState<List<EditionContent>?>(null, id) { value = container.editions.observeContents(id).first() }
+                // Read, and the list the places are looked up in has caught up with that.
+                val contentsRead = contentsFirst?.let { it.isEmpty() || contents.isNotEmpty() } == true
                 // An article still to read keeps its place; one that's done opens at its top.
                 val placeKey = { article: Int -> contents.getOrNull(article)?.let(::placeKey) }
                 val placeOf = { article: Int -> placeKey(article)?.let(container.readingPlaces.places.value::get) }
@@ -386,8 +385,11 @@ private fun App(
                     listen = container.listening,
                     editionId = id,
                     onFinished = { article ->
-                        placeKey(article)?.let { container.readingPlaces.set(it, null) }
-                        container.appScope.launch { container.editions.markFinished(id, article) }
+                        val kept = placeKey(article)
+                        container.appScope.launch {
+                            // Forgotten once it's marked: not when the mark has to wait for an edition being made.
+                            if (container.editions.markFinished(id, article)) kept?.let { container.readingPlaces.set(it, null) }
+                        }
                     },
                     ready = contentsRead,
                     placeOf = placeOf,

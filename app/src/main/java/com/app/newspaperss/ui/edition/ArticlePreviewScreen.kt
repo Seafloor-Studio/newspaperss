@@ -108,6 +108,7 @@ import com.app.newspaperss.ui.listen.sized
 import com.app.newspaperss.ui.listen.tooBig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jsoup.Jsoup
@@ -469,7 +470,7 @@ private const val BLOCKS_FROM = 1
  * A transcript's episode: where it's reached is guessed from the transcript read aloud, which
  * intros, ads and edits put tens of seconds out, so the page doesn't claim a line past its heading.
  */
-private fun untimed(now: ReadingSpeaker.Now) = now.reading.episode && !now.reading.atTheEnd && !now.voiceInstead
+internal fun untimed(now: ReadingSpeaker.Now) = now.reading.episode && !now.reading.atTheEnd && !now.voiceInstead
 
 /**
  * The article's blocks, its text selectable: the selection menu's **Share** sends the words with
@@ -509,7 +510,8 @@ private fun PreviewPageView(
     var marked by remember(page.article) { mutableStateOf(leftAt) }
     val placed by rememberUpdatedState(onPlace)
     LaunchedEffect(list, script) {
-        snapshotFlow { list.firstVisibleItemIndex to list.canScrollForward }.collect { (first, more) ->
+        // Not before the page is laid out, when it can't yet say whether there's more below.
+        snapshotFlow { (list.firstVisibleItemIndex to list.canScrollForward).takeIf { list.layoutInfo.totalItemsCount > 0 } }.filterNotNull().collect { (first, more) ->
             val block = first - BLOCKS_FROM
             // The notes or the heading still at the top is the article's top: nothing to come back to.
             placed(if (block <= 0) null else placeAt(script, block.coerceAtMost(script.blocks.lastIndex), atEnd = !more))
@@ -523,12 +525,14 @@ private fun PreviewPageView(
     // Kept for the page, so a picture scrolled away and back isn't decoded again and doesn't pop in.
     val decoded = remember(page.article) { mutableMapOf<String, ImageBitmap?>() }
     // Following the voice until the reader moves the page; the chip brings them back.
-    var following by rememberSaveable(page.article) { mutableStateOf(true) }
+    // Not on a page opened where it was left while the voice is paused elsewhere in it: the
+    // reader's own place, further on than the voice, would be lost to the voice's.
+    var following by rememberSaveable(page.article) { mutableStateOf(leftAt == null || voice?.playing == true) }
     val goTo = { anchor: LinkTarget.Anchor ->
         if (anchor.page != null && anchor.page != page.article) {
             onArticle(anchor.page)
         } else {
-            script.anchors[anchor.id]?.let { at -> following = false; scope.launch { list.scrollToItem(at + BLOCKS_FROM) } }
+            script.anchors[anchor.id]?.let { at -> following = false; marked = null; scope.launch { list.scrollToItem(at + BLOCKS_FROM) } }
         }
         Unit
     }
@@ -543,6 +547,7 @@ private fun PreviewPageView(
     LaunchedEffect(dragged) { if (dragged) { following = false; marked = null } }
     LaunchedEffect(line, following, textSize) {
         if (!following || line == null) return@LaunchedEffect
+        marked = null
         follow(list, script, line, layouts, tables, BLOCKS_FROM)
     }
     val readFrom: ((Int, Int) -> Unit)? = spoken?.takeIf { voice.playing }?.let { lines ->

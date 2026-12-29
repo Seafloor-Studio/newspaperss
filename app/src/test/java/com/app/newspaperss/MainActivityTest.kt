@@ -330,7 +330,7 @@ class MainActivityTest {
     /**
      * A long article left part way is found again: its row on the edition's page says how much is
      * left, and it opens at the paragraph it was left on, not its top. Listen starts from there
-     * too, and where the voice is stopped is where reading picks up. Read to its end, it's done and
+     * too, and where the voice is stopped is where reading picks up, unless the reader has since read further. Read to its end, it's done and
      * its place forgotten.
      */
     @Test
@@ -396,17 +396,37 @@ class MainActivityTest {
         val heardTo = script.lines.indexOfFirst { it.spoken == "Paragraph ${leftOn + 40} of the long one." }
         listen.seek(com.app.newspaperss.listen.ListenPosition(0, heardTo))
         compose.idleUntil { places.value[articles[0]]?.line == heardTo }
-        listen.stop()
-        compose.onNodeWithText("The long one").performClick()
+        listen.pause()
+        // Its row: the bar over the tabs names the article too, while Listen has it.
+        val row = hasText("The long one") and hasText("left of", substring = true)
+        compose.onNode(row).performClick()
         compose.idleUntil { onScreen(leftOn + 40) }
         assertFalse(onScreen(leftOn + 38))
+
+        // Read on past the paused voice, left and opened again: at the reader's place, not back at the voice's.
+        compose.onNode(page).performScrollToIndex(180)
+        compose.idleUntil { (places.value[articles[0]]?.line ?: 0) > heardTo }
+        val readTo = (1..200).first(::onScreen)
+        compose.onNodeWithContentDescription("Back").performClick()
+        shows("Contents")
+        compose.onNode(row).performClick()
+        compose.idleUntil { onScreen(readTo) }
+        assertFalse(onScreen(leftOn + 40))
+        // Played again, the voice carries on from its own line, behind the reader, whose place stays.
+        val read = places.value.getValue(articles[0])
+        listen.play()
+        compose.idleUntil { listen.state.value.playing }
+        listen.seek(com.app.newspaperss.listen.ListenPosition(0, heardTo + 2))
+        compose.idleUntil { listen.state.value.at.line == heardTo + 2 }
+        assertEquals(read, places.value[articles[0]])
+        listen.stop()
 
         // Read on to its end and its "Next" followed: done, with nothing to come back to.
         compose.onNode(page).performScrollToIndex(203)
         shows("Next:")
         compose.onNodeWithText("Next:", substring = true).performClick()
         compose.idleUntil { runBlocking { db.articles().byIds(articles.take(1)) }.single().state == ArticleState.DELIVERED }
-        assertEquals(emptyMap<Long, Any>(), places.value)
+        compose.idleUntil { places.value.isEmpty() }
     }
 
     @Test

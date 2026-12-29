@@ -52,6 +52,16 @@ class ReadingPlacesTest {
         assertEquals(ReadingPlace(1, 1f, line = 1), placeAt(script, 1, atEnd = true))
     }
 
+    /** A transcript's line with no timings is a guess: not a place to open the article at. */
+    @Test
+    fun aGuessedLineIsNoPlace() = kotlinx.coroutines.runBlocking {
+        val script = ListenScript.parse("<html><body><div class=\"article-body\"><p>One.</p><p>Two.</p><p>Three.</p></div></body></html>")
+        val places = StoredReadingPlaces(app)
+        val voice = com.app.newspaperss.listen.ListenState(editionId = 1, at = com.app.newspaperss.listen.ListenPosition(0, 2), script = script, playing = true)
+        com.app.newspaperss.ui.edition.followTheVoice(kotlinx.coroutines.flow.flowOf(voice, voice.copy(at = com.app.newspaperss.listen.ListenPosition(0, 1))), places, guessed = { _, at -> at.line >= 2 }) { _, _ -> 7L }
+        assertEquals(mapOf(7L to ReadingPlace(1, 4f / 14, line = 1)), places.places.value)
+    }
+
     @Test
     fun aRowSaysTheMinutesLeftOnceThatsFewerThanTheWhole() {
         assertEquals("13 min left of 24 min", minutesLeft(24.0, ReadingPlace(40, 0.45f)))
