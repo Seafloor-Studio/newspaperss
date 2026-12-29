@@ -41,6 +41,9 @@ import com.app.newspaperss.data.EditionEntity
 import com.app.newspaperss.data.EditionStatus
 import com.app.newspaperss.data.SourceEntity
 import java.time.Instant
+import androidx.compose.ui.test.performScrollToIndex
+import androidx.compose.ui.test.isDisplayed
+import org.junit.Assert.assertFalse
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -322,6 +325,110 @@ class MainActivityTest {
         } finally {
             watching.cancel()
         }
+    }
+
+    /**
+     * A long article left part way is found again: its row on the edition's page says how much is
+     * left, and it opens at the paragraph it was left on, not its top. Listen starts from there
+     * too, and where the voice is stopped is where reading picks up, unless the reader has since read further. Read to its end, it's done and
+     * its place forgotten.
+     */
+    @Test
+    @Config(qualifiers = "w411dp-h891dp")
+    fun aLongArticleLeftPartWayOpensWhereItWasLeftAndItsRowSaysWhatsLeft() {
+        val db = app.container.db
+        val dir = File(app.filesDir, "editions").apply { mkdirs() }
+        fun paragraph(n: Int) = "Paragraph $n of the long one. It goes on for a while, as long ones do, and then it stops."
+        // Many paragraphs, since here each is drawn as one line however long: the article has to be longer than the screen.
+        val long = (1..200).joinToString("") { "<p>${paragraph(it)}</p>" }
+        File(dir, "l.epub").writeEpub(
+            listOf(
+                EditionArticle(title = "The long one", sourceTitle = "Example News", url = "https://example.com/long", bodyHtml = long, minutes = 24.0),
+                EditionArticle(title = "Two", sourceTitle = "Example News", url = "https://example.com/two", bodyHtml = "<p>x</p>", minutes = 4.0),
+            ),
+        )
+        val articles = runBlocking {
+            val source = db.sources().insert(SourceEntity(url = "https://example.com/feed", title = "Example News"))
+            val ids = listOf("The long one", "Two").map { db.articles().insertIgnoring(ArticleEntity(sourceId = source, guid = it, url = "https://example.com/$it", title = it, state = ArticleState.IN_EDITION)) }
+            val id = db.editions().insert(EditionEntity(title = "Tuesday Morning Edition", status = EditionStatus.READY, fileName = "l.epub", articleCount = 2, minutes = 28.0))
+            db.editions().insertArticles(ids.mapIndexed { i, a -> EditionArticleEntity(editionId = id, articleId = a, position = i, title = listOf("The long one", "Two")[i], sourceTitle = "Example News", minutes = listOf(24.0, 4.0)[i]) })
+            ids
+        }
+        val places = app.container.readingPlaces.places
+        fun onScreen(n: Int) = compose.onAllNodesWithText(paragraph(n)).fetchSemanticsNodes().isNotEmpty() && compose.onNodeWithText(paragraph(n)).isDisplayed()
+        val page = androidx.compose.ui.test.hasScrollToIndexAction() and androidx.compose.ui.test.hasAnyDescendant(hasText("Paragraph", substring = true))
+
+        launchWith(onboarded = true)
+        shows("ready to send")
+        compose.onNodeWithText("Tuesday Morning Edition").performClick()
+        shows("Contents")
+        shows("Example News · 24 min")
+        compose.onNodeWithText("The long one").performClick()
+        compose.idleUntil { onScreen(1) }
+        assertEquals("nothing to come back to at its top", emptyMap<Long, Any>(), places.value)
+
+        compose.onNode(page).performScrollToIndex(100)
+        compose.idleUntil { places.value.isNotEmpty() }
+        val leftOn = (1..200).first(::onScreen)
+        assertTrue("well into it: paragraph $leftOn", leftOn > 50)
+
+        compose.onNodeWithContentDescription("Back").performClick()
+        shows("min left of 24 min")
+        compose.onNodeWithText("Example News · 24 min").assertDoesNotExist()
+
+        compose.onNodeWithText("The long one").performClick()
+        compose.idleUntil { onScreen(leftOn) }
+        assertFalse(onScreen(1))
+        assertFalse("at the top of the screen, as it was left", onScreen(leftOn - 1))
+
+        // Listen from here: the voice starts on that paragraph, not at the article's first line.
+        compose.onNodeWithContentDescription("Listen from here").performClick()
+        val listen = app.container.listen
+        compose.idleUntil { listen.state.value.script != null && listen.state.value.playing }
+        val script = listen.state.value.script!!
+        // The paragraph at the top of the page: the first drawn, unless only its last sliver is, in the page's top margin.
+        val startedOn = script.lines[listen.state.value.at.line].spoken
+        assertTrue(startedOn, startedOn in listOf(leftOn, leftOn + 1).map { "Paragraph $it of the long one." })
+        // And the page goes with it from there, as when Listen starts on any article.
+        compose.onNodeWithText("Back to where it's reading").assertDoesNotExist()
+
+        // The voice reads on with the article closed, and is stopped: reading picks up where it got to.
+        compose.onNodeWithContentDescription("Back").performClick()
+        shows("Contents")
+        val heardTo = script.lines.indexOfFirst { it.spoken == "Paragraph ${leftOn + 40} of the long one." }
+        listen.seek(com.app.newspaperss.listen.ListenPosition(0, heardTo))
+        compose.idleUntil { places.value[articles[0]]?.line == heardTo }
+        listen.pause()
+        // Its row: the bar over the tabs names the article too, while Listen has it.
+        val row = hasText("The long one") and hasText("left of", substring = true)
+        compose.onNode(row).performClick()
+        compose.idleUntil { onScreen(leftOn + 40) }
+        assertFalse(onScreen(leftOn + 38))
+
+        // Read on past the paused voice, left and opened again: at the reader's place, not back at the voice's.
+        compose.onNode(page).performScrollToIndex(180)
+        compose.idleUntil { (places.value[articles[0]]?.line ?: 0) > heardTo }
+        val readTo = (1..200).first(::onScreen)
+        compose.onNodeWithContentDescription("Back").performClick()
+        shows("Contents")
+        compose.onNode(row).performClick()
+        compose.idleUntil { onScreen(readTo) }
+        assertFalse(onScreen(leftOn + 40))
+        // Played again, the voice carries on from its own line, behind the reader, whose place stays.
+        val read = places.value.getValue(articles[0])
+        listen.play()
+        compose.idleUntil { listen.state.value.playing }
+        listen.seek(com.app.newspaperss.listen.ListenPosition(0, heardTo + 2))
+        compose.idleUntil { listen.state.value.at.line == heardTo + 2 }
+        assertEquals(read, places.value[articles[0]])
+        listen.stop()
+
+        // Read on to its end and its "Next" followed: done, with nothing to come back to.
+        compose.onNode(page).performScrollToIndex(203)
+        shows("Next:")
+        compose.onNodeWithText("Next:", substring = true).performClick()
+        compose.idleUntil { runBlocking { db.articles().byIds(articles.take(1)) }.single().state == ArticleState.DELIVERED }
+        compose.idleUntil { places.value.isEmpty() }
     }
 
     @Test
