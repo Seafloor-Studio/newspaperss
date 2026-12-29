@@ -1,5 +1,8 @@
 package com.app.newspaperss.ui.components
 
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -156,6 +159,17 @@ fun DoneToggle(title: String, state: ArticleState, ending: ArticleEnd?, paidSkip
         }
     Box(toggle, contentAlignment = Alignment.Center) {
         // A shape per state, not a colour, so it reads on e-ink; the words are in the line below.
-        Text(if (partRead && mark == "●") "◐" else mark, style = MaterialTheme.typography.bodyLarge, softWrap = false, modifier = Modifier.clearAndSetSemantics {})
+        if (partRead && mark == "●") {
+            // Waiting, and part read: the waiting dot half filled. Drawn, as the fonts' own half
+            // circle comes out a different size from their dot.
+            val ink = LocalContentColor.current
+            val across = with(LocalDensity.current) { MaterialTheme.typography.bodyLarge.fontSize.toDp() } * 0.6f
+            Canvas(Modifier.size(across)) {
+                drawCircle(ink, style = Stroke(1.5.dp.toPx()), radius = size.minDimension / 2 - 0.75.dp.toPx())
+                drawArc(ink, startAngle = 90f, sweepAngle = 180f, useCenter = true)
+            }
+        } else {
+            Text(mark, style = MaterialTheme.typography.bodyLarge, softWrap = false, modifier = Modifier.clearAndSetSemantics {})
+        }
     }
 }

@@ -16,6 +16,15 @@ caught, and what got in the way. Newest first. Times are Pacific.
   3. Once it's published, tell people where readers are (r/rss, r/androidapps): F-Droid's only early exception is "proven to have some users".
 - **Also waiting on you:** on a phone, ⋮ › Save a copy… on a sent edition, saved to Downloads, then opened from Files in an e-reader app (#338). The F-Droid merge request now has a date on it: **not before late December 2026**, three months of active development from this repository's first commit (29 Sep) — the one exception in reach is "proven to have some users", so readers on the GitHub APK are what moves it earlier. `docs/RELEASING.md` has the template's requirements. Also: two weeks of episode labels in real use (report a wrong one with Send for a look), and how the recordings sound in Listen; an `episodes` label on the repo; whether the `handle-issues` skill learns about "Episode label:" issues (claude-playground). [#18](https://github.com/Seafloor-Studio/newspaperss/issues/18), a Dropbox app key (only matters for Kobo). Five rss-to-e-reader PRs (#24–#28) are open for your batch review.
 
+## Tue 29 Dec
+
+### A long article keeps its place, for reading and listening
+- **Why:** asked for after a 24-minute article: left part way, it opened at its top again, and its row still said 24 min. Other readers (Instapaper, Pocket, Kindle, Readwise Reader) reopen at the last place without asking, show what's left in the list, and anchor to a paragraph so a text-size change doesn't move it.
+- **Built:** the paragraph at the top of the screen is saved per article as the page scrolls (`ReadingPlaces`, in SharedPreferences, the 200 most recent). The article opens there, with a line in the margin until the page moves. Its row says "11 min left of 24 min" with a half-filled dot and a progress line. **Listen from here** starts the voice on that paragraph, and while the voice reads an article its place moves with it, so reading picks up where listening stopped. Read or heard to the end, the place is forgotten.
+- **Decisions:** kept by article, not by edition and page, so the place follows an article that goes back into a later edition. A block, not a scroll offset. No "resume?" prompt. A done article opens at its top.
+- **Tested:** `MainActivityTest.aLongArticleLeftPartWayOpensWhereItWasLeftAndItsRowSaysWhatsLeft` walks it through the whole app; it fails with any of the row's words, the reopening, Listen's start or the voice's place switched off. `ReadingPlacesTest` for the store and the sums.
+- **In the way:** `MainActivity` launched under Robolectric's native graphics never goes idle (the test hung for 25 minutes), so the walk uses 200 one-line paragraphs in place of wrapped text.
+
 ## Thu 10 Dec
 
 ### A past edition says "Read" once everything in it is read or skipped

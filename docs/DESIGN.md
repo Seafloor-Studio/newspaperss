@@ -791,12 +791,24 @@ whose Kindle and KOReader answers ask for more on the same page).
   book's, short ones too (the book has it only after long ones, and without the arrow),
   and the last in "That's all for today." The whole line is the link. It opens the next
   article in place; the title and **Share** follow the page on screen.
+  **An article left part way keeps its place.** The paragraph at the top of
+  the screen is remembered as the page scrolls, for the 200 articles most
+  recently read in, and the article opens there the next time, after the app
+  has been closed too, with a line in the margin beside that paragraph until
+  the page moves. Its row on the edition's page says what's left ("11 min left
+  of 24 min", a half-filled dot and a line showing how far through). The place
+  goes by the article, so it follows one that goes back into a later edition.
+  Back at the top, read to the end ("Next" followed), heard to the end or
+  otherwise done, it's forgotten: a done article opens at its top.
   The headphones in the top bar (**Listen from here**) start Listen at the
-  article on screen, from its beginning, in the same view: the player comes
+  article on screen, from the paragraph at the top of the page (its beginning
+  when it hasn't been scrolled), in the same view: the player comes
   up under the page, with ✕ (**Stop listening**) at its bottom right, which
   takes the player away and leaves the page to read. While Listen has this edition,
   the sentence being read is tinted and underlined and the page follows it
-  (scrolling away stops that, until **Back to where it's reading**); a tap on
+  (scrolling away stops that, until **Back to where it's reading**). While the
+  voice reads an article, the screen on or off, the article's place is the
+  voice's: stopped, the article opens where the voice got to. A tap on
   a sentence reads from it while it plays, and does nothing but links while
   paused. The page and the voice stay on one article: the voice going on
   turns the page, and "Next" or a link to another article moves the voice.
