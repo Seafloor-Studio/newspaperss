@@ -19,10 +19,10 @@ class ReadingPlacesTest {
 
     @Test
     fun aPlaceIsStillThereAfterTheAppIsClosedUntilItsForgotten() {
-        StoredReadingPlaces(app).set(7, ReadingPlace(12, 0.5f))
+        StoredReadingPlaces(app).set(7, ReadingPlace(12, 0.5f, line = 30))
         // As the app started again finds it.
         val later = StoredReadingPlaces(app)
-        assertEquals(mapOf(7L to ReadingPlace(12, 0.5f)), later.places.value)
+        assertEquals(mapOf(7L to ReadingPlace(12, 0.5f, line = 30)), later.places.value)
 
         later.set(7, null)
         assertEquals(emptyMap<Long, ReadingPlace>(), later.places.value)
@@ -49,7 +49,7 @@ class ReadingPlacesTest {
         assertEquals(0.25f, placeAt(script, 1, atEnd = false).read, 0.001f)
         assertEquals(0.5f, placeAt(script, 2, atEnd = false).read, 0.001f)
         // The last screenful is the end of it, whichever block it starts on.
-        assertEquals(ReadingPlace(1, 1f), placeAt(script, 1, atEnd = true))
+        assertEquals(ReadingPlace(1, 1f, line = 1), placeAt(script, 1, atEnd = true))
     }
 
     @Test

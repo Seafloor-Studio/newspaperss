@@ -84,7 +84,7 @@ import com.app.newspaperss.ui.settings.SettingsScreen
 import com.app.newspaperss.ui.settings.SettingsViewModel
 import com.app.newspaperss.work.SyncWorker
 import kotlinx.coroutines.flow.map
-import com.app.newspaperss.data.ArticleState
+import com.app.newspaperss.ui.edition.placeKey
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
@@ -328,7 +328,8 @@ private fun App(
                     value = true
                 }
                 // An article still to read keeps its place; one that's done opens at its top.
-                val placeKey = { article: Int -> contents.getOrNull(article)?.takeIf { it.state == ArticleState.NEW || it.state == ArticleState.IN_EDITION }?.entry?.articleId }
+                val placeKey = { article: Int -> contents.getOrNull(article)?.let(::placeKey) }
+                val placeOf = { article: Int -> placeKey(article)?.let(container.readingPlaces.places.value::get) }
                 val edition by remember(id) { container.editions.observe(id) }.collectAsStateWithLifecycle(initialValue = null)
                 val building by remember { container.editions.observeBuilding() }.collectAsStateWithLifecycle(initialValue = false)
                 val textSize by remember { container.settings.settings.map { it.previewTextSize } }.collectAsStateWithLifecycle(initialValue = null)
@@ -360,7 +361,8 @@ private fun App(
                     textSize = textSize,
                     onTextSize = { size -> container.appScope.launch { container.settings.update { it.copy(previewTextSize = size) } } },
                     // The player comes up under the page: reading and listening are one view.
-                    onListen = { article -> container.listening.start(id, ListenPosition(article, 0)) },
+                    // From where the article was read to, as its page shows it.
+                    onListen = { article -> container.listening.start(id, ListenPosition(article, placeOf(article)?.line ?: 0)) },
                     sourceAt = { position -> goTo(contents, moving, position)?.title },
                     onOpenSource = { position ->
                         goTo(contents, moving, position)?.let { nav.navigate(sourceRoute(it)) { launchSingleTop = true } }
@@ -388,7 +390,7 @@ private fun App(
                         container.appScope.launch { container.editions.markFinished(id, article) }
                     },
                     ready = contentsRead,
-                    placeOf = { article -> placeKey(article)?.let(container.readingPlaces.places.value::get) },
+                    placeOf = placeOf,
                     onPlace = { article, place -> placeKey(article)?.let { container.readingPlaces.set(it, place) } },
                     finished = { article -> markedAtTheEnd(contents.getOrNull(article), edition?.status, building) },
                 )

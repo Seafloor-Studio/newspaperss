@@ -45,6 +45,9 @@ import com.app.newspaperss.listen.Listening
 import com.app.newspaperss.listen.Speaker
 import com.app.newspaperss.listen.StoredListenProgress
 import com.app.newspaperss.ui.edition.ReadingPlaces
+import kotlinx.coroutines.flow.first
+import com.app.newspaperss.ui.edition.followTheVoice
+import com.app.newspaperss.ui.edition.placeKey
 import com.app.newspaperss.ui.edition.StoredReadingPlaces
 import com.app.newspaperss.listen.SystemSpeaker
 import com.app.newspaperss.listen.AudioLengths
@@ -293,6 +296,10 @@ class AppContainer(
     /** Why an article plays in the phone's voice in an edition that has a podcast. */
     val podcastInstead: StateFlow<PodcastSpeaker.Instead?> get() = listenSpeaker.instead
 
+    /** The article at [page] of an edition, while it's still to be read: the one whose place is kept. */
+    private suspend fun toRead(editionId: Long, page: Int): Long? =
+        editions.observeContents(editionId).first().firstOrNull { it.entry.position == page }?.let(::placeKey)
+
     private val listenMade: Lazy<ListenPlayer> = lazy {
         ListenPlayer(
             if (EPISODES) readingSpeaker else listenSpeaker, listenProgress,
@@ -312,7 +319,11 @@ class AppContainer(
             onHeard = { id, page ->
                 // An audio version passed over is heard with the post that played its recording.
                 val alsoHeard = if (EPISODES) readings.passedOverWith(id, page) else emptyList()
-                appScope.launch { (listOf(page) + alsoHeard).forEach { editions.markFinished(id, it, heard = true) } }
+                appScope.launch {
+                    // Heard to its end: nowhere to come back to.
+                    toRead(id, page)?.let { readingPlaces.set(it, null) }
+                    (listOf(page) + alsoHeard).forEach { editions.markFinished(id, it, heard = true) }
+                }
             },
         ).also { player ->
             // A recording that won't play: on from where it got, in the voice.
@@ -320,6 +331,7 @@ class AppContainer(
             // Only from the page it's about: a skip asked for there mustn't skip the next one.
             if (EPISODES) readingSpeaker.skip = { line -> player.state.value.takeIf { it.editionId == line.editionId && it.at.page == line.page }?.let { player.next() } }
             appScope.launch { player.state.collect { _listenNow.value = it } }
+            appScope.launch { followTheVoice(player.state, readingPlaces, ::toRead) }
             // Whatever starts it (the bar, the article view's player, a seek), playing needs the
             // service for its notification and focus, and the service may have gone while paused.
             appScope.launch { player.state.map { it.playing }.distinctUntilChanged().collect { if (it) connectListening() } }

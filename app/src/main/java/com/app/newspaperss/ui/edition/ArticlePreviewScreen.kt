@@ -438,7 +438,8 @@ fun ArticlePreviewScreen(
                         above = above,
                         // Not the closing page or an episode after the edition, which only Listen has.
                         place = remember(onScreen.article) { placeOf(onScreen.article) }.takeIf { onScreen.article < open.articles },
-                        onPlace = { place -> if (onScreen.article < open.articles) onPlace(onScreen.article, place) },
+                        // While the voice reads this article its place is the voice's, wherever the page is scrolled to.
+                        onPlace = { place -> if (onScreen.article < open.articles && !(here && playing)) onPlace(onScreen.article, place) },
                         onReadFrom = { line -> player?.seek(ListenPosition(onScreen.article, line)) },
                         footer = finished(onScreen.article)?.takeIf { onScreen.article == open.articles - 1 }?.let { done ->
                             { DoneAtTheEnd(onScreen.title.orEmpty(), done, textSize ?: PreviewTextSize.DEFAULT) { onFinished(onScreen.article) } }

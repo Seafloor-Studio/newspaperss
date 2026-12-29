@@ -329,8 +329,9 @@ class MainActivityTest {
 
     /**
      * A long article left part way is found again: its row on the edition's page says how much is
-     * left, and it opens at the paragraph it was left on, not its top. Read to its end, it's done
-     * and its place forgotten.
+     * left, and it opens at the paragraph it was left on, not its top. Listen starts from there
+     * too, and where the voice is stopped is where reading picks up. Read to its end, it's done and
+     * its place forgotten.
      */
     @Test
     @Config(qualifiers = "w411dp-h891dp")
@@ -379,6 +380,26 @@ class MainActivityTest {
         compose.idleUntil { onScreen(leftOn) }
         assertFalse(onScreen(1))
         assertFalse("at the top of the screen, as it was left", onScreen(leftOn - 1))
+
+        // Listen from here: the voice starts on that paragraph, not at the article's first line.
+        compose.onNodeWithContentDescription("Listen from here").performClick()
+        val listen = app.container.listen
+        compose.idleUntil { listen.state.value.script != null && listen.state.value.playing }
+        val script = listen.state.value.script!!
+        // The paragraph at the top of the page: the first drawn, unless only its last sliver is, in the page's top margin.
+        val startedOn = script.lines[listen.state.value.at.line].spoken
+        assertTrue(startedOn, startedOn in listOf(leftOn, leftOn + 1).map { "Paragraph $it of the long one." })
+
+        // The voice reads on with the article closed, and is stopped: reading picks up where it got to.
+        compose.onNodeWithContentDescription("Back").performClick()
+        shows("Contents")
+        val heardTo = script.lines.indexOfFirst { it.spoken == "Paragraph ${leftOn + 40} of the long one." }
+        listen.seek(com.app.newspaperss.listen.ListenPosition(0, heardTo))
+        compose.idleUntil { places.value[articles[0]]?.line == heardTo }
+        listen.stop()
+        compose.onNodeWithText("The long one").performClick()
+        compose.idleUntil { onScreen(leftOn + 40) }
+        assertFalse(onScreen(leftOn + 38))
 
         // Read on to its end and its "Next" followed: done, with nothing to come back to.
         compose.onNode(page).performScrollToIndex(203)
