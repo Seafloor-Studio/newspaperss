@@ -3,7 +3,6 @@ package com.app.newspaperss
 import android.content.Context
 import android.app.Application
 import com.app.newspaperss.work.EditionScheduler
-import com.app.newspaperss.work.PodcastWorker
 import com.app.newspaperss.work.ReadingTimeWorker
 import com.app.newspaperss.work.SyncWorker
 import kotlinx.coroutines.flow.distinctUntilChanged

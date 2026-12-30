@@ -12,12 +12,9 @@ import android.os.PowerManager
 import android.os.Process
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.work.Constraints
-import androidx.work.ExistingWorkPolicy
 import androidx.work.ForegroundInfo
 import androidx.work.ForegroundUpdater
 import androidx.work.ListenableWorker
-import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.WorkerFactory
@@ -29,7 +26,6 @@ import com.app.newspaperss.listen.EncoderLost
 import com.app.newspaperss.listen.PodcastMaker
 import com.app.newspaperss.notify.Notifier
 import com.app.newspaperss.testutil.TestApp
-import com.app.newspaperss.testutil.idleUntil
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.NonCancellable

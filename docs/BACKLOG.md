@@ -75,7 +75,6 @@ Small, when next in the file:
 - [ ] While Listen plays, each sentence runs the edition's contents query and rewrites the places file (`followTheVoice`); look the article up once per page. Not measured.
 - [ ] The untimed-transcript test is spelled three ways in the article view and the container; "the natural voice is in use" five ways, one without `install.complete`.
 - [ ] Content-mode wording in five places and device short names in two (Today lacks Boox and KOReader); the per-source stepper and the short date each written twice; `LeftOut` screens borrow a whole `SourceDetailViewModel`; the share path repeats Add's category rule.
-- [ ] **Decided 30 Dec, remove it now** (madCode is the only one on debug builds), keeping the part of `noteKeys`/`unsaid` that back-fills a key skipped on out-of-memory, under its own name. One-shot upgrade code from October still runs: `PodcastWorker.dropChargingConstraint`, `PodcastLog`'s legacy file, `noteKeys`/`unsaid` (the last also back-fills a key skipped on out-of-memory).
 - [ ] Orphaned podcast folders aren't swept as orphaned recordings are; `PodcastStore.reuse` repeats `keep` and `complete`; pairs of DAO queries differ by one clause; `observeReadyMarks` duplicates `observeAllWithFinished`.
 - [ ] Test-only leftovers: `SyncResult.newArticles`, `TimerAction.Arm.at`, `ArticleDao.setDelivered`'s list form, the `TtrssSubscription.Refused` branches; `SourceEntity.addedAt` is never read.
 - [ ] ARCHITECTURE.md doesn't describe `ClipSpeaker`, `ReadingSpeaker`'s place in the speaker chain or reading places in the Listening diagram, and its delivery diagram says a send acts "only if still READY".
@@ -608,6 +607,7 @@ A first step, if wanted: move `:core` to Kotlin Multiplatform, which also keeps 
 
 ## Done
 
+- [x] **October's one-shot upgrade code is removed** *(U8)*: `dropChargingConstraint` and the podcast log's single-file fold are gone. The key back-fill stays as `noteMissingKeys`/`unkeyed`, for a page too large to read when its key was due.
 - [x] **The blank band on Today is closed** *(U7)*: the build status above a sent edition's card takes no room while it has nothing to say; it was an empty line with its padding, there so TalkBack hears it change.
 - [x] **"Change what goes in your paper"** *(U6)*: the link on Not in your paper says what it does, and the page of a feed outside the paper's category says "Not in your paper · outside the category your paper comes from" with the same link and no settings.
 - [x] **Onboarding's notification promise, and "Couldn't be made"** *(U5)*: onboarding says a notification comes "when each edition is ready, or to say why there isn't one", not "Nothing else, ever"; a build that failed is "Couldn't be made" on its page and in Today's lists, and "Not sent" is left for an edition made and let go unsent.

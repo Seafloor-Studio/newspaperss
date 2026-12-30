@@ -149,9 +149,10 @@ class PodcastMaker(
 
     /**
      * Notes the key of each made page that has none, from its edition's book, so a later edition
-     * can reuse it: one too large to read when its key was due ([takeMade]) is made in a run all the same. Only where its audio covers the page's lines as they're read today: audio from
-     * a page read differently then isn't passed on. A page that can't be keyed is marked so, and
-     * not tried again; one edition's book failing doesn't stop the rest.
+     * can reuse it: a page too large to read when its key was due ([takeMade]) can still be made
+     * later in the run, with no key. Only where its audio covers the page's lines as they're read
+     * today. A page that can't be keyed, or is still too large to read, is marked so and not tried
+     * again, or every run would end on it; one edition's book failing doesn't stop the rest.
      */
     private suspend fun noteMissingKeys() {
         for ((editionId, pages) in store.unkeyed()) {
@@ -164,7 +165,11 @@ class PodcastMaker(
                 }
                 book.use {
                     for (page in pages) {
-                        val lines = script(book, page)?.lines?.takeIf { it.isNotEmpty() && store.linesMade(editionId, page) == it.size }
+                        val lines = try {
+                            script(book, page)?.lines?.takeIf { it.isNotEmpty() && store.linesMade(editionId, page) == it.size }
+                        } catch (e: OutOfMemoryError) {
+                            null
+                        }
                         store.saidKey(editionId, page, lines?.let { saidKey(voice, it) } ?: PodcastStore.NO_KEY)
                     }
                 }

@@ -27,11 +27,9 @@ import com.app.newspaperss.listen.PodcastMaker
 import com.app.newspaperss.listen.ProcessDeaths
 import com.app.newspaperss.notify.Notifier
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger

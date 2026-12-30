@@ -3,6 +3,13 @@
 For the next cycle: what each one should do differently. What was built is in
 [DEVLOG.md](DEVLOG.md). Newest first; the last ten or so.
 
+### Cycle U8 (30 Dec) — build: October's upgrade code removed
+
+See [DEVLOG.md](DEVLOG.md).
+- **A cut from the middle of a KDoc leaves its `/**` behind**, and the errors then name everything below it. Cut from the comment's opener.
+- **Renaming code after its remaining job puts that job under review:** the reviewer found the kept back-fill couldn't survive the out-of-memory it was kept for.
+- **Removals leave unused imports**, which compile: grep each removed call's imports.
+
 ### Cycle U7 (30 Dec) — build: Today's blank band
 
 See [DEVLOG.md](DEVLOG.md).
