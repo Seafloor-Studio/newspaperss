@@ -3,6 +3,12 @@
 For the next cycle: what each one should do differently. What was built is in
 [DEVLOG.md](DEVLOG.md). Newest first; the last ten or so.
 
+### Cycle U4 (30 Dec) — build: four wordings that said what the app doesn't do
+
+See [DEVLOG.md](DEVLOG.md).
+- **One branch per cycle, one per docs-only change** (`claude/cycle-u<N>-<what>`): six pushes to one shared branch in half an hour restarted a 20-minute CI each time, and nothing merged. Start the next cycle on its own branch while the last waits on CI; if it builds on an unmerged one, rebase with `git rebase --onto origin/main <old base>` once that merges.
+- **To falsify several small fixes at once**, commit, `git checkout HEAD~1 -- app/src/main`, run, then `git checkout HEAD -- app/src/main`: every fix should turn a test red.
+
 ### Cycle U3 (30 Dec) — build: left-out phone sources move to the Left out page
 
 See [DEVLOG.md](DEVLOG.md).

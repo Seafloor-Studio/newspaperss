@@ -25,13 +25,9 @@ Grouped by part of the app. The tag says where each item came from: *device* (yo
 Three reviewers walked every screen from the screenshots and the code, for what a screen offers or says against what the app does (cycle U2). Each item says what's wrong, why it matters to a reader, and the fix. **Your call** marks one a cycle leaves alone until madCode has chosen.
 
 The app says something it doesn't do. Fix the words (no decision needed):
-- [ ] **Deleting a sent edition on a Boox.** The dialog says "The copy on your e-reader stays", but on a Boox the copy is the app's own file and deleting removes it: a reader loses a book they were told they'd keep. *Fix:* when the reader reads on this device, say "This removes the book from this device." (`EditionDetailScreen.kt`, the delete dialog).
-- [ ] **"Email it to your Kindle: Arrives on your Kindle by itself."** The reader still taps Send and then Send in the mail app, so the first morning looks broken. *Fix:* "Tap Send, then Send in your mail app; Amazon delivers it." Likewise "Send it myself: Tap Send…" on a Boox, whose button is Read (`DeliverySettings.kt`).
-- [ ] **"Mark as not sent" promises "ready to send".** An edition finished on the phone goes back to Read or Skipped, not ready. *Fix:* the dialog says where it goes back to for that edition (`MarkNotSent.kt`).
 - [ ] **The "ready" notification's Send** opens the route chosen when the notification was posted; DESIGN says it follows the settings at the tap. Change delivery in between and it sends the old way. *Fix:* resolve the route at the tap (`Notifier.kt`).
 - [ ] **Listen with no voice on the phone** says to check Android's settings, though Settings › Listening already knows there's no engine and offers one. *Fix:* send the reader there (`ArticlePreviewScreen.kt`, `ListenPlayer.kt`).
 - [ ] **Leaving a source out misses its articles held by an unsent edition.** When that edition is let go they come back as waiting under a left-out source, and sit until they expire: the page says left out and shows articles waiting. *Fix:* letting an edition go expires what belongs to a left-out source or feed, stars excepted.
-- [ ] **"Your reading list" opens a screen titled "Reading list";** its ⋮ is "Import or export" to TalkBack where every other is "More options". *Fix:* one name, the usual label.
 - [ ] **DESIGN contradicts itself or the code** in four places (Sources "Nothing on it folds" against folding categories; "sending makes every article Sent" in §9 against "one already ✓ keeps Read" in §6, which the code follows; "the newest 14 keep theirs" against Keep 7/14/30; the Feeds page list omits three switches). *Fix:* make each say what the code does.
 
 Decided by madCode on 30 Dec (each is approved to build):
@@ -616,6 +612,7 @@ A first step, if wanted: move `:core` to Kotlin Multiplatform, which also keeps 
 
 ## Done
 
+- [x] **Four places that said what the app doesn't do** *(U4)*: deleting a sent edition read on this device says the book goes; Kindle email says "Tap Send, then Send in your mail app"; a Boox's Send it myself says Read; Mark as not sent no longer promises "ready to send"; the reading list's page is "Your reading list" with "More options".
 - [x] **Left-out phone sources are on the Left out page** *(U3, #536)*: Sources lists only what goes in the paper; a phone feed or curated list left out is under Not in your paper › Left out with the account's, in the phone setup too. The move banner counts only phone feeds in the paper.
 - [x] **A not-sent edition made the real way** *(N1)*: `ListenAppTest.anEditionReleasedByTheNextBuildStillOffersItsBook` builds two editions with the real builder and checks the first's page offers Resume where it was left, Mark as sent, its articles and Save a copy. A note the builder writes that the screens don't know turns it red. The audio line on the page is the next item's
 - [x] **Feeds: a linear entity check, and at most 1,000 items** *(H3, #376)*: the check reads the prolog once, past comments, and Android's parser is held to not expanding declared entities (`FeedParserEntityTest`); a feed keeps its 1,000 newest items by date
