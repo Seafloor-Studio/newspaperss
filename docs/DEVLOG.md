@@ -21,6 +21,7 @@ caught, and what got in the way. Newest first. Times are Pacific.
 ### The page nobody could open (cycle U19)
 - **Why:** from both audits. The source page still chose its settings and wording for a tt-rss account opened as one page, and for the reading list. Sources lists neither, the reading list has its own screen, and an article from tt-rss goes to its feed's page or nowhere.
 - **Changed:** those branches are gone from `SourceDetailScreen` ("This account's settings", no cap or paid-posts switch on an account, no Leave out on the reading list), with the test of the account's page and half of another. Nothing a reader can reach changes. The view model still opens for an account without a feed: Not in your paper uses it.
+- **Review:** asked to find any way onto the page with an account or the reading list (lists, the article's "Go to", restored back stacks, intents); it found none. What keeps it so: Sources' filter in `SourcesViewModel`, `EditionContent.source` returning nothing for a tt-rss article with no feed, and the client refusing a blank feed id.
 
 ### A note that outlived its problem (cycle U18)
 - **Why:** from U15's review. When an edition's marking in tt-rss fails, its source says "Sent articles weren't marked read in tt-rss" and why. Since U15 a later sync marks them, but only the next edition's own marking cleared the note, so it could sit there for a day over articles already marked.
