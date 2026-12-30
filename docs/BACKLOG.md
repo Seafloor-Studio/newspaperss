@@ -41,7 +41,6 @@ Cleanup:
 Five reviewers, one per area, each finding read against the code (cycle U1). Dead code is nearly absent everywhere; what's here is rules written in more than one place. The small ones were fixed in the audit's PR.
 
 Worth doing first: a reader could meet these.
-- [ ] **A sent edition deleted within two minutes never tells tt-rss its articles were read** (left by U15): its worker finds no edition, and the sync's catch-up goes by the edition's rows, which the delete removes. Have the delete report first, or keep what the worker needs.
 - [ ] **A clip being made when the process ends is never made** (debug builds): its marker is only removed in a `finally`, where a line's marker is judged by how the process ended and needs two crashes. One memory kill leaves that heading in the phone's voice. Give clips the lines' rule.
 - [x] **A site brought back from its own page is fetched at once** (cycle U2, with Leave out).
 - [ ] **"What the next build takes" is spelled in five places** (the starred count no longer leaves out a moved or left-out feed's stars, cycle U2). Was: **Today's "N starred articles are waiting" leaves out stars in a moved feed** the build will take (`observeStarredWaiting` needs `paused = 0`; the builder also takes the retiring feeds). "What the next build takes" is spelled in five places; one SQL fragment.
@@ -597,6 +596,7 @@ A first step, if wanted: move `:core` to Kotlin Multiplatform, which also keeps 
 
 ## Done
 
+- [x] **A sent edition deleted before tt-rss was told still gets its articles marked read** *(U20)*.
 - [x] **The source page's code for a tt-rss account's own page and for the reading list is gone** *(U19)*: nothing opened either.
 - [x] **A source's "weren't marked read in tt-rss" note ends once a sync has told tt-rss** *(U18)*.
 - [x] **A feed left out before its move to tt-rss stays left out** *(U17)*: editions take only its stars while it's kept, and what an unsent edition gives back to it goes.

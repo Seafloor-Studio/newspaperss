@@ -365,12 +365,19 @@ class EditionRepository(
      */
     suspend fun delete(id: Long): Boolean {
         val moving = retiring()
+        var untold = emptyList<Long>()
         val deleted = db.withTransaction {
             val edition = db.editions().byId(id)
                 ?.takeIf { it.status != EditionStatus.BUILDING && it.status != EditionStatus.DELETED } ?: return@withTransaction null
             if (edition.status == EditionStatus.READY) {
                 db.articles().release(id)
                 db.articles().expireReleasedFromLeftOut(id, moving)
+            }
+            // Sent, and tt-rss not yet told its articles are read: the edition's own marking and a
+            // sync's catch-up both go by its rows, which go now. Each is told on its own instead.
+            // Only a recent one, as the sync has it: an old one may predate read sync being on.
+            if (edition.status == EditionStatus.DELIVERED && edition.deliveredAt?.isAfter(clock.instant().minus(FeedSync.SENT_REPORTED_FOR)) == true) {
+                untold = db.articles().ttrssInEdition(id).filter { !it.reportedRead }.map { it.id }
             }
             db.editions().deleteArticles(id)
             // A released one keeps its note, which keeps its title taken: it could be sent while
@@ -386,6 +393,12 @@ class EditionRepository(
         } ?: return false
         deleted.fileName?.let { File(editionsDir, it) }?.delete()
         onFileGone(id)
+        try {
+            untold.forEach(onTtrssArticleChanged)
+        } catch (e: Exception) {
+            // Deleted either way.
+            Log.w(TAG, "Couldn't schedule marking a deleted edition's tt-rss articles: ${e.javaClass.name}")
+        }
         return true
     }
 

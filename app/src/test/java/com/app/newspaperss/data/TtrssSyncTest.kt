@@ -1992,6 +1992,58 @@ class TtrssSyncTest {
         assertEquals(emptyList<Long>(), server.markedRead)
     }
 
+    /** Deleted before its own marking ran, a sent edition has no rows left to go by: its articles are told one by one. */
+    @Test
+    fun aSentEditionDeletedBeforeTtrssWasToldStillGetsItsArticlesMarkedRead() = runTest {
+        val source = connect()
+        server.add(10, "Sent", feedId = 1, feedTitle = "Example News")
+        server.add(11, "Sent too", feedId = 1, feedTitle = "Example News")
+        sync.syncAll()
+        val editionId = editionWith(source.id, "ttrss:10", "ttrss:11")
+        db.articles().setState(db.articles().allForSource(source.id).map { it.id }, ArticleState.IN_EDITION)
+        val told = mutableListOf<Long>()
+        val editions = EditionRepository(db, tmp.root, Clock.fixed(now, ZoneOffset.UTC), onTtrssArticleChanged = { told += it })
+        editions.markDelivered(editionId)
+
+        assertTrue(editions.delete(editionId))
+        assertTrue("the edition's own marking finds nothing now", ttrss.syncRead(editionId))
+        assertEquals(emptyList<Long>(), server.markedRead)
+
+        told.forEach { assertTrue(ttrss.syncArticleRead(it)) }
+        assertEquals(setOf(10L, 11L), server.markedRead.toSet())
+    }
+
+    /** The delete has happened by the time tt-rss is to be told: failing to queue that mustn't fail the delete. */
+    @Test
+    fun aDeleteStillSucceedsWhenTheMarkingCantBeQueued() = runTest {
+        val source = connect()
+        server.add(10, "Sent", feedId = 1, feedTitle = "Example News")
+        sync.syncAll()
+        val editionId = editionWith(source.id, "ttrss:10")
+        db.articles().setState(db.articles().allForSource(source.id).map { it.id }, ArticleState.IN_EDITION)
+        val editions = EditionRepository(db, tmp.root, Clock.fixed(now, ZoneOffset.UTC), onTtrssArticleChanged = { error("no WorkManager") })
+        editions.markDelivered(editionId)
+
+        assertTrue(editions.delete(editionId))
+        assertEquals(EditionStatus.DELETED, db.editions().byId(editionId)?.status)
+    }
+
+    /** Read sync turned on since: deleting an old sent edition mustn't mark its articles read in tt-rss now. */
+    @Test
+    fun deletingASentEditionOverAWeekOldTellsTtrssNothing() = runTest {
+        val source = connect()
+        server.add(10, "Sent", feedId = 1, feedTitle = "Example News")
+        sync.syncAll()
+        val editionId = editionWith(source.id, "ttrss:10")
+        db.articles().setState(db.articles().allForSource(source.id).map { it.id }, ArticleState.IN_EDITION)
+        EditionRepository(db, tmp.root, Clock.fixed(now, ZoneOffset.UTC)).markDelivered(editionId)
+        val told = mutableListOf<Long>()
+
+        assertTrue(EditionRepository(db, tmp.root, Clock.fixed(now.plus(Duration.ofDays(8)), ZoneOffset.UTC), onTtrssArticleChanged = { told += it }).delete(editionId))
+
+        assertEquals(emptyList<Long>(), told)
+    }
+
     private suspend fun editionWith(sourceId: Long, vararg guids: String): Long {
         val editionId = db.editions().insert(EditionEntity(title = "Tuesday", status = EditionStatus.READY))
         val articles = db.articles().allForSource(sourceId).filter { it.guid in guids }
