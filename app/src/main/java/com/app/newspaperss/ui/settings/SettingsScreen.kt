@@ -525,7 +525,7 @@ private fun ListeningSection(s: AppSettings, vm: SettingsViewModel, onOpenNatura
 private fun RecordingsSection(r: Recordings, change: ((Recordings) -> Recordings) -> Unit) {
     SubHeading("Recordings", Modifier.padding(top = 24.dp))
     Text(
-        "Where a post comes with its own audio, play it instead of the voice. One that needs a subscription or a sign-in can't be reached, so the voice reads that post.",
+        "Where a post comes with its own audio, play it instead of the voice. One that needs a subscription or a sign-in can't be reached, so the voice reads that post. A change is used from the next edition opened in Listen.",
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(bottom = 4.dp),
@@ -551,18 +551,22 @@ private fun DownloadsSection(s: AppSettings, vm: SettingsViewModel, deleteHere: 
         modifier = Modifier.padding(bottom = 4.dp),
     )
     val which = s.downloadRecordings
+    // With no kind of recording played there is nothing to download, whatever is chosen here:
+    // the choice is kept and shown, greyed, for when one is ticked again.
+    val played = s.recordings != Recordings.NONE
+    if (!played) Note("No kind of recording is ticked above, so nothing is downloaded.", Modifier.padding(bottom = 4.dp))
     Column(Modifier.selectableGroup()) {
-        RadioOption(which == DownloadRecordings.ALL, "All", "Those that replace an article, and the episodes after the edition.", { vm.setDownloadRecordings(DownloadRecordings.ALL) }, sample = null)
+        RadioOption(which == DownloadRecordings.ALL, "All", "Those that replace an article, and the episodes after the edition.", { vm.setDownloadRecordings(DownloadRecordings.ALL) }, sample = null, enabled = played)
         RadioOption(
             which == DownloadRecordings.REPLACING, "Only those that replace an article", "Episodes after the edition play from the web.",
-            { vm.setDownloadRecordings(DownloadRecordings.REPLACING) }, sample = null,
+            { vm.setDownloadRecordings(DownloadRecordings.REPLACING) }, sample = null, enabled = played,
         )
         RadioOption(
             which == DownloadRecordings.NEVER, "Never", "Recordings play from the web. Those already downloaded stay until their edition goes.",
-            { vm.setDownloadRecordings(DownloadRecordings.NEVER) }, sample = null,
+            { vm.setDownloadRecordings(DownloadRecordings.NEVER) }, sample = null, enabled = played,
         )
     }
-    val downloading = which != DownloadRecordings.NEVER
+    val downloading = played && which != DownloadRecordings.NEVER
     Row(
         Modifier.fillMaxWidth().toggleable(s.downloadOnMobileData, enabled = downloading, role = Role.Switch, onValueChange = vm::setDownloadOnMobileData)
             .heightIn(min = 48.dp).padding(vertical = 4.dp),

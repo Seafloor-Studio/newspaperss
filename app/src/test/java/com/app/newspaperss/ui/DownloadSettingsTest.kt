@@ -1,5 +1,6 @@
 package com.app.newspaperss.ui
 
+import com.app.newspaperss.settings.Recordings
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -155,6 +156,21 @@ class DownloadSettingsTest {
     }
 
     /** No natural voice, so no Voices and audio page: the space downloads take, and deleting them, are on Listening itself. */
+    /** No recording is played, so none is downloaded: the choice says so, and comes back as it was. */
+    @Test
+    fun withNoKindOfRecordingTickedTheDownloadChoiceIsOffAndSaysWhy() {
+        runBlocking { store.update { it.copy(recordings = Recordings.NONE) } }
+        show()
+        waitFor("No kind of recording is ticked above, so nothing is downloaded.")
+        compose.onNodeWithText("Only those that replace an article").performScrollTo().assertIsNotEnabled()
+        compose.onNodeWithText("Download over mobile data").performScrollTo().assertIsNotEnabled()
+        waitFor("Nothing is downloaded.")
+        compose.onNodeWithText("Transcripts").performScrollTo().performClick()
+        compose.idleUntil { shown("No kind of recording is ticked above") == 0 }
+        compose.onNodeWithText("Only those that replace an article").performScrollTo().assertIsEnabled().performClick()
+        compose.idleUntil { settings().downloadRecordings == DownloadRecordings.REPLACING }
+    }
+
     @Test
     fun withoutTheNaturalVoiceListeningShowsTheSpaceAndDeletesThem() {
         downloaded(7, 3_000_000)
