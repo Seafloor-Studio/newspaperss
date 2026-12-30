@@ -43,6 +43,8 @@ internal sealed interface HeaderAction {
     /** Brings back the tt-rss feed the page is for. */
     data object BringBack : HeaderAction
     data class TtrssSettings(val url: String) : HeaderAction
+    /** Opens the setting that says which of the account's feeds the paper takes from. */
+    data object ChangeWhatGoesIn : HeaderAction
 }
 
 /**
@@ -59,7 +61,11 @@ internal data class HeaderStatus(
 )
 
 internal /** A feed left out before the paper was narrowed to another category: bringing it back alone won't put it in. */
-const val OUTSIDE_CATEGORY_NOTE = "It's also outside the category your paper comes from, so bringing it back won't put it in your paper. Articles from is in Settings."
+const val OUTSIDE_CATEGORY_NOTE = "It's also outside the category your paper comes from, so bringing it back won't put it in your paper."
+
+/** The link to the setting that narrows the paper to one tt-rss category, wherever a feed outside it is shown. */
+const val CHANGE_WHAT_GOES_IN = "Change what goes in your paper"
+internal const val OUTSIDE_CATEGORY_LINE = "Not in your paper · outside the category your paper comes from"
 const val LEFT_OUT_LINE = "Left out of your paper"
 internal const val PHONE_LEFT_OUT_NOTE = "It isn't fetched. Starred articles from it still go in."
 internal const val ACCOUNT_LEFT_OUT_LINE = "Your tt-rss is left out of your paper · nothing new comes in"
@@ -130,6 +136,12 @@ internal fun feedStatus(
                 ),
             ),
             action = HeaderAction.BringBack,
+        )
+        // Reached from an old edition's article: nothing of the feed is set here while the paper doesn't take from it.
+        publication?.outsideCategory == true -> HeaderStatus(
+            OUTSIDE_CATEGORY_LINE,
+            notes = listOfNotNull(paperFact(record, now, zone, locale)?.let(::HeaderNote)),
+            action = HeaderAction.ChangeWhatGoesIn,
         )
         account?.paused == true -> HeaderStatus(
             ACCOUNT_LEFT_OUT_LINE,
@@ -281,6 +293,7 @@ internal fun SourceHeader(site: String?, status: HeaderStatus, onCopied: (String
         when (val action = status.action) {
             null -> {}
             HeaderAction.BringBackSource, HeaderAction.BringBack -> OutlinedButton(onClick = { onAction(action) }, modifier = Modifier.padding(top = 8.dp)) { Text("Bring back") }
+            HeaderAction.ChangeWhatGoesIn -> OutlinedButton(onClick = { onAction(action) }, modifier = Modifier.padding(top = 8.dp)) { Text(CHANGE_WHAT_GOES_IN) }
             is HeaderAction.TtrssSettings ->
                 AddressLink(action.url, "Its settings in tt-rss", MaterialTheme.typography.bodyMedium, onCopied, Modifier.padding(top = 8.dp), words = true)
         }

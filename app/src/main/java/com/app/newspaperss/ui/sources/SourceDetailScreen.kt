@@ -102,8 +102,9 @@ import kotlinx.coroutines.launch
 /**
  * @param onGone leaves the screen once the source is removed, from here or elsewhere. It runs
  *   after the removal finishes, when the reader may already have left, so it mustn't just go up.
+ * @param onChangeWhatGoesIn opens the setting that says which tt-rss feeds the paper takes from.
  */
-fun SourceDetailScreen(viewModel: SourceDetailViewModel, onBack: () -> Unit, onGone: () -> Unit = onBack) {
+fun SourceDetailScreen(viewModel: SourceDetailViewModel, onBack: () -> Unit, onGone: () -> Unit = onBack, onChangeWhatGoesIn: () -> Unit = {}) {
     val detail by viewModel.detail.collectAsStateWithLifecycle()
     val source = detail?.source
     val locale = LocalConfiguration.current.locales[0]
@@ -233,12 +234,14 @@ fun SourceDetailScreen(viewModel: SourceDetailViewModel, onBack: () -> Unit, onG
                         when (action) {
                             HeaderAction.BringBackSource -> viewModel.bringBackSource()
                             HeaderAction.BringBack -> viewModel.setInPaper(knownTitle, true)
+                            HeaderAction.ChangeWhatGoesIn -> onChangeWhatGoesIn()
                             // A link: it opens itself.
                             is HeaderAction.TtrssSettings -> {}
                         }
                     }
-                    // Left out, its sheet would hold only Bring back, which is the button above.
-                    if (!(if (viewModel.isFeed) publication?.leftOut == true else source.paused)) {
+                    // Left out, its sheet would hold only Bring back, which is the button above. Outside the
+                    // paper's category, nothing set here would reach the paper.
+                    if (!(if (viewModel.isFeed) publication?.leftOut == true || publication?.outsideCategory == true else source.paused)) {
                         SettingsRow(settingsSummary(offered, publication, detail?.defaultMax ?: 1, nounFor(source, viewModel.isFeed)), onClick = { settingsOpen = true })
                     }
                     // One visible rule: above it the source, below it its articles.

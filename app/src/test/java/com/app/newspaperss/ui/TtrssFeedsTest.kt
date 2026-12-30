@@ -283,7 +283,7 @@ class TtrssFeedsTest {
         compose.setContent { NotInPaperScreen(vm, onBack = {}, onOpenAccount = { opened = true }) }
         // The list and the hint come from separate queries.
         compose.idleUntil { visible("2 feeds: Deep Time (left out), Field Station") && visible("Your paper takes articles from News only") }
-        compose.onNodeWithText("Change Articles from in Settings").performClick()
+        compose.onNodeWithText("Change what goes in your paper").performClick()
         assertTrue(opened)
     }
 

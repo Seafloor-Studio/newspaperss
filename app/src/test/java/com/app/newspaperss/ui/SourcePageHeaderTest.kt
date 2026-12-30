@@ -294,9 +294,11 @@ class SourcePageHeaderTest {
         account
     }
 
+    private var changing = 0
+
     private fun showFeed(account: Long, until: String) {
         val vm = viewModels.add(SourceDetailViewModel(repo, account, flowOf(1), key = "5"))
-        compose.setContent { atClock { SourceDetailScreen(vm, onBack = {}) } }
+        compose.setContent { atClock { SourceDetailScreen(vm, onBack = {}, onChangeWhatGoesIn = { changing++ }) } }
         compose.idleUntil { visible(until) }
     }
 
@@ -332,6 +334,29 @@ class SourcePageHeaderTest {
         }
         showFeed(account, until = "Left out of your paper")
         assertFalse(visible("Your tt-rss is left out"))
+    }
+
+    /**
+     * A feed outside the category the paper comes from, reached from an old edition's article: its
+     * page says why it isn't in the paper and where to change that, and offers nothing that
+     * wouldn't reach the paper.
+     */
+    @Test
+    fun aFeedOutsideThePapersCategorySaysSoAndOffersOnlyTheWayBack() {
+        val account = ttrssFeed {
+            db.sources().savePublication(db.sources().publication(it, "5")!!.copy(listed = false, outsideCategory = true))
+        }
+        showFeed(account, until = "Not in your paper · outside the category your paper comes from")
+        fun settingsRow() = compose.onAllNodes(hasContentDescription("settings: ", substring = true)).fetchSemanticsNodes().size
+        assertEquals("no settings row: nothing set here reaches the paper", 0, settingsRow())
+        assertFalse(visible("Leave out"))
+        compose.onNodeWithText("Change what goes in your paper").performClick()
+        assertEquals(1, changing)
+
+        // Back inside the category, it's an ordinary feed again.
+        runBlocking { db.sources().savePublication(db.sources().publication(account, "5")!!.copy(listed = true, outsideCategory = false)) }
+        compose.idleUntil { !visible("Not in your paper") }
+        compose.idleUntil { settingsRow() == 1 }
     }
 
     /** The legend sits under the last row and says why an article ends up "Not picked", which depends on the kind of source. */
