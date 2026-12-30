@@ -515,7 +515,7 @@ class FeedSync(
         private val SENT_SETTLES: Duration = Duration.ofHours(1)
 
         /** How far back a sync looks for sent articles their edition never reported: the last week's editions. */
-        private val SENT_REPORTED_FOR: Duration = Duration.ofDays(7)
+        val SENT_REPORTED_FOR: Duration = Duration.ofDays(7)
 
         /** How many of a source's recent articles a new post is judged beside, and how recent. */
         private const val EPISODE_CONTEXT = 30
