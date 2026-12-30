@@ -490,7 +490,7 @@ data class EditionEntity(
     /**
      * Let go unsent when a newer edition was made, and how it stood then; null for any other
      * edition. Set with [EditionStatus.FAILED], whose [error] is then its note for the reader,
-     * and cleared if it's sent after all.
+     * and cleared if it's sent after all. Deleted, it keeps both, and means nothing.
      */
     val released: Released? = null,
 )
