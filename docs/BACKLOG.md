@@ -33,7 +33,6 @@ The app says something it doesn't do. Fix the words (no decision needed):
 Decided by madCode on 30 Dec (each is approved to build):
 - [ ] **Decided 30 Dec: a failed save to the folder shows on the edition's card.** Today it's only in a notification: dismiss it and the card says nothing and can't retry, so the book never reaches the e-reader and the app can't say why. *Fix:* the edition remembers its copy failed (a column, with a migration); the card and the edition's page show the reason in the error colour with **Save to folder again**, as a failed build shows Try again; the status stays "ready" until the save works. No retry by itself. Update DESIGN's "only reported there".
 - [x] **Decided 30 Dec, leave it: the article view's bar title is cut to a few letters at 200% text.** The full title is just below in large type.
-- [ ] **Decided 30 Dec, close it: a blank band on Today** between the date line and the card when there's no status line, about two lines tall. It doesn't hold the card still: with a status line showing, the card sits higher than with none (compare `05l-today-not-sent` with `05-today`). *Fix:* ordinary spacing under the date line when there's no status; find out first why the empty case is the taller one.
 
 Debug builds only (the natural voice and recordings; no decision needed):
 - [ ] **The schedule says "Starts at 4:50 AM" then "70 minutes earlier"** for a paper ready by 6:30: 100 minutes, and the 70 is counted from a lead the reader never sees. *Fix:* say the earlier start once, counted from the ready time.
@@ -609,6 +608,7 @@ A first step, if wanted: move `:core` to Kotlin Multiplatform, which also keeps 
 
 ## Done
 
+- [x] **The blank band on Today is closed** *(U7)*: the build status above a sent edition's card takes no room while it has nothing to say; it was an empty line with its padding, there so TalkBack hears it change.
 - [x] **"Change what goes in your paper"** *(U6)*: the link on Not in your paper says what it does, and the page of a feed outside the paper's category says "Not in your paper · outside the category your paper comes from" with the same link and no settings.
 - [x] **Onboarding's notification promise, and "Couldn't be made"** *(U5)*: onboarding says a notification comes "when each edition is ready, or to say why there isn't one", not "Nothing else, ever"; a build that failed is "Couldn't be made" on its page and in Today's lists, and "Not sent" is left for an edition made and let go unsent.
 - [x] **Four places that said what the app doesn't do** *(U4)*: deleting a sent edition read on this device says the book goes; Kindle email says "Tap Send, then Send in your mail app"; a Boox's Send it myself says Read; Mark as not sent no longer promises "ready to send"; the reading list's page is "Your reading list" with "More options".
