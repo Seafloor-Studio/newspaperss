@@ -12,12 +12,9 @@ import android.os.PowerManager
 import android.os.Process
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.work.Constraints
-import androidx.work.ExistingWorkPolicy
 import androidx.work.ForegroundInfo
 import androidx.work.ForegroundUpdater
 import androidx.work.ListenableWorker
-import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.WorkerFactory
@@ -29,7 +26,6 @@ import com.app.newspaperss.listen.EncoderLost
 import com.app.newspaperss.listen.PodcastMaker
 import com.app.newspaperss.notify.Notifier
 import com.app.newspaperss.testutil.TestApp
-import com.app.newspaperss.testutil.idleUntil
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.NonCancellable
@@ -469,24 +465,6 @@ class PodcastWorkerTest {
         assertTrue(wait.constraints.requiresBatteryNotLow())
         assertFalse(maker.constraints.requiresCharging())
         assertEquals(WorkInfo.State.BLOCKED, maker.state)
-    }
-
-    /** What a phone that updated with a podcast still waiting has queued: it would loop all night. */
-    @Test
-    fun aRequestQueuedByAnOlderVersionLosesItsChargingConstraint() = runTest {
-        val work = WorkManager.getInstance(app)
-        val old = OneTimeWorkRequestBuilder<PodcastWorker>()
-            .setConstraints(Constraints.Builder().setRequiresCharging(true).setRequiresBatteryNotLow(true).build())
-            .build()
-        work.enqueueUniqueWork("podcast", ExistingWorkPolicy.APPEND_OR_REPLACE, old).result.get()
-        assertEquals("held for the charger", WorkInfo.State.ENQUEUED, work.getWorkInfoById(old.id).get()!!.state)
-
-        PodcastWorker.dropChargingConstraint(app)
-
-        assertFalse(work.getWorkInfoById(old.id).get()!!.constraints.requiresCharging())
-        // Free of the charger, the test WorkManager runs it at once, and it finishes on another
-        // thread: left running, it writes to a database tearDown has closed, failing the next test.
-        idleUntil { work.getWorkInfoById(old.id).get()!!.state.isFinished }
     }
 
     /** Held at 80%, Android says "not charging": still plugged in, and the run goes on. */

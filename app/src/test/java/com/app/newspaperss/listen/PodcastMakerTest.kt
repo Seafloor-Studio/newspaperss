@@ -1158,16 +1158,16 @@ class PodcastMakerTest {
         assertTrue(said.toString(), "Counting Knots" in said)
     }
 
-    /** Audio made before keys were noted is found from its edition's book, and reused all the same. */
+    /** A made page whose key was never noted gets it from its edition's book, and is reused all the same. */
     @Test
-    fun audioMadeBeforeKeysWereNotedIsReusedToo() {
+    fun aMadePageWithNoKeyIsGivenOneAndReused() {
         inUse()
         val wednesday = edition("Wednesday", lagos)
         request(wednesday)
         make()
-        // As an older app left it: no key beside the audio.
+        // As a page too large to read when its key was due is left: no key beside the audio.
         store.dir.walk().filter { it.name.endsWith(".said") }.forEach { it.delete() }
-        assertEquals(mapOf(wednesday to listOf(0, 1)), store.unsaid())
+        assertEquals(mapOf(wednesday to listOf(0, 1)), store.unkeyed())
 
         said.clear()
         val thursday = edition("Thursday", lagos)
@@ -1355,11 +1355,11 @@ class PodcastMakerTest {
         request(thursday)
         make()
         assertTrue(said.toString(), "Lagos Drivers" in said)
-        assertEquals(emptyMap<Long, List<Int>>(), store.unsaid())
+        assertEquals(emptyMap<Long, List<Int>>(), store.unkeyed())
     }
 
     @Test
-    fun olderAudioWhoseBookIsGoneIsntLookedAtAgain() {
+    fun unkeyedAudioWhoseBookIsGoneIsntLookedAtAgain() {
         inUse()
         val wednesday = edition("Wednesday", lagos)
         request(wednesday)
@@ -1367,7 +1367,7 @@ class PodcastMakerTest {
         store.dir.walk().filter { it.name.endsWith(".said") }.forEach { it.delete() }
         File(editionsDir, runBlocking { db.editions().byId(wednesday)!!.fileName!! }).delete()
         make()
-        assertEquals(emptyMap<Long, List<Int>>(), store.unsaid())
+        assertEquals(emptyMap<Long, List<Int>>(), store.unkeyed())
     }
 
     /** Deleted and asked for again since the page was found, it's another podcast: nothing of the old is put in it. */

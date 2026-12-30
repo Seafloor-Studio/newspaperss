@@ -27,11 +27,9 @@ import com.app.newspaperss.listen.PodcastMaker
 import com.app.newspaperss.listen.ProcessDeaths
 import com.app.newspaperss.notify.Notifier
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import java.util.Locale
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicInteger
@@ -420,20 +418,6 @@ open class PodcastWorker(context: Context, params: WorkerParameters) : Coroutine
                 .beginUniqueWork(UNIQUE, ExistingWorkPolicy.APPEND_OR_REPLACE, charger)
                 .then(OneTimeWorkRequestBuilder<PodcastWorker>().build())
                 .enqueue()
-        }
-
-        /**
-         * A request queued before [WaitForCharger] keeps the charging constraint in its stored
-         * row, and would be stopped in the foreground just as before; the gate behind it would
-         * wait for it all night. Run at app start.
-         */
-        suspend fun dropChargingConstraint(context: Context) {
-            val work = WorkManager.getInstance(context)
-            withContext(Dispatchers.IO) {
-                val old = work.getWorkInfosForUniqueWork(UNIQUE).get()
-                    .filter { !it.state.isFinished && PodcastWorker::class.java.name in it.tags && it.constraints.requiresCharging() }
-                old.forEach { work.updateWork(OneTimeWorkRequestBuilder<PodcastWorker>().setId(it.id).build()).get() }
-            }
         }
 
         /** The battery as Android last reported it: plugged in or not, charging or holding, and its level. */
