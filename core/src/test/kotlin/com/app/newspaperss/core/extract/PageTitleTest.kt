@@ -1,6 +1,7 @@
 package com.app.newspaperss.core.extract
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNull
 import org.junit.Test
 
@@ -45,5 +46,28 @@ class PageTitleTest {
     @Test
     fun aPageWithoutATitleHasNone() {
         assertNull(PageTitle.of("<html><body><p>Just text</p></body></html>", "https://a.example/"))
+    }
+
+    /** A saved link's row gets the title an edition would print: without the author the page names only in its JSON-LD. */
+    @Test
+    fun aSavedPagesTitleLosesTheAuthorAnEditionWouldCut() {
+        val words = (1..300).joinToString(" ") { "word$it" }
+        val html = """<html><head><title>The Long Road Home | Jane Doe</title>
+            <script type="application/ld+json">{"@type":"Article","author":{"@type":"Person","name":"Jane Doe"}}</script>
+            </head><body><article><h1>The Long Road Home</h1><p>$words.</p></article></body></html>"""
+        val facts = PageFacts.of(html, "https://review.example.com/road")
+        assertEquals("The Long Road Home", facts.title)
+        assertEquals(PageExtractor.extract(html, "https://review.example.com/road").title, facts.title)
+        assertTrue(facts.words.toString(), facts.words >= 300)
+    }
+
+    /** Part of the author's name ends a title often enough ("| Doe"); a letter or two that happens to be in it doesn't. */
+    @Test
+    fun aShortEndingThatHappensToBeInTheAuthorsNameIsKept() {
+        assertEquals("Plan A - B", PageExtractor.cleanTitle("Plan A - B", author = "Bob Smith"))
+        assertEquals("Rust — Go", PageExtractor.cleanTitle("Rust — Go", author = "Diego Ruiz"))
+        assertEquals("Deer Hunting – Doe", PageExtractor.cleanTitle("Deer Hunting – Doe", author = "John Doe"))
+        assertEquals("The Long Road Home", PageExtractor.cleanTitle("The Long Road Home | Smith", author = "Bob Smith"))
+        assertEquals("The Long Road Home", PageExtractor.cleanTitle("The Long Road Home | Bob Smith", author = "Bob Smith"))
     }
 }

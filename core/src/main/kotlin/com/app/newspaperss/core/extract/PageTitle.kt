@@ -12,7 +12,15 @@ object PageTitle {
     }
 }
 
-/** How long a page's article is, for a reading-time estimate before the article is fetched for an edition. */
-object PageWords {
-    fun of(html: String, url: String): Int = PageExtractor.extract(html, url).wordCount
+/**
+ * A page's title and how long its article is, from one reading of it as an edition reads it: for
+ * a saved link's row and its reading-time estimate, before an edition fetches the article. The
+ * title is the edition's own, so an author's name the page gives only in its byline or JSON-LD is
+ * cut from its end here too ([PageTitle.of] alone doesn't know it).
+ */
+data class PageFacts(val title: String?, val words: Int) {
+    companion object {
+        fun of(html: String, url: String): PageFacts =
+            PageExtractor.extract(html, url).let { PageFacts(it.title?.ifBlank { null }, it.wordCount) }
+    }
 }
