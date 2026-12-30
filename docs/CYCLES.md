@@ -3,6 +3,12 @@
 For the next cycle: what each one should do differently. What was built is in
 [DEVLOG.md](DEVLOG.md). Newest first; the last ten or so.
 
+### Cycle U25 (30 Dec) — build: the recording's note while paused
+
+See [DEVLOG.md](DEVLOG.md).
+
+- **A red test may pin an accident.** `aRecordingsNoteGoesWhenPaused` came from a commit that pinned behaviour before a rewiring. `git log -S<test name>` says whether a test records a decision or a snapshot; DESIGN had no line for it either way.
+
 ### Cycle U24 (30 Dec) — build: Download recordings with nothing to download
 
 See [DEVLOG.md](DEVLOG.md).

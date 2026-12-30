@@ -963,7 +963,7 @@ whose Kindle and KOReader answers ask for more on the same page).
     tinted as it reaches about their share of it, and a tap plays from about
     there. A pause, a call or a speed change plays on from where it got;
     ↶ goes back to the sentence's start. Above the page: "Playing its recorded reading · 12 min" with
-    **Have the voice read it instead**, kept for that article, and back with
+    **Have the voice read it instead** (paused, "Paused in its recorded reading", the switch still there), kept for that article, and back with
     **Play its recorded reading**. The podcast log records each switch, how
     far each recording got when it stopped or ended, and, as an edition
     opens, which pages play a recording, and why each transcript the voice
