@@ -3,6 +3,13 @@
 For the next cycle: what each one should do differently. What was built is in
 [DEVLOG.md](DEVLOG.md). Newest first; the last ten or so.
 
+### Cycle U33 (30 Dec) — build: one markSent, one markDelivered
+
+See [DEVLOG.md](DEVLOG.md). The run goes on past U32 until the architecture audit's section is done.
+
+- **Check an audit item's facts before building it.** One item's first half (the untimed-transcript test) was already one function. And grep the whole repository, `core/` included: a search of `app/` alone said two things were gone that weren't.
+- **"Checked and left" is a finish.** An item whose fix costs more than it saves is ticked in Done with the reason, not left open for the next cycle to re-read.
+
 ### Cycle U32 (30 Dec) — build: orphaned audio, and the run's close
 
 See [DEVLOG.md](DEVLOG.md). The last cycle of this run; the scheduled task is off.
