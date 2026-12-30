@@ -20,7 +20,6 @@ import android.content.Intent
 import com.app.newspaperss.listen.KokoroSupport
 import com.app.newspaperss.listen.ListenPosition
 import com.app.newspaperss.ui.components.BannerLink
-import com.app.newspaperss.ui.components.episodeJudgement
 import com.app.newspaperss.ui.components.listenBanner
 import android.os.Bundle
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
@@ -374,7 +373,7 @@ private fun App(
                     onOpenSource = { position ->
                         goTo(contents, moving, position)?.let { nav.navigate(sourceRoute(it)) { launchSingleTop = true } }
                     },
-                    episodeFor = { article -> contents.getOrNull(article)?.let { episodeJudgement(it, recordings) } },
+                    kindFor = { article -> contents.getOrNull(article)?.episodeKind },
                     bannersReady = outcomes != null,
                     blockedAnswerFor = container::blockedReport,
                     bannerFor = { article ->

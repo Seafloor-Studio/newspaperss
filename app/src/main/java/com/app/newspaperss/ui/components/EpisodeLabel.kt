@@ -9,42 +9,10 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.app.newspaperss.core.ReadingTime
-import com.app.newspaperss.core.episodes.AudioLength
 import com.app.newspaperss.core.episodes.EpisodeKind
-import com.app.newspaperss.data.EditionContent
 import com.app.newspaperss.data.EpisodePair
 import com.app.newspaperss.listen.Outcome
-import com.app.newspaperss.settings.Recordings
 import kotlin.math.roundToInt
-
-/**
- * What the episode detector made of a post: its kind, and the post it pairs with, if still stored.
- *
- * @param hasAudio whether it has audio of its own, and [pairHasAudio] its pair.
- * @param previewSeconds a transcript's audio, when every recording it has is far too short to be
- *   its episode ([AudioLength.isPreviewOf]): a preview, so Listen reads it.
- * @param recordings which recordings Listen plays, as Settings has them.
- */
-data class EpisodeJudgement(
-    val kind: EpisodeKind,
-    val pair: EpisodePair? = null,
-    val hasAudio: Boolean = true,
-    val pairHasAudio: Boolean = true,
-    val previewSeconds: Int? = null,
-    val recordings: Recordings = Recordings(),
-)
-
-/** An edition's article as the detector judged it, or null if it never was. */
-fun episodeJudgement(content: EditionContent, recordings: Recordings = Recordings()): EpisodeJudgement? {
-    val kind = content.episodeKind ?: return null
-    // Its own audio, or its notes post's: Listen tries both, so only when both are previews.
-    val audio = listOfNotNull(content.audioSeconds, content.pairAudioSeconds.takeIf { content.pair?.episodeKind == EpisodeKind.NOTES })
-    // The edition's minutes are its words at the default reading speed, the only one there is.
-    val words = (content.entry.minutes * ReadingTime.DEFAULT_WPM).roundToInt()
-    val preview = audio.takeIf { kind == EpisodeKind.TRANSCRIPT && it.isNotEmpty() && it.all { s -> AudioLength.isPreviewOf(s, words) } }?.max()
-    return EpisodeJudgement(kind, content.pair, content.hasAudio, content.pairHasAudio, preview, recordings)
-}
 
 /**
  * A kind's words for a reader: [said] as a reader would say it, after "It's…" in a report of a
@@ -78,37 +46,6 @@ fun episodeLabel(kind: EpisodeKind?, pair: EpisodePair?): String? = when (kind) 
         else -> null
     }
     null -> null
-}
-
-/**
- * What the post is and what Listen does with it, for the top of the article, as Listen would with
- * the Settings it has now. Short, and Listen's part early, as it's held to a few lines; a pair's
- * title is shortened for the same reason.
- */
-fun episodeNote(judgement: EpisodeJudgement): String? {
-    val (kind, pair, hasAudio, pairHasAudio, preview, recordings) = judgement
-    val title = pair?.title?.let { "“${shortened(it)}”" }
-    return when (kind) {
-        EpisodeKind.NOTES ->
-            when {
-                hasAudio && recordings.playAtTheEnd -> "Episode notes. Listen reads them, then plays the episode after the edition."
-                else -> "Episode notes. Listen reads them."
-            }
-        EpisodeKind.TRANSCRIPT -> (title?.let { "Transcript of $it." } ?: "Transcript of an episode.") + " " + when {
-            !recordings.playEpisodes -> "Listen reads it."
-            // Where Listen looks for the episode: the post's own audio, or its notes post's.
-            !hasAudio && !(pairHasAudio && pair?.episodeKind == EpisodeKind.NOTES) -> "No episode audio found, so Listen reads it."
-            preview != null -> "Its audio is a ${maxOf(1, (preview / 60.0).roundToInt())}-min preview, so Listen reads it."
-            else -> "Listen plays the episode in its place when it can."
-        }
-        EpisodeKind.AUDIO_VERSION -> (title?.let { "Audio version of $it." } ?: "Audio version of another post.") + " " +
-            if (hasAudio && recordings.playReadings) "Listen plays it with that post, when that post is in the edition." else "Listen reads it."
-        EpisodeKind.ARTICLE -> when (pair?.episodeKind) {
-            EpisodeKind.AUDIO_VERSION -> "Has an audio version, $title." + if (pairHasAudio && recordings.playReadings) " Listen plays it in this post's place." else ""
-            EpisodeKind.TRANSCRIPT -> "Its transcript is a separate post, $title."
-            else -> null
-        }
-    }
 }
 
 /** Where a banner's link goes. */
