@@ -433,6 +433,22 @@ class EditionFinishesTest {
         compose.idleUntil { says("2 articles · about 8 min · read") }
     }
 
+    /** A build that failed made nothing to send: it isn't called "Not sent", the name of one made and let go unsent. */
+    @Test
+    fun aBuildThatFailedSaysItCouldNotBeMade() {
+        val (id, _) = edition("Never fetched", status = EditionStatus.FAILED, error = EditionBuilder.UNEXPECTED) { ArticleState.NEW to null }
+        page(id)
+        pageSays("Couldn't be made")
+    }
+
+    @Test
+    fun todayListsABuildThatFailedAsCouldNotBeMade() {
+        edition("Never fetched", status = EditionStatus.FAILED, error = EditionBuilder.UNEXPECTED) { ArticleState.NEW to null }
+        today()
+        compose.idleUntil { shown("· couldn't be made") }
+        org.junit.Assert.assertFalse(shown("not sent"))
+    }
+
     /** A done article starred is on its way back into an edition: the one that gave it back isn't done. */
     @Test
     fun anEditionLetGoAsNotSentStaysNotSentWhileAnArticleOfItsIsStarred() {

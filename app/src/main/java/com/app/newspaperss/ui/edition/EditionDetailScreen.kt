@@ -558,10 +558,14 @@ private class StatusVoice {
     }
 }
 
+/** The status of an edition whose build failed, on its page and in Today's lists. */
+internal const val COULD_NOT_BE_MADE = "Couldn't be made"
+
 private fun statusOf(edition: EditionEntity, zone: ZoneId, finish: EditionFinish?): String = when (edition.status) {
     EditionStatus.READY -> finish?.let(::finishLabel) ?: "Ready to send"
     EditionStatus.DELIVERED -> edition.deliveredAt?.takeIf { dateOf(it, zone) != dateOf(edition.createdAt, zone) }?.let { "Sent on ${dateOf(it, zone)}" } ?: "Sent"
-    EditionStatus.FAILED -> finish?.let(::finishLabel) ?: "Not sent"
+    // A build that failed made nothing to send; one let go for a newer edition was made and never sent.
+    EditionStatus.FAILED -> finish?.let(::finishLabel) ?: if (EditionBuilder.released(edition)) "Not sent" else COULD_NOT_BE_MADE
     EditionStatus.BUILDING -> "Being made"
     EditionStatus.DELETED -> "Deleted"
 }

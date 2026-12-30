@@ -144,6 +144,9 @@ class OnboardingTest {
         val science = StarterPacks.all.first { it.name == "Science" }
         compose.onNodeWithContentDescription("All of Science").performScrollTo().performClick()
         click("Next")
+        // Timed runs also notify when an edition couldn't be made or sent: no promise of "nothing else".
+        compose.onNodeWithText("or to say why there isn't one", substring = true).assertExists()
+        compose.onNodeWithText("Nothing else", substring = true).assertDoesNotExist()
         click("Make my first edition")
 
         compose.idleUntil { finished != null }

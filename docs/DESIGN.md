@@ -763,7 +763,8 @@ whose Kindle and KOReader answers ask for more on the same page).
   **Mark as sent**, and **Send** in its ⋮ menu, while its book is here, as its page does, and **Make
   another edition** below. Earlier editions are listed below.
 - **Edition:** the same button as Today's card, and its contents. Its
-  status line ("Ready to send", "Sent", "Read", "Skipped", "Not sent") is
+  status line ("Ready to send", "Sent", "Read", "Skipped", "Not sent", or
+  "Couldn't be made" for a build that failed) is
   said by TalkBack when it changes. The tap in the contents that leaves
   nothing waiting says so in a snackbar, "Edition read: nothing left to
   send" or "Edition skipped: nothing left to send", with **Undo**; TalkBack

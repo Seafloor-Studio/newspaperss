@@ -56,6 +56,7 @@ import com.app.newspaperss.data.EditionArticleEntity
 import com.app.newspaperss.data.EditionEntity
 import com.app.newspaperss.data.EditionFinish
 import com.app.newspaperss.data.EditionStatus
+import com.app.newspaperss.ui.edition.COULD_NOT_BE_MADE
 import com.app.newspaperss.ui.edition.finishLabel
 import com.app.newspaperss.ui.edition.finishShown
 import androidx.compose.ui.platform.LocalView
@@ -388,7 +389,7 @@ private fun LatestEdition(
             Row {
                 Column(Modifier.weight(1f)) {
                     Text(edition.title, style = MaterialTheme.typography.headlineSmall)
-                    // An empty failed edition's summary is just "Not sent", which its error already says.
+                    // An empty failed edition's summary is just "Couldn't be made", which its error already says.
                     if (!(edition.status == EditionStatus.FAILED && edition.articleCount == 0 && edition.error != null && edition.error != saidAbove)) {
                         Text(summary(edition, finish), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 4.dp))
                     }
@@ -547,7 +548,7 @@ internal fun summary(edition: EditionEntity, finish: EditionFinish? = null): Str
     val status = when (edition.status) {
         EditionStatus.READY -> finished ?: "ready to send"
         EditionStatus.DELIVERED -> "sent"
-        EditionStatus.FAILED -> finished ?: "not sent"
+        EditionStatus.FAILED -> finished ?: if (EditionBuilder.released(edition)) "not sent" else COULD_NOT_BE_MADE.replaceFirstChar(Char::lowercase)
         EditionStatus.BUILDING -> "being made"
         EditionStatus.DELETED -> "deleted"
     }
