@@ -48,7 +48,6 @@ Worth doing first: a reader could meet these.
 - [ ] **A clip being made when the process ends is never made** (debug builds): its marker is only removed in a `finally`, where a line's marker is judged by how the process ended and needs two crashes. One memory kill leaves that heading in the phone's voice. Give clips the lines' rule.
 - [x] **A site brought back from its own page is fetched at once** (cycle U2, with Leave out).
 - [ ] **"What the next build takes" is spelled in five places** (the starred count no longer leaves out a moved or left-out feed's stars, cycle U2). Was: **Today's "N starred articles are waiting" leaves out stars in a moved feed** the build will take (`observeStarredWaiting` needs `paused = 0`; the builder also takes the retiring feeds). "What the next build takes" is spelled in five places; one SQL fragment.
-- [ ] **A saved link's title can keep a "| Author" ending an edition would cut:** `PageTitle.of` parses the page a second time and passes no author or publisher name to the cleaner. One function returning title and words from one `extract`.
 
 Structure, larger:
 - [ ] **"Released as not sent" is `FAILED` plus one of four sentences in `error`,** matched in SQL and parsed back in Kotlin at 12 places. A `released` column filled by a migration.
@@ -602,6 +601,7 @@ A first step, if wanted: move `:core` to Kotlin Multiplatform, which also keeps 
 
 ## Done
 
+- [x] **A saved link's title is the one an edition prints** *(U16)*: a "| Author" ending goes, and the page is read once for its title and its length.
 - [x] **A sent tt-rss article its edition never reported is reported by a sync** *(U15)*, once the send is an hour old, for the last week's editions. A mark tapped on a source's page was already covered: it ends as read on the phone, which every sync reports.
 - [x] **"It frees N MB" for one edition's audio counts only what deleting it gives back** *(U14)*: audio another edition links to isn't promised, and when it's all shared the dialog says it frees no space.
 - [x] **One list of podcast-player sites** *(U13)*: a Spreaker, Pinecast, Player FM or Spotify for Creators player leaves its "Listen on" link in the article, where it was dropped with nothing.

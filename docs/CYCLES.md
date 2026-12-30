@@ -3,6 +3,10 @@
 For the next cycle: what each one should do differently. What was built is in
 [DEVLOG.md](DEVLOG.md). Newest first; the last ten or so.
 
+### Cycle U16 (30 Dec) — build: a saved link's title
+
+See [DEVLOG.md](DEVLOG.md). Small: one function in `:core`, one caller, a test at each.
+
 ### Cycle U15 (30 Dec) — build: sent, and never reported to tt-rss
 
 See [DEVLOG.md](DEVLOG.md).
