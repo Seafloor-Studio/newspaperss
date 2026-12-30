@@ -407,11 +407,12 @@ fun ArticlePreviewScreen(
                 val banner = (bannerFor(onScreen.article) ?: episodeFor(onScreen.article)?.let(::episodeNote)?.let(::Banner))?.takeIf { bannersReady }
                 val above: @Composable () -> Unit = {
                     listening?.let { state ->
-                        val now = recording?.takeIf { here && playing && it.editionId == state.editionId && it.page == state.at.page }
+                        // Paused too: the switch to the voice is as much use before pressing Play again.
+                        val now = recording?.takeIf { here && !state.between && it.editionId == state.editionId && it.page == state.at.page }
                         ListenNotes(
                             state.missingLanguage,
                             voiceNote(why).takeIf { here && playing && (now == null || now.voiceInstead) },
-                            now, { listen?.useVoiceInstead(it) },
+                            now, { listen?.useVoiceInstead(it) }, paused = !state.playing,
                         )
                         if (pinned == null && here && recording?.takeIf { it.editionId == state.editionId && it.page == state.at.page }?.let(::untimed) == true) {
                             Text(

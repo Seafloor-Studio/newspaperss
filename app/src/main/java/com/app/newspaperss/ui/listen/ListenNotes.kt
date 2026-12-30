@@ -46,10 +46,10 @@ internal fun voiceNote(why: PodcastSpeaker.Instead?): String? = when (why) {
  * says itself, where it stays in sight.
  */
 @Composable
-internal fun ListenNotes(missingLanguage: String?, voiceNote: String?, recording: ReadingSpeaker.Now?, onVoiceInstead: (Boolean) -> Unit) {
+internal fun ListenNotes(missingLanguage: String?, voiceNote: String?, recording: ReadingSpeaker.Now?, onVoiceInstead: (Boolean) -> Unit, paused: Boolean = false) {
     if (recording == null && voiceNote == null && missingLanguage == null) return
     Column {
-        recording?.let { RecordingNote(it, onVoiceInstead) }
+        recording?.let { RecordingNote(it, onVoiceInstead, paused) }
         voiceNote?.let {
             Text(
                 it,
@@ -123,7 +123,7 @@ internal fun minutes(seconds: Double): String = ReadingTime.format(seconds / 60)
  * switch to the other. Where the voice's note goes, and like it, quiet.
  */
 @Composable
-internal fun RecordingNote(now: ReadingSpeaker.Now, onVoiceInstead: (Boolean) -> Unit) {
+internal fun RecordingNote(now: ReadingSpeaker.Now, onVoiceInstead: (Boolean) -> Unit, paused: Boolean = false) {
     val minutes = now.reading.seconds?.let { " · ${ReadingTime.format(it / 60.0)}" }.orEmpty()
     val what = if (now.reading.episode) "its episode" else "its recorded reading"
     val has = if (now.reading.episode) "it has its episode" else "it has a recorded reading"
@@ -133,7 +133,11 @@ internal fun RecordingNote(now: ReadingSpeaker.Now, onVoiceInstead: (Boolean) ->
             .padding(start = 10.dp, end = 4.dp, top = 6.dp),
     ) {
         Text(
-            if (now.voiceInstead) "Read by the voice: $has$minutes." else "Playing $what$minutes.",
+            when {
+                now.voiceInstead -> "Read by the voice: $has$minutes."
+                paused -> "Paused in $what$minutes."
+                else -> "Playing $what$minutes."
+            },
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
