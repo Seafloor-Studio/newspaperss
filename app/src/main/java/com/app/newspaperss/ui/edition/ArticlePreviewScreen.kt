@@ -1,5 +1,6 @@
 package com.app.newspaperss.ui.edition
 
+import com.app.newspaperss.data.waiting
 import com.app.newspaperss.data.ArticleState
 import com.app.newspaperss.data.EditionStatus
 import com.app.newspaperss.data.EditionContent
@@ -408,7 +409,7 @@ fun ArticlePreviewScreen(
                     listening?.let { state ->
                         val now = recording?.takeIf { here && playing && it.editionId == state.editionId && it.page == state.at.page }
                         ListenNotes(
-                            state.copy(error = null),
+                            state.missingLanguage,
                             voiceNote(why).takeIf { here && playing && (now == null || now.voiceInstead) },
                             now, { listen?.useVoiceInstead(it) },
                         )
@@ -624,7 +625,7 @@ private fun PreviewPageView(
 internal fun markedAtTheEnd(content: EditionContent?, edition: EditionStatus?, building: Boolean): Boolean? {
     if (content?.entry?.articleId == null || edition == EditionStatus.DELIVERED) return null
     val state = content.state ?: return null
-    val notDone = state == ArticleState.NEW || state == ArticleState.IN_EDITION
+    val notDone = state.waiting
     val reached = !notDone && reachedReader(state, content.ending)
     if (building && (state == ArticleState.NEW || (!notDone && !reached && content.starredAt != null))) return null
     return reached

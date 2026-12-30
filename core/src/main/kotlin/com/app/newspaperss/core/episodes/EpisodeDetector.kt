@@ -76,7 +76,6 @@ data class Signals(
     val turns: Int,
     val transcriptTitle: Boolean,
     val transcriptHeading: Boolean,
-    val spotifyEpisode: Boolean,
     val music: Boolean,
     val video: Boolean,
     val words: Int,
@@ -92,7 +91,6 @@ data class Signals(
         if (turns > 0) add("$turns speaker turns")
         if (transcriptTitle) add("\"transcript\" in title")
         if (transcriptHeading) add("transcript heading")
-        if (spotifyEpisode) add("Spotify episode")
         if (music) add("music embed")
         if (video) add("video embed")
         add("$words words")
@@ -160,7 +158,6 @@ object EpisodeDetector {
     fun signals(post: EpisodePost): Signals {
         val body = Jsoup.parseBodyFragment(post.html).body()
         val text = body.text()
-        val embeds = body.select("iframe[src], embed[src], a[href]").map { it.attr("src").ifBlank { it.attr("href") } }
         val iframes = body.select("iframe[src], embed[src], audio[src], audio source[src]").map { it.attr("src") }
         val enclosure = audioOf(post.enclosures)
         // Substack's own player, for audio uploaded into a post rather than attached to it.
@@ -168,7 +165,6 @@ object EpisodeDetector {
             ?.let { Regex("\"mediaUploadId\":\"([^\"]+)\"").find(it)?.groupValues?.get(1) }?.let { "$UPLOAD$it" }
         val player = iframes.firstOrNull { src -> AUDIO_FILE.containsMatchIn(src) } ?: upload
         val embed = iframes.firstOrNull { src -> PLAYERS.any { it in src } || ("spotify.com" in src && ("/episode/" in src || "/show/" in src)) }
-        val spotify = embeds.filter { "open.spotify.com" in it }
         val headings = body.select("h1, h2, h3, h4, h5, h6, strong, b, p").mapNotNull { shortText(it, 30) }
         val turns = turns(body)
         return Signals(
@@ -179,7 +175,6 @@ object EpisodeDetector {
             turns = turns,
             transcriptTitle = TRANSCRIPT.containsMatchIn(post.title),
             transcriptHeading = headings.any { TRANSCRIPT.containsMatchIn(it) && it.split(' ').size <= 4 },
-            spotifyEpisode = spotify.any { "/episode/" in it || "/show/" in it },
             music = iframes.any { src -> MUSIC.any { it in src } || ("spotify.com" in src && listOf("/track/", "/album/", "/playlist/", "/artist/").any { it in src }) },
             video = iframes.any { src -> VIDEO.any { it in src } },
             words = WORD.findAll(text).count(),

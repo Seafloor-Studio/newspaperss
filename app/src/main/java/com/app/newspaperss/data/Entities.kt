@@ -141,6 +141,9 @@ enum class ArticleEnd(val reachedReader: Boolean) {
     }
 }
 
+/** Still to be read: waiting for an edition, or in one that hasn't gone out. Every other state is a done one. */
+val ArticleState.waiting: Boolean get() = this == ArticleState.NEW || this == ArticleState.IN_EDITION
+
 /** Whether a done article reached the reader. One from before endings were recorded did if it was delivered. */
 fun reachedReader(state: ArticleState, ending: ArticleEnd?): Boolean = ending?.reachedReader ?: (state == ArticleState.DELIVERED)
 
@@ -428,7 +431,7 @@ data class EditionMark(val editionId: Long, val state: ArticleState?, val ending
 fun finishOf(marks: List<EditionMark>, goneCounts: Boolean = true): EditionFinish? {
     val here = marks.filter { it.state != null }
     if (here.isEmpty() || (goneCounts && here.size < marks.size)) return null
-    if (here.any { it.state == ArticleState.NEW || it.state == ArticleState.IN_EDITION }) return null
+    if (here.any { it.state?.waiting == true }) return null
     return if (here.any { reachedReader(it.state!!, it.ending) }) EditionFinish.READ else EditionFinish.SKIPPED
 }
 

@@ -798,8 +798,9 @@ whose Kindle and KOReader answers ask for more on the same page).
   the page moves. Its row on the edition's page says what's left ("11 min left
   of 24 min", a half-filled dot and a line showing how far through). The place
   goes by the article, so it follows one that goes back into a later edition.
-  Back at the top, read to the end ("Next" followed), heard to the end or
-  otherwise done, it's forgotten: a done article opens at its top.
+  Back at the top, read to the end ("Next" followed) or heard to the end,
+  it's forgotten. An article marked done another way opens at its top and
+  shows no place, which comes back if the mark is undone.
   The headphones in the top bar (**Listen from here**) start Listen at the
   article on screen, from the paragraph at the top of the page (its beginning
   when it hasn't been scrolled), in the same view: the player comes

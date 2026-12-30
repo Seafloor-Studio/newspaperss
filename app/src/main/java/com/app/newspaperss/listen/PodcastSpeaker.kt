@@ -84,7 +84,7 @@ class PodcastSpeaker(
     override fun speak(id: String, text: String, language: String?, rate: Float, flush: Boolean): Boolean {
         val line = LineId.parse(id)
         if (line == null) {
-            // Not a line of an edition (Settings' sample, or a recording's heading): the phone's
+            // Not a line of an edition (Settings' sample, or what's said around a recording): the phone's
             // voice, the podcast stopped and no longer named as playing.
             stopAudio()
             _voice.value = null

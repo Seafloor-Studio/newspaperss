@@ -1,5 +1,6 @@
 package com.app.newspaperss.ui.sources
 
+import com.app.newspaperss.data.waiting
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -150,7 +151,7 @@ internal fun SelectionBar(
     modifier: Modifier = Modifier,
 ) {
     // Waiting, or in an unsent edition: either can be skipped.
-    val waiting = chosen.filter { it.state == ArticleState.NEW || it.state == ArticleState.IN_EDITION }.map { it.id }
+    val waiting = chosen.filter { it.state.waiting }.map { it.id }
     val starrable = chosen.filter { it.state != ArticleState.IN_EDITION }
     val takeOut = starrable.isNotEmpty() && starrable.all { it.starredAt != null }
     val toChange = starrable.filter { (it.starredAt != null) == takeOut }.map { it.id }

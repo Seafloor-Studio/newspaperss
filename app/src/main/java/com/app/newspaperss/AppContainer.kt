@@ -224,7 +224,6 @@ class AppContainer(
         },
     )
 
-    /** Reading editions aloud. Made on first use: the voice takes a moment to start. */
     private val listenProgress = StoredListenProgress(context)
 
     /** Where each article being read was left. */
@@ -346,6 +345,7 @@ class AppContainer(
             appScope.launch { player.state.map { it.playing }.distinctUntilChanged().collect { if (it) connectListening() } }
         }
     }
+    /** Reading editions aloud. Made on first use: the voice takes a moment to start. */
     val listen: ListenPlayer by listenMade
 
     private val _listenNow = MutableStateFlow<ListenState?>(null)
