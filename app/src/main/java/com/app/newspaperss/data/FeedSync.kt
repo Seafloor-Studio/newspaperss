@@ -195,12 +195,14 @@ class FeedSync(
         val skipped = if (source.markExpiredRead) emptySet() else fetched.map { it.second.guid }.chunked(500).flatMap { articles.skippedGuids(source.id, it) }.toSet()
         client.markRead(fetched.filter { (h, a) -> a.guid !in unreadHere && a.guid !in told && a.guid !in skipped && linksOf(h, a).any { it in delivered } }.map { it.first.id })
 
-        // A note that a delivery's own marking failed is over once nothing is left to tell tt-rss,
-        // the last hour's sends included: otherwise it stays until the next edition's marking works.
-        if (READ_NOTES.any { source.serverNote?.startsWith(it) == true } &&
-            articles.unreportedRead(source.id, limit = 1, skippedToo = source.markExpiredRead, since = now.minus(SENT_REPORTED_FOR), settled = now).isEmpty() &&
-            articles.toTellUnread(source.id, limit = 1, skipsRead = source.markExpiredRead).isEmpty()
-        ) db.sources().setServerNote(source.id, null)
+        // A note that a delivery's own marking failed is over once no sent article is left to tell
+        // tt-rss of, the last hour's included: otherwise it stays until the next edition's marking
+        // works. Not the notes about marking unread: an unsent edition's articles are the worker's
+        // alone. Only if it's still the note read above: a worker may have written another since.
+        val note = source.serverNote
+        if (note?.startsWith(SENT_NOT_READ) == true &&
+            articles.unreportedRead(source.id, limit = 1, skippedToo = source.markExpiredRead, since = now.minus(SENT_REPORTED_FOR), settled = now).isEmpty()
+        ) db.sources().clearServerNote(source.id, note)
     }
 
     private suspend fun syncTtrss(source: SourceEntity): Int? {
@@ -572,7 +574,6 @@ class FeedSync(
         const val SENT_NOT_READ = "Sent articles weren't marked read in tt-rss."
         const val UNSENT_NOT_UNREAD = "Articles from an edition that wasn't sent weren't marked unread in tt-rss."
         const val SKIPPED_NOT_UNREAD = "A skipped article wasn't marked unread in tt-rss."
-        private val READ_NOTES = listOf(SENT_NOT_READ, UNSENT_NOT_UNREAD, SKIPPED_NOT_UNREAD)
 
         const val SIGN_IN_AGAIN = "Sign in to tt-rss again: Settings › Where your feeds live."
 

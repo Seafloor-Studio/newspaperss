@@ -20,7 +20,8 @@ caught, and what got in the way. Newest first. Times are Pacific.
 
 ### A note that outlived its problem (cycle U18)
 - **Why:** from U15's review. When an edition's marking in tt-rss fails, its source says "Sent articles weren't marked read in tt-rss" and why. Since U15 a later sync marks them, but only the next edition's own marking cleared the note, so it could sit there for a day over articles already marked.
-- **Changed:** a sync that leaves nothing to tell tt-rss for the source (read or unread, the last hour's sends included) clears a note of that kind. Other notes (sign in again, a category gone) are untouched. The three sentences are constants now, shared by what writes them and what clears them.
+- **Changed:** a sync that leaves no sent article to tell tt-rss of for the source (the last hour's sends included) clears that note. Other notes are untouched. The sentences are constants now, shared by what writes them and what clears them.
+- **Review:** as first built it also cleared the two "weren't marked unread" notes. The sync never tells tt-rss about an edition marked as not sent, so that note would have gone while tt-rss still had its articles read. Now only the sent note, and only if it's still the note the sync started with. Left: the note also goes over sent articles no sync will mark (from an edition over a week old, or a feed that has left the account).
 
 ### Left out, then moved (cycle U17)
 - **Why:** from U11's review. A phone feed moved to tt-rss is paused and kept until its stars are delivered, and editions still take from it. That held for every moved feed, one left out before its move included. Its waiting articles go at the move, so the case was narrow: an article of its in an unsent edition, given back when that edition was made again or deleted, went into the next paper.

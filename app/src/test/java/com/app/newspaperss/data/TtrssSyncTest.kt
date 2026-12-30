@@ -1966,6 +1966,12 @@ class TtrssSyncTest {
         assertEquals(listOf(10L), server.markedRead)
         assertTrue(db.articles().allForSource(source.id).single { it.guid == "ttrss:10" }.reportedRead)
         assertNull("told now, so the note is over", db.sources().byId(source.id)!!.serverNote)
+
+        // A sync doesn't tell tt-rss about an unsent edition's articles, so that note isn't its to end.
+        val unsent = "${FeedSync.UNSENT_NOT_UNREAD} tt-rss couldn't be reached."
+        db.sources().setServerNote(source.id, unsent)
+        FeedSync(db, http, Clock.fixed(now.plus(Duration.ofHours(3)), ZoneOffset.UTC), Duration.ofDays(7), accounts).syncAll()
+        assertEquals(unsent, db.sources().byId(source.id)!!.serverNote)
     }
 
     /**
