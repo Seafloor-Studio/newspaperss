@@ -471,24 +471,6 @@ class PodcastWorkerTest {
         assertEquals(WorkInfo.State.BLOCKED, maker.state)
     }
 
-    /** What a phone that updated with a podcast still waiting has queued: it would loop all night. */
-    @Test
-    fun aRequestQueuedByAnOlderVersionLosesItsChargingConstraint() = runTest {
-        val work = WorkManager.getInstance(app)
-        val old = OneTimeWorkRequestBuilder<PodcastWorker>()
-            .setConstraints(Constraints.Builder().setRequiresCharging(true).setRequiresBatteryNotLow(true).build())
-            .build()
-        work.enqueueUniqueWork("podcast", ExistingWorkPolicy.APPEND_OR_REPLACE, old).result.get()
-        assertEquals("held for the charger", WorkInfo.State.ENQUEUED, work.getWorkInfoById(old.id).get()!!.state)
-
-        PodcastWorker.dropChargingConstraint(app)
-
-        assertFalse(work.getWorkInfoById(old.id).get()!!.constraints.requiresCharging())
-        // Free of the charger, the test WorkManager runs it at once, and it finishes on another
-        // thread: left running, it writes to a database tearDown has closed, failing the next test.
-        idleUntil { work.getWorkInfoById(old.id).get()!!.state.isFinished }
-    }
-
     /** Held at 80%, Android says "not charging": still plugged in, and the run goes on. */
     @Test
     fun aPhoneHoldingItsChargeStillMakesTheAudio() = runTest {

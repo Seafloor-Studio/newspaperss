@@ -27,7 +27,6 @@ open class NewspaperssApp : Application() {
         container.appScope.launch { container.settleFeedsFrom() }
         // WorkManager keeps work it was given, but not a batch stored just before the app died.
         container.appScope.launch { container.feedMoves.resumeIfPending() }
-        container.appScope.launch { runCatching { PodcastWorker.dropChargingConstraint(this@NewspaperssApp) } }
         container.notifier.createChannels()
         container.dismissFinished()
         SyncWorker.schedulePeriodic(this)

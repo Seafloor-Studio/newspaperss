@@ -383,10 +383,7 @@ class AppContainer(
     }
 
     /** What the podcast's making and playing did, shown in Settings › Listening while the podcast is debug-only. */
-    val podcastLog = PodcastLog(
-        File(context.filesDir, "podcast-logs"),
-        legacy = File(context.filesDir, "podcast-log.txt"),
-    )
+    val podcastLog = PodcastLog(File(context.filesDir, "podcast-logs"))
     private val podcastEngine = { voice: PodcastVoice -> kokoroEngine(kokoroInstall, voice) }
 
     /** The maker's, taking the thread count too, so [KokoroTrial] can try two against four. */

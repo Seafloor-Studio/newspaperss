@@ -95,9 +95,9 @@ class PodcastMaker(
                 it.join()
             }
             store.dropScratch()
-            // Best effort: without it, audio made before keys were noted is only made again.
+            // Best effort: without it, a made page whose key is missing is only made again.
             try {
-                noteKeys()
+                noteMissingKeys()
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
@@ -148,13 +148,13 @@ class PodcastMaker(
     }
 
     /**
-     * Notes the key of each page made before keys were, from its edition's book, so a later edition
-     * can reuse it. Only where its audio covers the page's lines as they're read today: audio from
+     * Notes the key of each made page that has none, from its edition's book, so a later edition
+     * can reuse it: one too large to read when its key was due ([takeMade]) is made in a run all the same. Only where its audio covers the page's lines as they're read today: audio from
      * a page read differently then isn't passed on. A page that can't be keyed is marked so, and
      * not tried again; one edition's book failing doesn't stop the rest.
      */
-    private suspend fun noteKeys() {
-        for ((editionId, pages) in store.unsaid()) {
+    private suspend fun noteMissingKeys() {
+        for ((editionId, pages) in store.unkeyed()) {
             try {
                 val voice = store.voice(editionId)
                 val book = voice?.let { ListenBook.open(editions, editionId) }

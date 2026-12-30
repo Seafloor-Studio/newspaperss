@@ -386,8 +386,8 @@ class PodcastStore(val dir: File) {
         return found
     }
 
-    /** Editions with pages made before keys were noted: [PodcastMaker] notes theirs from their books. */
-    fun unsaid(): Map<Long, List<Int>> = (dir.listFiles() ?: emptyArray()).mapNotNull { folder ->
+    /** Editions with made pages that have no key noted: [PodcastMaker] notes theirs from their books. */
+    fun unkeyed(): Map<Long, List<Int>> = (dir.listFiles() ?: emptyArray()).mapNotNull { folder ->
         val editionId = folder.name.toLongOrNull() ?: return@mapNotNull null
         val pages = (folder.listFiles() ?: emptyArray())
             .mapNotNull { it.name.takeIf { n -> n.endsWith(".$MADE") }?.removeSuffix(".$MADE")?.toIntOrNull() }
@@ -464,7 +464,7 @@ class PodcastStore(val dir: File) {
     }
 
     companion object {
-        /** A page made before keys were, whose key couldn't be found from its book: not tried again. */
+        /** A made page whose key couldn't be found from its book: not tried again. */
         const val NO_KEY = "-"
         private const val SEP = "-"
         private const val VOICE = "voice"
