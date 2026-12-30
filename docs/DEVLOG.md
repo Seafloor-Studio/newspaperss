@@ -21,6 +21,7 @@ caught, and what got in the way. Newest first. Times are Pacific.
 ### "Change what goes in your paper" (cycle U6)
 - **Why:** madCode's call: "Change Articles from in Settings" only made sense to someone who knew a setting had that name. And a feed outside the paper's category, opened from an old edition's article, had an ordinary page with settings that reached nothing.
 - **Changed:** the link reads **Change what goes in your paper** and opens the same setting. Such a feed's page says "Not in your paper · outside the category your paper comes from", has that link, and shows no settings row (so no Leave out). The list on Not in your paper is as it was: its rows don't open.
+- **Review:** the page went by the feed's flag from the last listing, so after changing the category it still said "outside" until the next check, for as long as tt-rss couldn't be reached. It now counts only while a category is chosen and the feeds are listed for it. A feed both left out and outside the category says to bring it back, then change what goes in the paper. Left: the setting the link opens is still labelled "Articles from".
 
 ### A failed build is "Couldn't be made"; a promise the app keeps (cycle U5)
 - **Why:** two of madCode's calls from the screen audit. Onboarding promised one kind of notification, "Nothing else, ever", while timed runs also notify when there's no new edition or one couldn't be made or sent. And "Not sent" named both a build that failed and an edition made and let go unsent.
