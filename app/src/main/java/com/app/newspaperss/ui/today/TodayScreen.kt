@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -272,6 +273,7 @@ fun Masthead(date: LocalDate, modifier: Modifier = Modifier) {
 }
 
 internal const val BUILD_STATUS = "buildStatus"
+internal const val BUILD_PANEL = "buildPanel"
 
 private fun isRunning(build: BuildState) =
     build == BuildState.Syncing || build == BuildState.WaitingForNetwork || build is BuildState.Retrying || build is BuildState.Fetching
@@ -303,23 +305,28 @@ private fun BuildPanel(build: BuildState, announcer: BuildAnnouncer, make: MakeB
     // Announced only once a build has run while this screen was up: a failure WorkManager still
     // remembers from earlier would otherwise be read out every time Today opens.
     announcer.update(build)
-    Column(Modifier.fillMaxWidth().padding(vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    val status = when (build) {
+        BuildState.Syncing -> "Checking your sources for new articles…"
+        BuildState.WaitingForNetwork -> "Waiting for an internet connection…"
+        is BuildState.Retrying -> "Couldn't read your sources. Trying again at ${timeOf(build.atMillis, zone)}."
+        is BuildState.Fetching -> "Making your edition"
+        // A finished state once there's been an edition, rather than an empty one.
+        BuildState.NothingNew -> if (hadOne) "Nothing new since your last edition. Check back later." else "Nothing new to read yet. Add sources, or check back later."
+        is BuildState.Failed -> build.reason
+        BuildState.Idle -> if (announcer.finished) "Your edition is ready." else ""
+    }
+    // With nothing to say and no button, the panel takes no room: above a sent edition's card it
+    // would be a blank band two lines tall.
+    val quiet = status.isEmpty() && !running && make != MakeButton.PRIMARY && make != MakeButton.RETRY
+    Column(Modifier.fillMaxWidth().testTag(BUILD_PANEL).padding(vertical = if (quiet) 0.dp else 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         // One status line, always composed, whose text changes: TalkBack announces a change to a
         // live region, not one appearing. Stepped text rather than a spinner, which smears on e-ink.
         Text(
-            when (build) {
-                BuildState.Syncing -> "Checking your sources for new articles…"
-                BuildState.WaitingForNetwork -> "Waiting for an internet connection…"
-                is BuildState.Retrying -> "Couldn't read your sources. Trying again at ${timeOf(build.atMillis, zone)}."
-                is BuildState.Fetching -> "Making your edition"
-                // A finished state once there's been an edition, rather than an empty one.
-                BuildState.NothingNew -> if (hadOne) "Nothing new since your last edition. Check back later." else "Nothing new to read yet. Add sources, or check back later."
-                is BuildState.Failed -> build.reason
-                BuildState.Idle -> if (announcer.finished) "Your edition is ready." else ""
-            },
+            status,
             textAlign = TextAlign.Center,
             style = MaterialTheme.typography.bodyMedium,
-            modifier = Modifier.padding(top = 8.dp).testTag(BUILD_STATUS).semantics { if (announcer.sawRunning) liveRegion = LiveRegionMode.Polite },
+            modifier = (if (quiet) Modifier.height(0.dp) else Modifier.padding(top = 8.dp))
+                .testTag(BUILD_STATUS).semantics { if (announcer.sawRunning) liveRegion = LiveRegionMode.Polite },
         )
         // Outside the live region, or TalkBack would read every count. Kept while syncing too, so
         // the page doesn't shift by a line (an extra refresh on e-ink) when fetching starts.

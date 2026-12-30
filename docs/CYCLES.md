@@ -3,6 +3,12 @@
 For the next cycle: what each one should do differently. What was built is in
 [DEVLOG.md](DEVLOG.md). Newest first; the last ten or so.
 
+### Cycle U7 (30 Dec) — build: Today's blank band
+
+See [DEVLOG.md](DEVLOG.md).
+- **An empty `Text` has empty bounds whatever its height:** `boundsInRoot.height` was 0 with and without the fix, and the test passed both ways. Measure `size.height`, or where the thing below it sits.
+- **The falsification caught it.** A new test that stays green with the fix removed is the test's fault until shown otherwise: print what it measures in both states.
+
 ### Cycle U6 (30 Dec) — build: "Change what goes in your paper"
 
 See [DEVLOG.md](DEVLOG.md).

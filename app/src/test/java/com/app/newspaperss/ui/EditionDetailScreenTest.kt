@@ -68,6 +68,7 @@ import com.app.newspaperss.ui.edition.KINDLE_NOTE
 import com.app.newspaperss.ui.edition.MARK_NOT_SENT
 import com.app.newspaperss.ui.edition.MARK_SENT_WAITING
 import com.app.newspaperss.ui.sources.HELD_NOTICE
+import com.app.newspaperss.ui.today.BUILD_PANEL
 import com.app.newspaperss.ui.today.BUILD_STATUS
 import com.app.newspaperss.ui.today.BuildState
 import com.app.newspaperss.ui.today.TodayScreen
@@ -628,6 +629,32 @@ class EditionDetailScreenTest {
 
     private fun work(state: WorkInfo.State, progress: androidx.work.Data = androidx.work.Data.EMPTY, output: androidx.work.Data = androidx.work.Data.EMPTY) =
         WorkInfo(UUID.randomUUID(), state, emptySet(), outputData = output, progress = progress)
+
+    /**
+     * Above a sent edition's card the build status has nothing to say, and takes no room: it was a
+     * blank band between the date and the card. It's still there for TalkBack, and opens when it speaks.
+     */
+    @Test
+    fun aSilentBuildStatusLeavesNoGapAboveTheCard() {
+        edition(EditionStatus.DELIVERED, listOf("A story"))
+        val work = MutableStateFlow<WorkInfo?>(null)
+        val vm = viewModels.add(TodayViewModel(repo, work) {})
+        compose.setContent { TodayScreen(vm, onOpenEdition = {}) }
+        compose.idleUntil { compose.onAllNodes(hasText("Tuesday Morning Edition")).fetchSemanticsNodes().isNotEmpty() }
+        fun card() = compose.onNodeWithText("Tuesday Morning Edition").fetchSemanticsNode().boundsInRoot.top
+        fun status() = compose.onNodeWithTag(BUILD_STATUS).fetchSemanticsNode()
+        val closed = card()
+        // Sizes, not bounds: an empty line has no width, so its bounds are empty whatever its height.
+        // The panel around it too, which has padding of its own when it speaks.
+        assertEquals(0, status().size.height)
+        assertEquals(0, compose.onNodeWithTag(BUILD_PANEL).fetchSemanticsNode().size.height)
+
+        work.value = work(WorkInfo.State.ENQUEUED)
+        compose.idleUntil { vm.state.value.build == BuildState.Syncing }
+        compose.waitForIdle()
+        assertTrue("the status has its line while it speaks", status().size.height > 0)
+        assertTrue(card() > closed)
+    }
 
     @Test
     fun talkBackHearsTheBuildGoFromCheckingToItsResultButNotEveryCount() {
