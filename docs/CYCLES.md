@@ -3,6 +3,13 @@
 For the next cycle: what each one should do differently. What was built is in
 [DEVLOG.md](DEVLOG.md). Newest first; the last ten or so.
 
+### Cycle U31 (30 Dec) — build: the sentence the list missed
+
+See [DEVLOG.md](DEVLOG.md).
+
+- **Break a "when" condition both ways.** Leaving the sentence out failed one test; making it for every edition failed two others in `PodcastMakerTest`, which is what shows the condition itself is covered.
+- **An item named "built twice" may only need its drift fixed.** Merging the speaker and the list would have been a rewrite of both; the sentence's name and a test did what the reader needed.
+
 ### Cycle U30 (30 Dec) — build: one category picker
 
 See [DEVLOG.md](DEVLOG.md).
