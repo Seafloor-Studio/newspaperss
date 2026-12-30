@@ -588,6 +588,19 @@ class EditionBuilderTest {
         assertEquals(ArticleState.NEW, db.articles().byId(idOf("ttrss:essays"))!!.state)
     }
 
+    /** A phone feed moved to tt-rss is paused but still in the paper: what an edition gives back to it waits. */
+    @Test
+    fun anEditionLetGoKeepsWhatBelongsToAFeedMovedToTtrss() = runTest {
+        val a = source("a", "a1")
+        val moved = EditionRepository(db, tmp.root, clock, retiring = { setOf(a) })
+        val built = builder.build(EditionSettings()) as BuildResult.Built
+        db.sources().setPaused(a, true)
+
+        assertTrue(moved.delete(built.editionId))
+
+        assertEquals(ArticleState.NEW, db.articles().byId(idOf("a1"))!!.state)
+    }
+
     @Test
     fun pausedSourcesAreLeftOut() = runTest {
         val id = source("a", "a1")
