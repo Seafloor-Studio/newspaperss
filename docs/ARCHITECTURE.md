@@ -282,7 +282,8 @@ flowchart LR
 ```
 
 The `Speaker` the player holds is a chain, each handing on what isn't its
-own (debug builds; a release build has only the last):
+own (the first two in debug builds only; a release build starts at
+`PodcastSpeaker`):
 
 ```mermaid
 flowchart LR
@@ -329,12 +330,13 @@ flowchart LR
   where `Readings` finds one: the voice reads the heading and says what's
   coming, and the recording plays the rest. What it says itself (headings,
   "Now its recorded reading…") goes to **`ClipSpeaker`**, which plays the
-  natural voice's clip of that sentence when `PodcastMaker` has made one
+  natural voice's clip of that sentence when that voice is in use and
+  `PodcastMaker` has made one
   (`Readings.spokenAround` lists them) and else hands it on.
 - **`ReadingPlaces`** (`app/ui/edition/`) keeps where each article being
   read was left, by article id. The article view writes it as the reader
   scrolls, and `followTheVoice` (run by `AppContainer` beside the player)
-  writes it as each line starts, so reading and listening carry on from
+  moves it onward as each line starts, so reading and listening carry on from
   the same place.
 - **`Podcasts`** is how the rest of the app reaches podcasts. It shows
   the edition page which articles are made, followed through

@@ -22,6 +22,7 @@ caught, and what got in the way. Newest first. Times are Pacific.
 - **Asked:** "Let's keep going until the architecture audit is done." The hourly task is back on, stopping when every item in that section is ticked or marked as your call.
 - **Why:** from the architecture audit. Three functions marked an edition as sent, two of them the same, behind two flags that only tests set apart.
 - **Changed:** `markSent` is what the reader's send calls, `markDelivered` what the app's own folder copy calls. Undoing a mark tap checks for a running build inside its transaction, as the tap does. Nothing a reader sees changes. ARCHITECTURE.md now describes the chain of speakers, reading places and what a send acts on.
+- **Review:** no production path changed, and no test now passes for the wrong reason. One slip in the new ARCHITECTURE.md text fixed (a release build has the natural voice's speaker too).
 - **Checked and left:** Listen's lookup per sentence, and the test-only leftovers. The reasons are in BACKLOG.md's Done list.
 
 ### The run of 30 Dec, closed (cycles U1 to U32)
