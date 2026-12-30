@@ -1,6 +1,5 @@
 package com.app.newspaperss.listen
 
-import com.app.newspaperss.settings.ListenVoice
 import com.app.newspaperss.settings.SettingsStore
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -58,7 +57,7 @@ class Podcasts(
     /** [editionId]'s podcast, with [articles] articles; null while Kokoro isn't in use. */
     fun observe(editionId: Long, articles: Int): Flow<PodcastProgress?> = combine(store.changes, store.making, settings.settings) { _, making, s ->
         val pace = s.podcastPace
-        if (s.listenVoice != ListenVoice.PODCAST || pace == null || !install.complete) return@combine null
+        if (pace == null || !install.inUse(s)) return@combine null
         PodcastProgress(
             asked = store.voice(editionId) != null,
             made = (0 until articles).map { store.made(editionId, it) || store.leftToRecording(editionId, it) },
@@ -80,7 +79,7 @@ class Podcasts(
      */
     suspend fun request(editionId: Long) {
         val s = settings.current()
-        if (s.listenVoice != ListenVoice.PODCAST || !withContext(Dispatchers.IO) { install.complete }) return
+        if (!withContext(Dispatchers.IO) { install.inUse(s) }) return
         withContext(Dispatchers.IO) {
             store.want(editionId, s.podcastVoice)
             wantChosen(editionId)
@@ -144,7 +143,7 @@ class Podcasts(
         if (wanted) startIfWaiting(editionId)
     }
 
-    private suspend fun inUse() = settings.current().listenVoice == ListenVoice.PODCAST && install.complete
+    private suspend fun inUse() = install.inUse(settings.current())
 
     /** Wants each page of [editionId] left to its recording that the reader has the voice read instead: true if any was. */
     private fun wantChosen(editionId: Long): Boolean =
