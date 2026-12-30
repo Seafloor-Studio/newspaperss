@@ -60,4 +60,14 @@ class PageTitleTest {
         assertEquals(PageExtractor.extract(html, "https://review.example.com/road").title, facts.title)
         assertTrue(facts.words.toString(), facts.words >= 300)
     }
+
+    /** Part of the author's name ends a title often enough ("| Doe"); a letter or two that happens to be in it doesn't. */
+    @Test
+    fun aShortEndingThatHappensToBeInTheAuthorsNameIsKept() {
+        assertEquals("Plan A - B", PageExtractor.cleanTitle("Plan A - B", author = "Bob Smith"))
+        assertEquals("Rust — Go", PageExtractor.cleanTitle("Rust — Go", author = "Diego Ruiz"))
+        assertEquals("Deer Hunting – Doe", PageExtractor.cleanTitle("Deer Hunting – Doe", author = "John Doe"))
+        assertEquals("The Long Road Home", PageExtractor.cleanTitle("The Long Road Home | Smith", author = "Bob Smith"))
+        assertEquals("The Long Road Home", PageExtractor.cleanTitle("The Long Road Home | Bob Smith", author = "Bob Smith"))
+    }
 }

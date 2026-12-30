@@ -19,8 +19,9 @@ caught, and what got in the way. Newest first. Times are Pacific.
 ## Wed 30 Dec
 
 ### A saved link's title (cycle U16)
-- **Why:** from the architecture audit. A link saved without a title gets the page's, looked up in the background. That lookup read the page twice, once for its length and once for its title, and the title reading didn't know the author, so "The Long Road Home | Jane Doe" kept an ending the edition cuts when the page names its author only in its byline or JSON-LD.
+- **Why:** from the architecture audit. A link saved without a title gets the page's, looked up in the background. That lookup read the page twice, once for its length and once for its title, and the title reading didn't know the author, so "The Long Road Home | Jane Doe" kept its ending when the page names its author only in its byline or JSON-LD. The edition prints the stored title, so it printed the ending too.
 - **Changed:** `PageFacts.of` in `:core` reads the page once, as an edition does, for both. The row's title is the edition's. If that reading fails, the page's own `<title>` is still taken, as before. `PageWords` is gone.
+- **Review:** with the author known, the cut reaches more titles, and it cut any last part whose letters sit inside the author's name: "Plan A - B" by Bob Smith lost its "B". An ending of three letters or fewer now has to be the whole name to go. Left: a one-word author such as "Editor" still cuts "… - Which Editor", and a publisher named only in JSON-LD now counts as the site's name, both as an edition already did for a link with no stored title. Rows already titled keep their ending.
 
 ### Sent, and never reported to tt-rss (cycle U15)
 - **Why:** from the architecture audit. A sent edition's tt-rss articles are marked read there by the edition's own worker, two minutes after delivery, four tries. If it gave up, or the edition was deleted before it ran, nothing else reported them: the sync left sent articles to the worker for good, and only met them again if they were still among a feed's five newest unread.

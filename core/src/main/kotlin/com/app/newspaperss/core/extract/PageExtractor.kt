@@ -284,7 +284,8 @@ internal object PageExtractor {
         val authorKey = key(author)
         val matches = (site.isNotEmpty() && (site in suffix || suffix in site)) ||
             hostWords.any { it in suffix } ||
-            (authorKey.length > 3 && (authorKey in suffix || suffix in authorKey))
+            // A short ending inside the author's name is chance: "Plan A - B" by Bob Smith.
+            (authorKey.length > 3 && (authorKey in suffix || (suffix.length > 3 && suffix in authorKey)))
         return if (matches) t.substring(0, last.range.first).trim() else t
     }
 
