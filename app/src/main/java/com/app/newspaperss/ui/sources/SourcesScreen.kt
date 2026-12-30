@@ -594,11 +594,7 @@ internal fun feedNote(feed: FeedChoice, now: Instant, listedAt: Instant? = null)
         // Not when tt-rss can't fetch it or hasn't yet: that line says why already. With no post
         // seen, from when the app started watching: tt-rss may have deleted the last one.
         (p?.newestPostAt ?: p?.watchedSince)?.takeIf { p?.serverError == null && p?.awaitingFirstFetch != true }?.let { quietLine(it, now) },
-        when (p?.chosenMode) {
-            ContentMode.FEED -> "Feed's text"
-            ContentMode.PAGE -> "Full page"
-            else -> null
-        },
+        chosenModeLabel(p?.chosenMode),
         p?.maxArticles?.let { "At most $it" },
         "Skips posts with nothing free".takeIf { p?.skipPaidPosts == true },
     ).joinToString(" · ").ifEmpty { null }
@@ -666,6 +662,13 @@ internal fun ContentModeDialog(current: ContentMode, onChoose: (ContentMode) -> 
         confirmButton = {},
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )
+}
+
+/** The reader's own choice of article text in two words, for a line about a source; null on Automatic. */
+internal fun chosenModeLabel(mode: ContentMode?): String? = when (mode) {
+    ContentMode.FEED -> "Feed's text"
+    ContentMode.PAGE -> "Full page"
+    ContentMode.AUTO, null -> null
 }
 
 private val CONTENT_MODE_CHOICES = listOf(

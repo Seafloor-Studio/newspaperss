@@ -423,8 +423,7 @@ internal fun settingsSummary(offered: SiteSettings, publication: PublicationEnti
     }
     val text = when {
         !offered.mode -> null
-        publication?.chosenMode == ContentMode.FEED -> "Feed's text (your choice)"
-        publication?.chosenMode == ContentMode.PAGE -> "Full page (your choice)"
+        chosenModeLabel(publication?.chosenMode) != null -> "${chosenModeLabel(publication?.chosenMode)} (your choice)"
         textFound(publication).let { it == TextFound.SUMMARIES || it == TextFound.BLOCKED } -> "Summaries only"
         else -> null
     }
@@ -631,16 +630,13 @@ internal fun ArticleCap(own: Int?, default: Int, onStep: (Int) -> Unit, onFollow
 }
 
 /** The article-text setting in a few words, for its row: the reader's choice, or what Automatic has found. */
-private fun modeLine(publication: PublicationEntity?) = when (publication?.chosenMode) {
-    ContentMode.FEED -> "Feed's text"
-    ContentMode.PAGE -> "Full page"
-    else -> when (textFound(publication)) {
+private fun modeLine(publication: PublicationEntity?) = chosenModeLabel(publication?.chosenMode)
+    ?: when (textFound(publication)) {
         TextFound.CHECKING -> "Automatic · still checking"
         TextFound.FULL -> "Automatic · full articles"
         TextFound.SUMMARIES -> "Automatic · summaries only"
         TextFound.BLOCKED -> "Automatic · summaries only: the site blocks fetching the full page"
     }
-}
 
 /** Null until a failure has lasted past the day it started: one bad sync isn't worth a second line. */
 internal fun failingLine(since: Instant?, locale: Locale, now: Instant = Instant.now(), zone: ZoneId = ZoneId.systemDefault()): String? {
