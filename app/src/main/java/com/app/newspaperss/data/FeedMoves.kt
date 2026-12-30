@@ -267,8 +267,11 @@ class FeedMoves(
         if (s.finished && s.failed.isEmpty()) write(p, s.copy(total = 0, moved = 0))
     }
 
-    /** Moved phone feeds that editions still take from, though they're paused. */
-    suspend fun retiringIds(): Set<Long> = current().retiring.keys
+    /**
+     * Moved phone feeds that editions still take from, though they're paused. Not one left out of
+     * the paper before its move: it is kept for its stars, and is as left out as it was.
+     */
+    suspend fun retiringIds(): Set<Long> = current().retiring.filterValues { wasPaused -> !wasPaused }.keys
 
     /** Changes the state, unless the batch has been replaced or stopped ([restore]) meanwhile. */
     private suspend fun edit(batch: String, change: suspend (State) -> State) = store.edit { p ->
