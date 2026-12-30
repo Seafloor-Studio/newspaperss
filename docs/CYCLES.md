@@ -3,6 +3,10 @@
 For the next cycle: what each one should do differently. What was built is in
 [DEVLOG.md](DEVLOG.md). Newest first; the last ten or so.
 
+### Cycle U13 (30 Dec) — build: one list of podcast-player sites
+
+See [DEVLOG.md](DEVLOG.md). `:core` only, so its tests take a minute, not twelve.
+- **To falsify a merged table, check out the old file from `origin/main`** rather than editing the new one back by hand.
 ### Cycle U12 (30 Dec) — build: DESIGN's four contradictions
 
 See [DEVLOG.md](DEVLOG.md). Docs only, on a `claude/docs-` branch in a worktree, while U11's pull request waited.

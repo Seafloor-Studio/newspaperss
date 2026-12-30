@@ -46,7 +46,6 @@ Worth doing first: a reader could meet these.
 - [ ] **A sent tt-rss article that tt-rss never heard was read has nobody to report it.** `unreportedRead` leaves `SENT` articles to their edition's worker, which is gone if the edition is deleted in its first two minutes, if the worker gives up after four tries, or if the mark was tapped on a source's page (`SourceRepository.toggleDone` doesn't tell tt-rss as `EditionRepository.toggle` does). Only the next sync's newest five per feed catch it. Fix: `unreportedRead` also takes `SENT` articles with no delivered edition still waiting to report.
 - [ ] **A clip being made when the process ends is never made** (debug builds): its marker is only removed in a `finally`, where a line's marker is judged by how the process ended and needs two crashes. One memory kill leaves that heading in the phone's voice. Give clips the lines' rule.
 - [ ] **"It frees N MB" counts audio another edition still links to** (`PodcastStore.bytes(editionId)`); the all-editions total already counts each file once.
-- [ ] **Two lists of podcast-player hosts have drifted** (`HtmlCleaner.PLAYERS`, `EpisodeDetector.PLAYERS`): a Spreaker or Pinecast player counts as an episode embed and is then dropped from the article with no "Listen on" line. One table both read.
 - [x] **A site brought back from its own page is fetched at once** (cycle U2, with Leave out).
 - [ ] **"What the next build takes" is spelled in five places** (the starred count no longer leaves out a moved or left-out feed's stars, cycle U2). Was: **Today's "N starred articles are waiting" leaves out stars in a moved feed** the build will take (`observeStarredWaiting` needs `paused = 0`; the builder also takes the retiring feeds). "What the next build takes" is spelled in five places; one SQL fragment.
 - [ ] **A saved link's title can keep a "| Author" ending an edition would cut:** `PageTitle.of` parses the page a second time and passes no author or publisher name to the cleaner. One function returning title and words from one `extract`.
@@ -603,6 +602,7 @@ A first step, if wanted: move `:core` to Kotlin Multiplatform, which also keeps 
 
 ## Done
 
+- [x] **One list of podcast-player sites** *(U13)*: a Spreaker, Pinecast, Player FM or Spotify for Creators player leaves its "Listen on" link in the article, where it was dropped with nothing.
 - [x] **DESIGN's four contradictions** *(U12)*: Sources folding, what sending marks, how many editions keep their downloads, and the tt-rss settings the Where your feeds live page lists.
 - [x] **An unsent edition let go expires what belongs to a source or feed left out since** *(U11)*, stars excepted: it no longer comes back to wait under a left-out source.
 - [x] **The "ready" notification's Send goes the way set when it's tapped** *(U10)*: shared or emailed, it opens through `SendEditionActivity`, which reads the settings then. And **a stuck phone voice points to Settings › Listening**, where the phone's voice is.
