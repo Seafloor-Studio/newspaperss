@@ -629,6 +629,29 @@ class EditionDetailScreenTest {
     private fun work(state: WorkInfo.State, progress: androidx.work.Data = androidx.work.Data.EMPTY, output: androidx.work.Data = androidx.work.Data.EMPTY) =
         WorkInfo(UUID.randomUUID(), state, emptySet(), outputData = output, progress = progress)
 
+    /**
+     * Above a sent edition's card the build status has nothing to say, and takes no room: it was a
+     * blank band between the date and the card. It's still there for TalkBack, and opens when it speaks.
+     */
+    @Test
+    fun aSilentBuildStatusLeavesNoGapAboveTheCard() {
+        edition(EditionStatus.DELIVERED, listOf("A story"))
+        val work = MutableStateFlow<WorkInfo?>(null)
+        val vm = viewModels.add(TodayViewModel(repo, work) {})
+        compose.setContent { TodayScreen(vm, onOpenEdition = {}) }
+        compose.idleUntil { compose.onAllNodes(hasText("Tuesday Morning Edition")).fetchSemanticsNodes().isNotEmpty() }
+        fun card() = compose.onNodeWithText("Tuesday Morning Edition").fetchSemanticsNode().boundsInRoot.top
+        fun status() = compose.onNodeWithTag(BUILD_STATUS).fetchSemanticsNode()
+        val closed = card()
+        assertEquals(0f, status().boundsInRoot.height)
+
+        work.value = work(WorkInfo.State.ENQUEUED)
+        compose.idleUntil { vm.state.value.build == BuildState.Syncing }
+        compose.waitForIdle()
+        assertTrue("the status has its line while it speaks", status().boundsInRoot.height > 0f)
+        assertTrue(card() > closed)
+    }
+
     @Test
     fun talkBackHearsTheBuildGoFromCheckingToItsResultButNotEveryCount() {
         // A new reader's first build: the "make your first edition" prompt goes away as it starts.
