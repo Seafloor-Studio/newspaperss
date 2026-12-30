@@ -606,16 +606,16 @@ class TtrssRepository(
     suspend fun syncArticleRead(articleId: Long): Boolean {
         val article = db.articles().byId(articleId) ?: return true
         return when (article.state) {
-            ArticleState.DELIVERED -> update(db.articles().ttrssSentWithLink(articleId).filter { !it.reportedRead }, read = true, "Sent articles weren't marked read in tt-rss.") { markRead(it) }
+            ArticleState.DELIVERED -> update(db.articles().ttrssSentWithLink(articleId).filter { !it.reportedRead }, read = true, FeedSync.SENT_NOT_READ) { markRead(it) }
             ArticleState.NEW, ArticleState.IN_EDITION -> update(
                 listOfNotNull(db.articles().ttrssArticle(articleId)?.takeIf { it.reportedRead || it.tellUnread }),
                 read = false,
-                "Articles from an edition that wasn't sent weren't marked unread in tt-rss.",
+                FeedSync.UNSENT_NOT_UNREAD,
             ) { markUnread(it) }
             ArticleState.SKIPPED -> update(
                 listOfNotNull(db.articles().ttrssArticle(articleId)?.takeIf { it.tellUnread && it.reportedRead && db.sources().byId(it.sourceId)?.markExpiredRead == false }),
                 read = false,
-                "A skipped article wasn't marked unread in tt-rss.",
+                FeedSync.SKIPPED_NOT_UNREAD,
             ) { markUnread(it) }
             else -> true
         }
@@ -626,11 +626,11 @@ class TtrssRepository(
      * way that may pass (the server unreachable), after noting the problem on the source.
      */
     suspend fun markRead(editionId: Long): Boolean =
-        update(db.articles().ttrssInEdition(editionId), read = true, "Sent articles weren't marked read in tt-rss.") { markRead(it) }
+        update(db.articles().ttrssInEdition(editionId), read = true, FeedSync.SENT_NOT_READ) { markRead(it) }
 
     /** Marks the tt-rss articles of an edition marked as not sent unread again, like [markRead]. */
     suspend fun markUnread(editionId: Long): Boolean =
-        update(db.articles().ttrssUnsentInEdition(editionId), read = false, "Articles from an edition that wasn't sent weren't marked unread in tt-rss.") { markUnread(it) }
+        update(db.articles().ttrssUnsentInEdition(editionId), read = false, FeedSync.UNSENT_NOT_UNREAD) { markUnread(it) }
 
     private suspend fun update(articles: List<ArticleEntity>, read: Boolean, failed: String, call: suspend TtrssClient.(List<Long>) -> Unit): Boolean {
         if (articles.isEmpty()) return true
