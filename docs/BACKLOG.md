@@ -596,6 +596,7 @@ A first step, if wanted: move `:core` to Kotlin Multiplatform, which also keeps 
 
 ## Done
 
+- [x] **DESIGN's four contradictions are fixed** *(U12, #545; ticked late)*.
 - [x] **A sent edition deleted before tt-rss was told still gets its articles marked read** *(U20)*.
 - [x] **The source page's code for a tt-rss account's own page and for the reading list is gone** *(U19)*: nothing opened either.
 - [x] **A source's "weren't marked read in tt-rss" note ends once a sync has told tt-rss** *(U18)*.
