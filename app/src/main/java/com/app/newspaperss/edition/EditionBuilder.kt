@@ -23,6 +23,7 @@ import com.app.newspaperss.core.plural
 import com.app.newspaperss.data.AppDatabase
 import com.app.newspaperss.data.ArticleEntity
 import com.app.newspaperss.data.ArticleState
+import com.app.newspaperss.data.Released
 import com.app.newspaperss.data.RowLimits
 import com.app.newspaperss.data.EditionArticleEntity
 import com.app.newspaperss.data.EditionEntity
@@ -175,7 +176,7 @@ class EditionBuilder(
             // Only editions that used their articles up, sent or finished on the phone: one let
             // go with articles still waiting gives them back, and mustn't move its sources' turns
             // along either.
-            rotation = db.editions().countUsedUp(listOf(READ_NOTE, SKIPPED_NOTE)) +
+            rotation = db.editions().countUsedUp() +
                 db.editions().withStatus(EditionStatus.READY).count { finishOf(db.editions().readyMarks(it.id)) != null },
             random = random,
         )
@@ -334,7 +335,12 @@ class EditionBuilder(
         val finish = finishOf(marks, goneCounts = false)
         db.articles().release(id)
         db.articles().expireReleasedFromLeftOut(id, moving)
-        editions.update(edition.copy(status = EditionStatus.FAILED, error = releaseNote(finish)))
+        val released = when (finish) {
+            EditionFinish.READ -> Released.READ
+            EditionFinish.SKIPPED -> Released.SKIPPED
+            null -> Released.GAVE_BACK
+        }
+        editions.update(edition.copy(status = EditionStatus.FAILED, error = releaseNote(released), released = released))
         return true
     }
 
@@ -418,41 +424,33 @@ class EditionBuilder(
         private const val TAG = "EditionBuilder"
         // From the app's side: a reader who sent it some other way and didn't say so gets this too.
         const val NOT_SENT = "This one wasn't marked as sent, so its articles went back for your next edition."
-        /** NOT_SENT as editions released before its wording changed still have it. */
-        const val OLD_NOT_SENT = "Not sent; its articles went back for the next edition."
-
         /** In NOT_SENT's place for one that had finished on the phone: nothing was left to go back. */
         const val READ_NOTE = "Everything in this one was read or skipped, so nothing went back for your next edition."
         /** And for one none of whose articles reached the reader. */
         const val SKIPPED_NOTE = "Everything in this one was skipped, so nothing went back for your next edition."
 
-        /** NOT_SENT in either wording: the note of one let go with articles to give back. */
-        val NOT_SENT_NOTES = listOf(NOT_SENT, OLD_NOT_SENT)
-
         /** Shown in NOT_SENT's place, never stored, once the articles that went back have all been read or skipped. */
         const val DONE_SINCE_NOTE = "Its articles went back for a later edition, and have all been read or skipped since."
 
-        private fun releaseNote(finish: EditionFinish?) = when (finish) {
-            EditionFinish.READ -> READ_NOTE
-            EditionFinish.SKIPPED -> SKIPPED_NOTE
-            null -> NOT_SENT
+        /** What a released edition's page says of it, kept in its `error`. */
+        private fun releaseNote(released: Released) = when (released) {
+            Released.READ -> READ_NOTE
+            Released.SKIPPED -> SKIPPED_NOTE
+            Released.GAVE_BACK -> NOT_SENT
         }
 
-        /** How an edition let go for a newer one had finished, as its note says; null for one let go with articles to give back. */
-        fun finishedWhenReleased(edition: EditionEntity): EditionFinish? = when (edition.error.takeIf { edition.status == EditionStatus.FAILED }) {
-            READ_NOTE -> EditionFinish.READ
-            SKIPPED_NOTE -> EditionFinish.SKIPPED
-            else -> null
+        /** How an edition let go for a newer one had finished; null for one let go with articles to give back. */
+        fun finishedWhenReleased(edition: EditionEntity): EditionFinish? = when (edition.released.takeIf { edition.status == EditionStatus.FAILED }) {
+            Released.READ -> EditionFinish.READ
+            Released.SKIPPED -> EditionFinish.SKIPPED
+            Released.GAVE_BACK, null -> null
         }
-
-        /** The note of an edition let go unsent when a newer one was made, in any wording. */
-        fun releasedNote(error: String?) = error == NOT_SENT || error == OLD_NOT_SENT || error == READ_NOTE || error == SKIPPED_NOTE
 
         /**
          * Released as not sent when a newer edition was made: its articles went back, but its
          * book stays while it's among the newest, to listen to, keep or say it went out another way.
          */
-        fun released(edition: EditionEntity) = edition.status == EditionStatus.FAILED && releasedNote(edition.error)
+        fun released(edition: EditionEntity) = edition.status == EditionStatus.FAILED && edition.released != null
         const val INTERRUPTED = "Interrupted; its articles will be in the next edition."
         const val STOPPED = "Stopped before it was finished; its articles will be in the next edition."
         const val UNEXPECTED = "Something went wrong making this edition. Your articles are safe and will be in the next one."

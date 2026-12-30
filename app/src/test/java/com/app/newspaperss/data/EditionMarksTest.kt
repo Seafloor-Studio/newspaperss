@@ -127,7 +127,7 @@ class EditionMarksTest {
     fun aTapIsNotUndoneOnceItsEditionWasLetGo() = runBlocking {
         val id = edition("only")
         val tap = tap(id, "only")
-        db.editions().update(db.editions().byId(id)!!.copy(status = EditionStatus.FAILED, error = EditionBuilder.READ_NOTE))
+        db.editions().update(db.editions().byId(id)!!.copy(status = EditionStatus.FAILED, error = EditionBuilder.READ_NOTE, released = com.app.newspaperss.data.releasedBy(EditionBuilder.READ_NOTE)))
         val left = article("only")
 
         assertEquals(SourceRepository.Toggled.UNCHANGED, repo.undoMark(id, tap))

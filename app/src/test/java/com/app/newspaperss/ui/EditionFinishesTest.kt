@@ -90,7 +90,7 @@ class EditionFinishesTest {
             db.articles().insertIgnoring(ArticleEntity(sourceId = source, guid = title, url = "https://example.com/$i", title = title, state = state, ending = ending, paidOnly = paidSkipped, paidSkipped = paidSkipped))
         }
         editionsDir.resolve("e.epub").writeText("epub")
-        val id = db.editions().insert(EditionEntity(title = "Tuesday Morning Edition", status = status, fileName = "e.epub", articleCount = titles.size, minutes = 8.0, error = error))
+        val id = db.editions().insert(EditionEntity(title = "Tuesday Morning Edition", status = status, fileName = "e.epub", articleCount = titles.size, minutes = 8.0, error = error, released = com.app.newspaperss.data.releasedBy(error)))
         db.editions().insertArticles(titles.mapIndexed { i, title -> EditionArticleEntity(editionId = id, articleId = ids[i], position = i, title = title, sourceTitle = "Example News", minutes = 4.0) })
         id to ids
     }
@@ -471,10 +471,10 @@ class EditionFinishesTest {
         compose.onNodeWithText("Mark as sent").assertExists()
     }
 
-    /** The same in Today's list of editions, whichever wording its note has. */
+    /** The same in Today's list of editions. */
     @Test
     fun todayListsAnEditionLetGoAsNotSentAsReadOnceWhatItGaveBackIsDone() {
-        val (_, articles) = edition("Read here", "Went back", status = EditionStatus.FAILED, error = EditionBuilder.OLD_NOT_SENT) {
+        val (_, articles) = edition("Read here", "Went back", status = EditionStatus.FAILED, error = EditionBuilder.NOT_SENT) {
             if (it == 0) ArticleState.DELIVERED to ArticleEnd.READ_HERE else ArticleState.NEW to null
         }
         today()

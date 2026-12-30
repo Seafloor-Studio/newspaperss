@@ -123,7 +123,7 @@ class EditionSentTest {
         // A newer edition was made meanwhile; the reader still sent this one, so it counts.
         File(app.filesDir, "editions/r.epub").apply { parentFile!!.mkdirs(); writeText("epub") }
         val released = runBlocking {
-            db.editions().insert(EditionEntity(title = "Tuesday Morning Edition", status = EditionStatus.FAILED, error = EditionBuilder.NOT_SENT, fileName = "r.epub"))
+            db.editions().insert(EditionEntity(title = "Tuesday Morning Edition", status = EditionStatus.FAILED, error = EditionBuilder.NOT_SENT, released = com.app.newspaperss.data.releasedBy(EditionBuilder.NOT_SENT), fileName = "r.epub"))
         }
         // Failed for another reason, with no book: there was nothing to send.
         val failed = edition(EditionStatus.FAILED)

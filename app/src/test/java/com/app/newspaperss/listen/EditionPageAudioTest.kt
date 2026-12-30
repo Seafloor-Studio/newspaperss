@@ -85,7 +85,7 @@ class EditionPageAudioTest {
                 EpubWriter.write(EditionDoc(name, LocalDate.of(2026, 10, 1), "urn:uuid:5b1f3c8e-0000-4000-8000-0000000000${name.length}0", listOf(article)), it)
             }
         }
-        val id = db.editions().insert(EditionEntity(title = name, status = status, error = error, fileName = file.takeIf { withFile }, articleCount = 1, minutes = article.minutes))
+        val id = db.editions().insert(EditionEntity(title = name, status = status, error = error, released = com.app.newspaperss.data.releasedBy(error), fileName = file.takeIf { withFile }, articleCount = 1, minutes = article.minutes))
         db.editions().insertArticles(listOf(EditionArticleEntity(editionId = id, articleId = null, position = 0, title = article.title, sourceTitle = article.sourceTitle, minutes = article.minutes)))
         id
     }
@@ -100,7 +100,6 @@ class EditionPageAudioTest {
             Case(EditionStatus.READY, null, withFile = true, line = true),
             Case(EditionStatus.DELIVERED, null, withFile = true, line = true),
             Case(EditionStatus.FAILED, EditionBuilder.NOT_SENT, withFile = true, line = true),
-            Case(EditionStatus.FAILED, EditionBuilder.OLD_NOT_SENT, withFile = true, line = true),
             Case(EditionStatus.FAILED, EditionBuilder.INTERRUPTED, withFile = false, line = false),
             Case(EditionStatus.DELIVERED, null, withFile = false, line = false),
         )

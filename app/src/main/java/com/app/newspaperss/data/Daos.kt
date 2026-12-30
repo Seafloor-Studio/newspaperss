@@ -1172,9 +1172,9 @@ interface EditionDao {
     @Query("SELECT * FROM editions WHERE status = :status")
     suspend fun withStatus(status: EditionStatus): List<EditionEntity>
 
-    /** Editions that used their articles up: delivered, or let go with one of [finishedNotes] (finished on the phone). */
-    @Query("SELECT COUNT(*) FROM editions WHERE status = 'DELIVERED' OR (status = 'FAILED' AND error IN (:finishedNotes))")
-    suspend fun countUsedUp(finishedNotes: List<String>): Int
+    /** Editions that used their articles up: delivered, or let go finished on the phone. */
+    @Query("SELECT COUNT(*) FROM editions WHERE status = 'DELIVERED' OR (status = 'FAILED' AND released IN ('READ', 'SKIPPED'))")
+    suspend fun countUsedUp(): Int
 
     /**
      * When each source (and each tt-rss publication) last had an article in a delivered edition,
@@ -1250,16 +1250,16 @@ interface EditionDao {
 
     /**
      * [observeAll] with each ready edition's rows as their articles stand now ([observeReadyMarks]),
-     * read together: one row per edition, or per article of a ready one. One let go with a note
-     * among [notSent] has its rows too, to say whether what it gave back is done since.
+     * read together: one row per edition, or per article of a ready one. One let go with
+     * articles to give back has its rows too, to say whether what it gave back is done since.
      */
     @Query(
         """SELECT e.*, ea.id AS markId, a.state AS state, a.ending AS ending, a.starredAt IS NOT NULL AS starred FROM editions e
-           LEFT JOIN edition_articles ea ON ea.editionId = e.id AND (e.status = 'READY' OR (e.status = 'FAILED' AND e.error IN (:notSent)))
+           LEFT JOIN edition_articles ea ON ea.editionId = e.id AND (e.status = 'READY' OR (e.status = 'FAILED' AND e.released = 'GAVE_BACK'))
            LEFT JOIN articles a ON a.id = ea.articleId
            WHERE e.status != 'DELETED' ORDER BY e.createdAt DESC, e.id, ea.position""",
     )
-    fun observeAllWithMarks(notSent: List<String>): Flow<List<EditionWithMark>>
+    fun observeAllWithMarks(): Flow<List<EditionWithMark>>
 
     /** Every ready edition's rows as their articles stand now, for [finishOf]: a handful of rows, one edition as a rule. */
     @Query(
