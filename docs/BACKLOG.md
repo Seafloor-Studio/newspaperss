@@ -616,6 +616,7 @@ A first step, if wanted: move `:core` to Kotlin Multiplatform, which also keeps 
 
 ## Done
 
+- [x] **Left-out phone sources are on the Left out page** *(U3, #536)*: Sources lists only what goes in the paper; a phone feed or curated list left out is under Not in your paper › Left out with the account's, in the phone setup too. The move banner counts only phone feeds in the paper.
 - [x] **A not-sent edition made the real way** *(N1)*: `ListenAppTest.anEditionReleasedByTheNextBuildStillOffersItsBook` builds two editions with the real builder and checks the first's page offers Resume where it was left, Mark as sent, its articles and Save a copy. A note the builder writes that the screens don't know turns it red. The audio line on the page is the next item's
 - [x] **Feeds: a linear entity check, and at most 1,000 items** *(H3, #376)*: the check reads the prolog once, past comments, and Android's parser is held to not expanding declared entities (`FeedParserEntityTest`); a feed keeps its 1,000 newest items by date
 - [x] **`AccessibilityChecksTest` no longer hangs the device job** *(H1, #374)*: the tap after switching to 200% text landed on the activity Android was about to recreate, and the new one's splash waited on a frame from the test's clock. It now waits for the new activity. 4 failures in 10 runs before, under the same 10-emulator matrix; 0 in 20 after
