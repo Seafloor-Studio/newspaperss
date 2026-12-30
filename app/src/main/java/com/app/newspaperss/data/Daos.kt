@@ -1001,13 +1001,13 @@ interface ArticleDao {
     suspend fun ttrssSentWithLink(id: Long): List<ArticleEntity>
 }
 
-/** tt-rss accounts that mark articles read there when they expire here (see [ArticleDao.expireOlderThan]). */
 /** [starWaits], of the `articles` table. */
 private const val STAR_WAITS = """(starredAt IS NOT NULL AND state != 'IN_EDITION')"""
 
 /** [waitsForBuild], of the `articles` table. */
 private const val WAITS_FOR_BUILD = """(state = 'NEW' OR $STAR_WAITS)"""
 
+/** tt-rss accounts that mark articles read there when they expire here (see [ArticleDao.expireOlderThan]). */
 private const val MARKS_EXPIRED_READ = """SELECT id FROM sources WHERE kind = 'TTRSS' AND paused = 0 AND markReadOnServer = 1 AND markExpiredRead = 1"""
 
 /**
