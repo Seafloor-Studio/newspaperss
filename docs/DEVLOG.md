@@ -22,6 +22,7 @@ caught, and what got in the way. Newest first. Times are Pacific.
 - **Why:** from the architecture audit (debug builds). "The natural voice is chosen and its files are here" was written four times across asking for audio and making it, and taking audio from another edition repeated the code that keeps a piece and completes a page.
 - **Changed:** one function says it, and reuse calls the same two functions a run does. Nothing a reader sees changes.
 - **Found on the way:** no test covered the voice being chosen with a file missing; one does now.
+- **Review:** nothing the app can reach differs. One path tightened: reuse stops if a piece can't be kept, where the first version of this change would have gone on.
 
 ### "Not sent" is a column (cycle U34)
 - **Why:** from the architecture audit. An edition let go unsent was a failed one whose error was one of four sentences, matched in two queries and a dozen places in the code. Reword a sentence and old editions would stop being "not sent".

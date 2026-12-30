@@ -440,7 +440,8 @@ class PodcastStore(val dir: File) {
                 piece.audio.copyTo(part, overwrite = true)
             }
             try {
-                keep(editionId, asked, page, piece.firstLine, part, piece.starts)
+                // Its folder gone under it: nothing of this page is here to finish.
+                if (!keep(editionId, asked, page, piece.firstLine, part, piece.starts)) return false
             } finally {
                 // Kept, it's under its own name now.
                 part.delete()
