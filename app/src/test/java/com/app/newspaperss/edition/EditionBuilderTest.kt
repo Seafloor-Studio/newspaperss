@@ -557,14 +557,16 @@ class EditionBuilderTest {
 
     @Test
     fun deletingAnUnsentEditionExpiresWhatBelongsToASourceLeftOutSince() = runTest {
-        val a = source("a", "a1")
+        val a = source("a", "a1", "a2")
         source("b", "b1")
+        db.articles().setStarred(idOf("a2"), true, clock.instant())
         val built = builder.build(EditionSettings()) as BuildResult.Built
         sources.setLeftOut(a, true)
 
         assertTrue(editions.delete(built.editionId))
 
         assertEquals(ArticleState.EXPIRED, db.articles().byId(idOf("a1"))!!.state)
+        assertEquals("a starred one is the reader's, and still goes in the paper", ArticleState.NEW, db.articles().byId(idOf("a2"))!!.state)
         assertEquals(ArticleState.NEW, db.articles().byId(idOf("b1"))!!.state)
     }
 
