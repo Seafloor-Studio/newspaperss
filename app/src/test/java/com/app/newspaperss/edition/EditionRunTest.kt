@@ -340,12 +340,4 @@ class EditionRunTest {
         run.run(scheduled = true)
         assertTrue(notices.single().startsWith("open"))
     }
-
-    @Test
-    fun emailDeliveryWithNoAddressFallsBackToTheShareSheet() = runTest {
-        oneSource()
-        settings.update { it.copy(delivery = DeliveryMethod.KINDLE_EMAIL, kindleEmail = null) }
-        run.run(scheduled = true)
-        assertTrue(notices.single().startsWith("ready"))
-    }
 }

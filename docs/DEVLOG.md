@@ -21,7 +21,8 @@ caught, and what got in the way. Newest first. Times are Pacific.
 ### The notification's Send, and a stuck voice (cycle U10)
 - **Why:** two places in the screen audit where the app said what it doesn't do.
 - **The "ready" notification's Send** opened the share sheet as set when the notification was posted. Set up email to a Kindle in between and it still shared. It now always opens through the activity that reads the settings at the tap, as DESIGN said it did. Read, for a Boox, is as it was.
-- **A voice that fails three lines running** said to check Android's text-to-speech settings. It now points to Settings › Listening, which shows the phone's voice, or offers one when there's none.
+- **A voice that fails three lines running** said to check Android's text-to-speech settings. It now points to Settings › Listening, where the phone's voice is.
+- **Review:** the activity Send opens shared the app's task, so a Send tapped from another app would have brought the app forward under the share sheet and left the reader in it; it has no task affinity now (reasoned from Android's rules, not seen on a phone: part of the check below). A test of the removed flag that could no longer fail became a tap in `KindleEmailTest`. The voice message first promised an offer of a voice, which a debug build with the natural voice in use doesn't show.
 - **Due:** [DELIVERY-CHECKS.md](DELIVERY-CHECKS.md), by a person: Send from the notification with the share sheet, on a phone.
 
 ### A failed folder save stays on the card (cycle U9)

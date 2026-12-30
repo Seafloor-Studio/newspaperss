@@ -245,6 +245,19 @@ class KindleEmailTest {
         idleUntil { statusOf(id) == EditionStatus.DELIVERED }
     }
 
+    /** Email chosen but no address yet: there's nowhere to email it, so Send shares. */
+    @Test
+    fun emailDeliveryWithNoAddressSharesFromTheNotification() {
+        installApp(app)
+        runBlocking { app.container.settings.update { it.copy(delivery = DeliveryMethod.KINDLE_EMAIL, kindleEmail = null, mailApp = MAIL_APP) } }
+        val intent = notificationSend()
+
+        val (_, started) = tapSend(intent)
+
+        assertEquals(Intent.ACTION_CHOOSER, started.action)
+        assertNull(started.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)!!.getStringArrayExtra(Intent.EXTRA_EMAIL))
+    }
+
     @Test
     fun switchedToSharingSinceTheNotificationItsSendSharesAndWaitsForAPick() {
         installApp(app)
