@@ -68,6 +68,8 @@ data class EditionChoices(val next: NextStep?, val more: List<MoreAction>)
  *   step, and everything a ready one offers waits in the menu. One let go for a newer edition
  *   since keeps Mark as sent there while its book is here: read or skipped alike, as for a ready
  *   one, since the book may still have gone out another way.
+ * @param released let go as not sent for a newer edition. While its book is here it can still be
+ *   sent: the page asks "Sent it another way?", and this is the way.
  */
 fun editionChoices(
     status: EditionStatus,
@@ -78,6 +80,7 @@ fun editionChoices(
     kindleAppInstalled: Boolean,
     hasFile: Boolean,
     finished: Boolean = false,
+    released: Boolean = false,
 ): EditionChoices {
     val kindleApp = kindleReader && kindleAppInstalled
     return when (status) {
@@ -114,17 +117,25 @@ fun editionChoices(
                 },
             )
         }
-        EditionStatus.FAILED -> EditionChoices(null, if (finished && hasFile) listOf(MoreAction.MARK_SENT) else emptyList())
+        EditionStatus.FAILED -> EditionChoices(
+            null,
+            buildList {
+                if (released && hasFile) add(MoreAction.SEND)
+                if (finished && hasFile) add(MoreAction.MARK_SENT)
+            },
+        )
         EditionStatus.BUILDING, EditionStatus.DELETED -> EditionChoices(null, emptyList())
     }
 }
 
 /**
- * How an edition finished on the phone, for what it says and offers: a ready one as [ready] has
- * it ([com.app.newspaperss.data.finishOf]), one let go for a newer edition since by its note.
+ * How an edition finished on the phone, for what it says and offers: a ready one as its articles
+ * have it [now] ([com.app.newspaperss.data.finishOf]); one let go for a newer edition since by
+ * its note, or, let go as not sent, once the articles it gave back are all done
+ * ([com.app.newspaperss.data.finishedSince]).
  */
-fun finishShown(edition: EditionEntity, ready: EditionFinish?): EditionFinish? =
-    if (edition.status == EditionStatus.READY) ready else EditionBuilder.finishedWhenReleased(edition)
+fun finishShown(edition: EditionEntity, now: EditionFinish?): EditionFinish? =
+    if (edition.status == EditionStatus.READY) now else EditionBuilder.finishedWhenReleased(edition) ?: now.takeIf { EditionBuilder.released(edition) }
 
 /**
  * The Kindle app's launch intent, or null without it; checked again whenever the screen comes

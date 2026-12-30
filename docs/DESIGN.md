@@ -315,8 +315,9 @@ too); opening the mail app to email it to a Kindle; or **Read** on a Boox. **Mar
 **Send again** (in a sent edition's ⋮ menu) is there if a send didn't arrive. An edition still "ready"
 when the next one is built was never sent: it's marked not sent and its
 articles go back, keeping their stars, before the new one is planned,
-and its Ready notification comes down. Its page still offers **Mark as
-sent** while its file is here, for one sent some other way, and a send
+and its Ready notification comes down. While its file is here its ⋮ menu
+still has **Send**, and its page **Mark as sent** for one sent some
+other way, and a send
 from a share sheet or Send left open counts too: its articles are used
 up, even any taken into the newer edition since. Neither counts while an
 edition is being made, which may be taking those articles: Mark as sent is
@@ -358,6 +359,14 @@ stops asking to be sent:
   skipped, so nothing went back for your next edition.": unlike a ready
   one, a mark put back to `●` there waits for the next edition. Its book
   stays while it's among the newest.
+- An edition let go as not sent catches up. Once every article it gave
+  back has been read, heard or skipped, with none still `●`, it says "Read"
+  or "Skipped" too, on its page and in Today's list, and its small print
+  reads "Its articles went back for a later edition, and have all been read
+  or skipped since." It's worked out from its articles each time, so a mark
+  put back to `●` makes it "Not sent" again. One with an article that went
+  out in a later edition stays "Not sent": that article was sent, not read.
+  So does one with a starred article, which is on its way back into an edition.
 
 **What sending marks.** Sending an edition, or marking it sent, marks sent
 only the articles still `●`. One already `✓` on the phone keeps "Read"
@@ -408,8 +417,8 @@ phone restarts.
   of the link; an edition that's never sent gives its articles back with
   their stars, each in the state it had before (a starred delivered article
   goes back to delivered), except one skipped while in it, which stays
-  skipped. A paused source holds its stars; removing a
-  source removes them.
+  skipped. A star on a source left out of the paper still goes in;
+  removing a source removes its stars.
 - **The mark steps round.** A tap on a waiting article's `●` says you've
   read it: `✓` "Read". It never goes in an edition, its star
   goes, its link is remembered as sent and other waiting copies of it are
@@ -751,7 +760,7 @@ whose Kindle and KOReader answers ask for more on the same page).
   after that it's a quiet **Make another edition**, since today's paper is
   done. A failed build or edition offers **Try again** after saying what
   went wrong. One released as not sent wasn't a failure: its card offers
-  **Mark as sent** while its book is here, as its page does, and **Make
+  **Mark as sent**, and **Send** in its ⋮ menu, while its book is here, as its page does, and **Make
   another edition** below. Earlier editions are listed below.
 - **Edition:** the same button as Today's card, and its contents. Its
   status line ("Ready to send", "Sent", "Read", "Skipped", "Not sent") is
@@ -783,12 +792,30 @@ whose Kindle and KOReader answers ask for more on the same page).
   book's, short ones too (the book has it only after long ones, and without the arrow),
   and the last in "That's all for today." The whole line is the link. It opens the next
   article in place; the title and **Share** follow the page on screen.
+  **An article left part way keeps its place.** The paragraph at the top of
+  the screen is remembered as the page scrolls, for the 200 articles most
+  recently read in, and the article opens there the next time, after the app
+  has been closed too, with a line in the margin beside that paragraph until
+  the page moves. Its row on the edition's page says what's left ("11 min left
+  of 24 min", a half-filled dot and a line showing how far through). The place
+  goes by the article, so it follows one that goes back into a later edition.
+  Back at the top, read to the end ("Next" followed) or heard to the end,
+  it's forgotten. An article marked done another way opens at its top and
+  shows no place, which comes back if the mark is undone.
   The headphones in the top bar (**Listen from here**) start Listen at the
-  article on screen, from its beginning, in the same view: the player comes
+  article on screen, from the paragraph at the top of the page (its beginning
+  when it hasn't been scrolled), in the same view: the player comes
   up under the page, with ✕ (**Stop listening**) at its bottom right, which
   takes the player away and leaves the page to read. While Listen has this edition,
   the sentence being read is tinted and underlined and the page follows it
-  (scrolling away stops that, until **Back to where it's reading**); a tap on
+  (scrolling away stops that, until **Back to where it's reading**). While the
+  voice reads an article, the screen on or off, the article's place moves on
+  with the voice: stopped, the article opens where the voice got to. Only
+  onward: a voice behind where the reader has read to leaves their place, and
+  an article opened at that place doesn't scroll back to a paused voice (it
+  does once the voice plays). While the voice plays an article the place is
+  the furthest it has been heard or read to, and scrolling doesn't move it. A
+  transcript's guessed line (no timings) is no place: there the scrolling is. A tap on
   a sentence reads from it while it plays, and does nothing but links while
   paused. The page and the voice stay on one article: the voice going on
   turns the page, and "Next" or a link to another article moves the voice.
@@ -870,8 +897,11 @@ whose Kindle and KOReader answers ask for more on the same page).
   more than an article says so under its title, in an edition's contents and a
   source's newest articles: "Episode notes", "Transcript of …", "Audio version of
   “October 15”", or "Has an audio version" on the post a reading belongs to. The
-  article screen has a banner above the page, for the article on screen, saying
-  what Listen does with it. It comes from the choices Listen makes as it opens the
+  article screen has a banner at the top of the page, for the article on screen, saying
+  what Listen does with it. It and Listen's notes ("Playing its episode", the
+  voice's note) are the page's first row and scroll away with it, so the
+  screen is the article's; an error and "You've heard the whole edition." stay
+  put. It comes from the choices Listen makes as it opens the
   edition (its Settings › Listening ticks, the source's switch, the audio's
   length, a recording already played by another post), worked out again when the
   article screen opens or the ticks change; none shows until then. So:
@@ -1126,7 +1156,7 @@ whose Kindle and KOReader answers ask for more on the same page).
       heading and when it appears): **Sign in to your
       tt-rss** with no working account; otherwise what's wrong in words
       ("⚠ Couldn't reach tt-rss. Since 6:10 AM. Showing what it last
-      listed.", or that it's paused) with **Settings**, which opens
+      listed.", or that it's left out of your paper) with **Settings**, which opens
       Settings › Where your feeds live. Nothing when all is well.
     - **The reading list.**
     - **Still on this phone**, a heading, only while there are phone feeds:
@@ -1148,7 +1178,7 @@ whose Kindle and KOReader answers ask for more on the same page).
     - **What a move does:** each feed is subscribed in tt-rss (or found
       there), then its settings are carried onto its tt-rss feed: article
       text, the cap, Skip posts with nothing free, its recordings in Listen, left out,
-      and what the text check learned. A feed paused on the phone is left out in tt-rss. The phone
+      and what the text check learned. A feed left out on the phone stays left out in tt-rss. The phone
       feed stops fetching and leaves Sources at once, but it's only deleted
       when nothing starred, waiting or in an unsent edition is left in it:
       until then editions still take from it, so stars are kept, and for
@@ -1213,8 +1243,8 @@ whose Kindle and KOReader answers ask for more on the same page).
   - **Top to bottom**, the same for a phone source and a tt-rss feed: the
     site's address as an underlined link (↗) under the title; the paper
     line; small notes; at most one action; the settings row; one rule.
-  - **The paper line** is the first that applies: "Paused · nothing new
-    comes in", "Left out of your paper", the problem, "Not fetched by
+  - **The paper line** is the first that applies: "Left out of your
+    paper", the problem, "Not fetched by
     tt-rss yet", "Checking…", "2 articles in Tuesday's edition, not sent
     yet", "Last sent Sunday · 2 articles" (every article sent that day),
     "Waiting for your next edition", "Nothing sent from here yet", or "No
@@ -1226,8 +1256,9 @@ whose Kindle and KOReader answers ask for more on the same page).
     marking an article read or unread later changes nothing. An article
     marked sent by hand was in no edition, so it isn't counted.
   - **A tt-rss feed's page** also says what its account is doing: "Your
-    tt-rss is paused · nothing new comes in" with **Start again** (which
-    starts the account), or the account's problem when it's failing. Left
+    tt-rss is left out of your paper · nothing new comes in" with **Bring
+    back** (for an account an older version paused), or the account's
+    problem when it's failing. Left
     out comes before both: it's the feed's own choice, and a left-out feed
     isn't fetched either way.
   - **A problem** (a failing feed, tt-rss couldn't fetch it, or never
@@ -1240,8 +1271,16 @@ whose Kindle and KOReader answers ask for more on the same page).
     wasn't today. What reads like a setting (summaries only, how often it
     posts episodes) is in the settings row and sheet instead. TalkBack reads
     the line and its notes as one.
-  - **The action**: **Start again** on a paused source, **Bring back** on
-    a left-out feed, **Its settings in tt-rss ↗** when tt-rss can't or
+  - **Leave out of my paper** is the one way to stop a source without
+    removing it, the same for a phone feed, a curated list and a tt-rss
+    feed. It asks first, saying what happens: the source stays (on
+    Sources, or in your tt-rss) and isn't fetched, and its waiting
+    articles go, except starred ones, which still go in your paper. Left
+    out, its page says "Left out of your paper" and offers only **Bring
+    back**, which fetches it at once. On Sources a phone source left out
+    stays in its list, marked "Left out"; a tt-rss feed moves to the Left
+    out list, whatever its category.
+  - **The action**: **Bring back** on a source or feed left out, **Its settings in tt-rss ↗** when tt-rss can't or
     never fetched it.
   - **The settings row** is a tune icon, the rule in force, and ›: "1
     article an edition, more if there's room", or the site's own "At most 2
@@ -1254,8 +1293,8 @@ whose Kindle and KOReader answers ask for more on the same page).
     row: Bring back is all its sheet would hold, so leaving a feed out
     closes the sheet.
   - **Tapping it opens a sheet**, "This site's settings", fully open and
-    scrolling at large text. In order, where each applies: **Pause this
-    site** (a tt-rss feed has **Leave out of the paper** instead),
+    scrolling at large text. In order, where each applies: **Leave out of
+    my paper** (see below),
     **Article text ›** ("Automatic · full articles", "Automatic · summaries
     only", "Automatic · summaries only: the site blocks fetching the full
     page", "Automatic · still checking", "Feed's text" or "Full page"; a
@@ -1300,8 +1339,8 @@ whose Kindle and KOReader answers ask for more on the same page).
   stands out. A starred one isn't dimmed: it's going out again.
   The details line ends with where the article stands: "Waiting, N days
   left" (it expires 7 days after it was found; curated lists and saved
-  links just say "Waiting"), "In your next edition" (starred; "Starred,
-  source paused" while paused), "In Thursday's edition", "Sent Wednesday"
+  links just say "Waiting"), "In your next edition" (starred, from a source left
+  out too), "In Thursday's edition", "Sent Wednesday"
   (when its link last went out), "Read" (read or heard on the phone, or
   read in tt-rss), "Skipped", "Expired" (it waited a
   week, or the list moved on), or "Skipped: nothing free".
@@ -1458,7 +1497,9 @@ whose Kindle and KOReader answers ask for more on the same page).
     (one not sent gives its articles back) isn't made again: if it says
     exactly the same in the same voice, the audio already made is used,
     taking no more space, before any article is made: one Kokoro keeps
-    failing on doesn't hold back the rest. An edition's audio is deleted with its book,
+    failing on doesn't hold back the rest. It's used as soon as the
+    edition's audio is asked for, off the charger too, since nothing is
+    made for it; only the articles still to make wait for the charger. An edition's audio is deleted with its book,
     so it's kept for as many editions as Settings keeps (see Housekeeping; an
     article reused in a later one keeps its audio there), and all of it
     with Kokoro. Listen plays an article in the natural voice once
@@ -1500,7 +1541,7 @@ whose Kindle and KOReader answers ask for more on the same page).
     7 categories. Move your 8 phone feeds to tt-rss?", **Move 8** (the same
     sheet as Sources) or **Not now** (the banner on Sources stays). **I pick my own sites** asks first ("Pick your own sites instead?"), saying
     what happens: the feeds in the paper come along as phone feeds, with
-    their settings (article text, cap, skipping posts with nothing free), left-out ones paused;
+    their settings (article text, cap, skipping posts with nothing free), left-out ones still left out;
     NewspapeRSS signs out and deletes its tt-rss articles and stars; past
     editions stay; nothing changes in tt-rss. Not a feed outside the
     paper's category, one already on the phone (by address, give or take
@@ -1512,7 +1553,9 @@ whose Kindle and KOReader answers ask for more on the same page).
     signed in or why the login fails, when it was last checked, **Sign in
     again** (the address and username filled in; the same user keeps their
     category), **Articles from**, **Sync read status with tt-rss** and
-    **Start fresh**, and **Resume** if the account was paused.
+    **Start fresh**, and **Bring back** if an older version paused the
+    account. The Settings row says so too ("Left out of your paper. Tap to
+    bring it back.").
 
 The look: a newspaper feel (serif headlines, a masthead with the date), but
 calm, with no badges, counts or endless animations, which smear on e-ink.

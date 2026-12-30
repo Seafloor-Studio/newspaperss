@@ -151,10 +151,10 @@ class SourceDetailScreenTest {
 
     /**
      * One row says the rule in force, default or not, then what else differs, in the sheet's
-     * order. Paused leads the page instead, with the button that undoes it.
+     * order. Left out leads the page instead, with the button that undoes it.
      */
     @Test
-    fun theSettingsRowSaysTheRuleAndPausedLeadsThePage() {
+    fun theSettingsRowSaysTheRuleAndLeftOutLeadsThePage() {
         val id = runBlocking {
             val id = repo.addFeed("https://example.com/feed", "Example")
             db.sources().recordFailure(id, clock.instant().minus(Duration.ofDays(3)), "Couldn't reach the site.")
@@ -166,20 +166,24 @@ class SourceDetailScreenTest {
         compose.idleUntil { visible("Failing for 3 days") }
 
         settingsRow("1 article an edition, more if there's room").assert(SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.Button)).performClick()
-        compose.idleUntil { visible("Pause this site") }
-        compose.onNodeWithText("Pause this site").assertIsOff().performClick()
-        settle { visible("Paused · nothing new comes in") && !visible("Failing for") && visible("Start again") }
-        assertTrue("the page says it, not the row", hasSettingsRow("1 article an edition, more if there's room"))
-        assertNull("time spent paused isn't time spent failing", runBlocking { db.sources().byId(id)!!.failingSince })
+        compose.idleUntil { visible("Leave out of my paper") }
+        compose.onNodeWithText("Leave out of my paper").performClick()
+        compose.idleUntil { visible("its waiting articles go, except ones you starred") }
+        compose.onNodeWithText("Leave out").performClick()
+        settle { visible("Left out of your paper") && !visible("Failing for") && visible("Bring back") }
+        assertFalse("left out, the page offers only Bring back", hasSettingsRow("1 article an edition, more if there's room"))
+        assertNull("time spent left out isn't time spent failing", runBlocking { db.sources().byId(id)!!.failingSince })
 
+        compose.onNodeWithText("Bring back").performClick()
+        settle { !visible("Left out of your paper") && !visible("Bring back") }
+        settingsRow("1 article an edition, more if there's room").performClick()
+        compose.idleUntil { visible("Leave out of my paper") }
         compose.onNodeWithContentDescription("More articles from this site").performClick()
         settle { hasSettingsRow("At most 2 articles an edition") }
         compose.onNodeWithText("Article text").performClick()
         compose.onNodeWithText("Always fetch the full page").performClick()
         settle { hasSettingsRow("At most 2 articles an edition. Full page (your choice)") }
 
-        compose.onNodeWithText("Pause this site").assertIsOn().performClick()
-        settle { !visible("Paused") && !visible("Start again") }
         compose.onNodeWithText("Use your edition setting").performClick()
         settle { hasSettingsRow("1 article an edition, more if there's room. Full page (your choice)") }
     }
@@ -239,7 +243,7 @@ class SourceDetailScreenTest {
 
         restoration.emulateSavedInstanceStateRestore()
 
-        settle { visible("Pause this site") }
+        settle { visible("Leave out of my paper") }
     }
 
     @Test

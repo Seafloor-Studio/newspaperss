@@ -41,13 +41,14 @@ internal fun voiceNote(why: PodcastSpeaker.Instead?): String? = when (why) {
 
 /**
  * What Listen has to say above the page it's reading: the recording playing in the article's
- * place and the switch to the voice, the natural voice's note, a missing voice for the page's
- * language, and an error. Shown above the article view's page.
+ * place and the switch to the voice, the natural voice's note, and a missing voice for the
+ * page's language ([missingLanguage]). The article view's page starts with them; an error it
+ * says itself, where it stays in sight.
  */
 @Composable
-internal fun ListenNotes(state: ListenState, voiceNote: String?, recording: ReadingSpeaker.Now?, onVoiceInstead: (Boolean) -> Unit, modifier: Modifier = Modifier) {
-    if (recording == null && voiceNote == null && state.missingLanguage == null && state.error == null) return
-    Column(modifier) {
+internal fun ListenNotes(missingLanguage: String?, voiceNote: String?, recording: ReadingSpeaker.Now?, onVoiceInstead: (Boolean) -> Unit) {
+    if (recording == null && voiceNote == null && missingLanguage == null) return
+    Column {
         recording?.let { RecordingNote(it, onVoiceInstead) }
         voiceNote?.let {
             Text(
@@ -59,8 +60,7 @@ internal fun ListenNotes(state: ListenState, voiceNote: String?, recording: Read
                     .padding(horizontal = 10.dp, vertical = 6.dp),
             )
         }
-        state.missingLanguage?.let { MissingVoice(it) }
-        state.error?.let { Text(it, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(bottom = 12.dp)) }
+        missingLanguage?.let { MissingVoice(it) }
     }
 }
 

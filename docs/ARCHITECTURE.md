@@ -391,7 +391,10 @@ flowchart LR
     Kokoro, then the rest are made in order: a page that fails or takes the
     app down every run doesn't keep the pages after it from audio that's
     already there. A page whose book can't be read in that pass is left for
-    its turn.
+    its turn. The same pass runs as a podcast is asked for
+    (`Podcasts.request`, `PodcastMaker.takeMadeNow`), before the run is
+    queued behind the charger: it loads no Kokoro. It does nothing while a
+    run is under way, which has the pages' files to itself.
   - A page Listen plays a recording for, or passes over, is left to it.
     Each time an edition comes up the maker asks a `Readings` of its own
     which pages those are (`leftToRecordings`, from the same `load` Listen
@@ -443,8 +446,8 @@ flowchart LR
   foreground time); a run that finds it already in the foreground as it
   starts, more than 10 s after the last ended, says so too. Playing adds where each play started
   and which piece failed. It
-  keeps the last 400 entries in `files/podcast-log.txt` for Settings ›
-  Listening to show and share, and writes the same to logcat (`PodcastLog`).
+  keeps a file a day for 14 days in `files/podcast-logs/`, the newest 400
+  entries of which Settings › Listening shows and shares, and writes the same to logcat (`PodcastLog`).
 - **Downloaded recordings** (debug builds). `RecordingDownloads` fetches
   what `Readings.recordings` says Listen would play for each edition with
   a book, with `HttpClient.download` (the app's client and its rule that
@@ -470,11 +473,11 @@ twice.
 
 | Work | Started by | Unique name, policy | Notes |
 |---|---|---|---|
-| `EditionWorker` | "Make an edition", the timer | `edition-build`, KEEP | One build at a time. Needs a connection. A timed run that reaches no source retries twice (5, then 10 min). After 8 minutes it stops fetching and writes the edition with what it has, short of WorkManager's 10-minute limit. |
+| `EditionWorker` | "Make an edition", the timer | `edition-build`, KEEP (REPLACE for a timed run when none is running) | One build at a time: a timed run takes the place of a manual one that hasn't started. Needs a connection. A timed run that reaches no source retries twice (5, then 10 min). After 8 minutes it stops fetching and writes the edition with what it has, short of WorkManager's 10-minute limit. |
 | `EditionScheduler.Timer` | `EditionScheduler.reschedule` | `edition-schedule`, REPLACE (re-armed) / APPEND_OR_REPLACE (the next, from the running timer) | One-off timer 30 min before the due time (`lead`: more with the podcast); it starts a build and arms the next timer. |
 | `SyncWorker` (periodic) | App start | `sync-periodic-12h`, KEEP | Every 12 h, connected, battery not low. Only keeps the Sources screen fresh. |
 | `SyncWorker` (now) | Adding a source, refresh | `sync-now`, APPEND_OR_REPLACE | Appended so a new source isn't missed by a sync already running. |
-| `TtrssMarkReadWorker` | Delivery, mark not sent | `ttrss-mark-read-<edition>`, REPLACE | Up to 4 attempts. Reads the edition's state when it runs. |
+| `TtrssMarkReadWorker` | Delivery, mark not sent; an article marked sent on its own, or brought back | `ttrss-mark-read-<edition>`, `ttrss-mark-article-<article>`, REPLACE | Up to 4 attempts, after 2 minutes, so a change undone in that time never reaches tt-rss. Reads the edition's or article's state when it runs. |
 | `ReadingListTitleWorker` | New untitled links | `reading-list-titles`, APPEND_OR_REPLACE | Batches of 20, one batch at a time. |
 | `ReadingTimeWorker` (periodic) | App start | `reading-times-12h`, KEEP | Every 12 h, Wi-Fi, charging. Measures the next 20 saved links with no reading time (`ReadingTimes`). |
 | `MoveFeedsWorker` | Moving phone feeds to tt-rss; app start, if a move is stored | `move-feeds`, APPEND_OR_REPLACE | Connected. Runs `FeedMoves.run`; what's left is in DataStore, so a run stopped part way carries on in the next. Appended so a run finishing up can't swallow a new move. |
@@ -651,6 +654,9 @@ stays as a `DELETED` row to keep its title taken.
 | A move of phone feeds to tt-rss, and moved feeds still kept | Its own DataStore, `feed_moves` | `app/data/FeedMoves.kt` |
 | Timer state | SharedPreferences `edition-schedule` | `app/work/EditionScheduler.kt` |
 | Where listening stopped | SharedPreferences `listening` | `app/listen/ListenProgress.kt` |
+| Where each article being read was left (the newest 200) | SharedPreferences `reading-places` | `app/ui/edition/ReadingPlaces.kt` |
+| Which recordings the reader chose the voice for | SharedPreferences `reading-choices` | `app/listen/ReadingSpeaker.kt` |
+| Which saved links' reading times were tried | SharedPreferences `reading-times` | `app/data/ReadingTimes.kt` |
 | Kokoro, the podcast's voice (384 MB) | `files/kokoro`, checked files in `.verified` | `app/listen/Kokoro.kt` |
 | Downloaded recordings (debug builds) | `files/recordings/<edition>/`: `<hash of the address>.audio` when whole, `.part` and its `.tag` while fetching, `.tries`, `.skip`; `removed` beside them, the newest edition whose downloads the reader deleted | `app/listen/RecordingStore.kt` |
 | Podcasts, about 7 MB per 30 minutes | `files/podcasts/<edition>/`: each page's pieces (`<page>-<first line>.m4a` and `.starts`) and per-page markers, the voice, what making it cost, `finished` | `app/listen/PodcastStore.kt` |
@@ -743,7 +749,8 @@ back to the banner (`FeedMoves.giveUp`).
 
 ## Doing things safely at the same time
 
-- **One build at a time:** the build's unique work name with KEEP.
+- **One build at a time:** the build's unique work name with KEEP; a timed
+  run replaces one made by hand only while that one hasn't started.
 - **No changes under a build:** unstarring and marking read are refused in
   SQL while an edition is `BUILDING` (`ArticleDao.unstar`,
   `markReadAll`); starring is still allowed.

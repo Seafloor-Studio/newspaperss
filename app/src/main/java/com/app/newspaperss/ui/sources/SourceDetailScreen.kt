@@ -231,14 +231,14 @@ fun SourceDetailScreen(viewModel: SourceDetailViewModel, onBack: () -> Unit, onG
                     }
                     SourceHeader(siteLink(source, publication, viewModel.isFeed), status, onCopied) { action ->
                         when (action) {
-                            HeaderAction.StartAgain -> viewModel.startAgain()
+                            HeaderAction.BringBackSource -> viewModel.bringBackSource()
                             HeaderAction.BringBack -> viewModel.setInPaper(knownTitle, true)
                             // A link: it opens itself.
                             is HeaderAction.TtrssSettings -> {}
                         }
                     }
                     // Left out, its sheet would hold only Bring back, which is the button above.
-                    if (!(viewModel.isFeed && publication?.leftOut == true)) {
+                    if (!(if (viewModel.isFeed) publication?.leftOut == true else source.paused)) {
                         SettingsRow(settingsSummary(offered, publication, detail?.defaultMax ?: 1, nounFor(source, viewModel.isFeed)), onClick = { settingsOpen = true })
                     }
                     // One visible rule: above it the source, below it its articles.
@@ -265,7 +265,6 @@ fun SourceDetailScreen(viewModel: SourceDetailViewModel, onBack: () -> Unit, onG
                             detail?.history?.get(article.id),
                             // A curated list's link can go sooner, once it falls out of the newest 12, so no day count there.
                             expires = source.kind == SourceKind.FEED || source.kind == SourceKind.TTRSS,
-                            paused = source.paused,
                             now = clock.instant(),
                             zone = clock.zone,
                         ),
@@ -312,7 +311,6 @@ fun SourceDetailScreen(viewModel: SourceDetailViewModel, onBack: () -> Unit, onG
             viewModel = viewModel,
             onChooseMode = { choosingMode = true },
             onLeaveOut = { leavingOut = true },
-            onBringBack = { viewModel.setInPaper(knownTitle, true) },
             onDismiss = { settingsOpen = false },
             isFeed = viewModel.isFeed,
         )
@@ -327,7 +325,16 @@ fun SourceDetailScreen(viewModel: SourceDetailViewModel, onBack: () -> Unit, onG
     }
     if (leavingOut) {
         // The sheet closes too: left out, the page has the one thing it would hold, Bring back.
-        LeaveOutDialog(feedTitle, onConfirm = { leavingOut = false; settingsOpen = false; viewModel.setInPaper(knownTitle, false) }, onDismiss = { leavingOut = false })
+        LeaveOutDialog(
+            if (viewModel.isFeed) feedTitle else source?.title.orEmpty(),
+            inTtrss = viewModel.isFeed,
+            onConfirm = {
+                leavingOut = false
+                settingsOpen = false
+                if (viewModel.isFeed) viewModel.setInPaper(knownTitle, false) else viewModel.leaveOut()
+            },
+            onDismiss = { leavingOut = false },
+        )
     }
     if (removing && source != null) {
         RemoveSourceDialog(source, onConfirm = { removing = false; viewModel.remove() }, onDismiss = { removing = false })
@@ -335,12 +342,13 @@ fun SourceDetailScreen(viewModel: SourceDetailViewModel, onBack: () -> Unit, onG
 }
 
 @Composable
-private fun LeaveOutDialog(title: String, onConfirm: () -> Unit, onDismiss: () -> Unit) {
+private fun LeaveOutDialog(title: String, inTtrss: Boolean, onConfirm: () -> Unit, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Leave $title out?") },
         text = {
-            Text("It stays in your tt-rss, so you can bring it back. It isn't fetched for the paper, and its waiting articles go, except ones you starred.")
+            val stays = if (inTtrss) "in your tt-rss" else "on Sources"
+            Text("It stays $stays, so you can bring it back. It isn't fetched for the paper, and its waiting articles go, except ones you starred.")
         },
         confirmButton = { TextButton(onClick = onConfirm) { Text("Leave out") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
@@ -348,11 +356,10 @@ private fun LeaveOutDialog(title: String, onConfirm: () -> Unit, onDismiss: () -
 }
 
 /**
- * Which of the site's settings its page offers. A tt-rss feed is left out or brought back
- * rather than paused (pausing is its account's), and while left out it offers nothing else.
+ * Which of the site's settings its page offers. Left out, it offers nothing else: the page has
+ * Bring back.
  */
 internal data class SiteSettings(
-    val pause: Boolean = false,
     val leaveOut: Boolean = false,
     val mode: Boolean = false,
     val cap: Boolean = false,
@@ -373,8 +380,7 @@ private fun offeredSettings(
     val ownsPosts = source.kind != SourceKind.READING_LIST && (source.kind != SourceKind.TTRSS || viewModel.isFeed) && !leftOut
     val off = publication?.recordingsOff == true
     return SiteSettings(
-        pause = !viewModel.isFeed,
-        leaveOut = viewModel.isFeed,
+        leaveOut = source.kind != SourceKind.READING_LIST,
         mode = !leftOut && (viewModel.isFeed || source.kind == SourceKind.FEED),
         cap = !leftOut && (viewModel.isFeed || source.kind != SourceKind.TTRSS),
         // Offered before any paid post arrives, so a reader who knows the publication can set it ahead.
@@ -402,8 +408,8 @@ internal data class SettingsSummary(val title: String, val rule: String, val ext
 
 /**
  * The rule ("1 article an edition, more if there's room", or the site's own limit), then in the
- * sheet's order what else differs. Not paused or left out: the page says those, with the button
- * that undoes them. Not full articles either: that's the quiet, expected case.
+ * sheet's order what else differs. Not left out: the page says that, with the button that
+ * undoes it. Not full articles either: that's the quiet, expected case.
  */
 internal fun settingsSummary(offered: SiteSettings, publication: PublicationEntity?, defaultMax: Int, noun: String): SettingsSummary {
     val title = settingsTitle(noun)
@@ -476,7 +482,6 @@ private fun SettingsSheet(
     viewModel: SourceDetailViewModel,
     onChooseMode: () -> Unit,
     onLeaveOut: () -> Unit,
-    onBringBack: () -> Unit,
     onDismiss: () -> Unit,
     isFeed: Boolean,
 ) {
@@ -491,15 +496,8 @@ private fun SettingsSheet(
                 modifier = Modifier.padding(horizontal = 16.dp).padding(bottom = 8.dp).semantics { heading() },
             )
             val rows = buildList<@Composable () -> Unit> {
-                if (offered.pause) add {
-                    SwitchRow("Pause this $noun", "Nothing new comes from it until you start it again.", source.paused, onChange = { viewModel.togglePaused() })
-                }
                 if (offered.leaveOut) add {
-                    if (publication?.leftOut == true) {
-                        ChoiceRow("Bring back", "Fetch it for the paper again.", onClick = onBringBack, chevron = false)
-                    } else {
-                        ChoiceRow("Leave out of the paper", "It stays in your tt-rss and isn't fetched.", onClick = onLeaveOut)
-                    }
+                    ChoiceRow("Leave out of my paper", "It stays ${if (isFeed) "in your tt-rss" else "on Sources"} and isn't fetched.", onClick = onLeaveOut)
                 }
                 if (offered.mode) add { ChoiceRow("Article text", modeLine(publication), onClick = onChooseMode) }
                 if (offered.cap) add {

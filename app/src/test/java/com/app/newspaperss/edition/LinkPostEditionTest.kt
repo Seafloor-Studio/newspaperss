@@ -170,9 +170,9 @@ class LinkPostEditionTest {
                 ArticleEntity(sourceId = ttrss, guid = "ttrss:1", url = story, title = "Dusklands"),
             ),
         )
-        // Only the post can go in this time.
-        sources.setPaused(other, true)
-        sources.setPaused(ttrss, true)
+        // Only the post can go in this time: the others' sources sit out without losing what waits.
+        db.sources().setPaused(other, true)
+        db.sources().setPaused(ttrss, true)
 
         val built = builder.build(EditionSettings(minutes = 60)) as BuildResult.Built
         editions.markDelivered(built.editionId)

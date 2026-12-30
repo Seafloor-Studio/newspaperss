@@ -72,6 +72,8 @@ internal object PageExtractor {
     private val NOT_MAIN_IMAGE = setOf("logo", "avatar", "headshot", "author", "profile", "icon", "icons")
     private const val JSON_LD_PREFERENCE_RATIO = 1.5
     private const val FREE_PART_PROBE = 60
+    private const val SUBSTACK_HEADING = "header-anchor-post"
+    private val SUBSTACK_HEADINGS = (1..6).joinToString(", ") { "h$it.$SUBSTACK_HEADING" }
     private const val EMPTY_BLOCKS = "div, section, header, h1, h2, h3, h4, h5, h6"
     private const val MANY_EMPTY_BLOCKS = 100
 
@@ -84,6 +86,8 @@ internal object PageExtractor {
         // Declarative shadow DOM is shown on the page, so its templates stay.
         doc.select("script, style, svg, template:not([shadowrootmode])").remove()
         removeOverlays(doc)
+        interleaveSlides(doc)
+        keepSubstackHeadings(doc)
         // Not schema.org's isAccessibleForFree: metered sites set it false and serve the whole story.
         // After the overlays go, so a sign-in dialog inside the article doesn't count.
         val paidWall = doc.selectFirst(PAYWALL) != null || signInPaywall(doc)
@@ -178,6 +182,19 @@ internal object PageExtractor {
         val copy = figure.appendElement("img")
         for (name in listOf("src", "srcset", "data-src", "data-srcset", "alt", "title")) img.attr(name).takeIf { it.isNotBlank() }?.let { copy.attr(name, it) }
         return figure.outerHtml()
+    }
+
+    /**
+     * Substack classes each of a post's section headings `header-anchor-post`, for the link button
+     * it puts beside them. Readability takes any element whose class says "header" for the page's
+     * own header and drops it, so without this every section heading of a post read from its page
+     * goes.
+     */
+    private fun keepSubstackHeadings(doc: Document) {
+        for (heading in doc.select(SUBSTACK_HEADINGS)) {
+            heading.removeClass(SUBSTACK_HEADING)
+            heading.select(".header-anchor-parent").remove()
+        }
     }
 
     /**
@@ -345,6 +362,35 @@ internal object PageExtractor {
         val headline = doc.body().selectFirst("h1") ?: return
         val total = HtmlCleaner.countWords(doc.body()).coerceAtLeast(1)
         headline.parents().filter { it.normalName() == "form" && !HtmlCleaner.isSmallPart(it, total) }.forEach { it.unwrap() }
+    }
+
+    /**
+     * Puts each slide's image back before its notes, in a talk written up as slides beside notes
+     * (maggieappleton.com's talks): the page lists every image first, marked `data-for-slide`, and
+     * only a stylesheet's CSS `order` puts each before the notes marked with the same `data-slide`.
+     */
+    internal fun interleaveSlides(doc: Document) {
+        val notes = HashMap<Pair<Element?, String>, Element>()
+        for (slide in doc.body().select("[data-slide]")) notes.putIfAbsent(slide.parent() to slide.attr("data-slide"), slide)
+        if (notes.isEmpty()) return
+        // Notes stay where they are, even ones marked as another slide's image too.
+        val isNotes = notes.values.toHashSet()
+        val images = doc.body().select("[data-for-slide]").filter { it !in isNotes && (it.parent() to it.attr("data-for-slide")) in notes }
+        // Each parent's children rebuilt in one pass: moving them one at a time renumbers the
+        // siblings on every move, and a page of thousands of slides took minutes.
+        for ((parent, moved) in images.groupBy { it.parent()!! }) {
+            val before = moved.groupBy { notes.getValue(parent to it.attr("data-for-slide")) }
+            val movedSet = moved.toHashSet()
+            val order = parent.childNodes().flatMap { node ->
+                when (node) {
+                    in movedSet -> emptyList()
+                    is Element -> before[node].orEmpty() + node
+                    else -> listOf(node)
+                }
+            }
+            parent.empty()
+            parent.appendChildren(order)
+        }
     }
 
     /**

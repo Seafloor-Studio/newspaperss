@@ -74,8 +74,8 @@ class EditionBuilder(
     private val zone: () -> ZoneId = ZoneId::systemDefault,
     private val imageBudgetBytes: Long = ImageRules.MAX_EDITION_BYTES,
     /**
-     * Phone feeds moved to tt-rss: paused so they fetch nothing, but what they still hold, stars
-     * above all, goes in as if they weren't (see [com.app.newspaperss.data.FeedMoves]).
+     * Phone feeds moved to tt-rss: they fetch nothing, as one left out, but what they still hold
+     * goes in as if they weren't (see [com.app.newspaperss.data.FeedMoves]).
      */
     private val retiring: suspend () -> Set<Long> = { emptySet() },
     /** An unsent edition was released for this one: its Ready notification would offer it still. */
@@ -95,7 +95,9 @@ class EditionBuilder(
         releaseUnsent()
         // tt-rss last, after what's on the phone, as Sources lists them.
         val moved = retiring()
-        val sources = db.sources().all().filter { !it.paused || it.id in moved }.sortedBy { it.kind == SourceKind.TTRSS }
+        val sources = db.sources().all().sortedBy { it.kind == SourceKind.TTRSS }
+        // Left out of the paper (a moved feed isn't: it only stopped fetching): only its stars go in.
+        val sourcesLeftOut = sources.filter { it.paused && it.id !in moved }.map { it.id }.toSet()
         val sourcesById = sources.associateBy { it.id }
 
         // A timed edition is built ahead of its time; it's titled and dated for when it's due.
@@ -120,7 +122,7 @@ class EditionBuilder(
             val publications = db.sources().allPublications()
             val leftOut = publications.filter { it.leftOut }.map { publicationOf(it.sourceId, it.key) }.toSet()
             val articles = db.articles().buildCandidates()
-                .filter { it.sourceId in sourcesById && (it.starredAt != null || publicationOf(it) !in leftOut) }
+                .filter { it.sourceId in sourcesById && (it.starredAt != null || (it.sourceId !in sourcesLeftOut && publicationOf(it) !in leftOut)) }
                 .sortedBy { if (it.starredAt != null) 0 else if (it.sourceId in readingList) 1 else 2 }
                 .distinctBy { it.url.ifBlank { "#${it.id}" } }
             if (articles.isEmpty()) {
@@ -420,6 +422,12 @@ class EditionBuilder(
         const val READ_NOTE = "Everything in this one was read or skipped, so nothing went back for your next edition."
         /** And for one none of whose articles reached the reader. */
         const val SKIPPED_NOTE = "Everything in this one was skipped, so nothing went back for your next edition."
+
+        /** NOT_SENT in either wording: the note of one let go with articles to give back. */
+        val NOT_SENT_NOTES = listOf(NOT_SENT, OLD_NOT_SENT)
+
+        /** Shown in NOT_SENT's place, never stored, once the articles that went back have all been read or skipped. */
+        const val DONE_SINCE_NOTE = "Its articles went back for a later edition, and have all been read or skipped since."
 
         private fun releaseNote(finish: EditionFinish?) = when (finish) {
             EditionFinish.READ -> READ_NOTE

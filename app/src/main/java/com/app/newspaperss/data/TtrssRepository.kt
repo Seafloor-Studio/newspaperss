@@ -186,7 +186,7 @@ class TtrssRepository(
     }
 
     /** Unpauses the feeds [bringFeedsHome] brought, once the account is gone. */
-    suspend fun resumeBroughtHome(brought: BroughtHome) = brought.toResume.forEach { sources.setPaused(it, false) }
+    suspend fun resumeBroughtHome(brought: BroughtHome) = brought.toResume.forEach { sources.setLeftOut(it, false) }
 
     /** Forgets the login and removes the account's source, with its articles. */
     suspend fun signOut() {
@@ -566,8 +566,8 @@ class TtrssRepository(
         const val SIGNED_IN_AGAIN = "You signed in to tt-rss again while it was moving. Move it again to put it in this account."
     }
 
-    /** Nothing in the app pauses a tt-rss account, but one can already be paused: this is the way back. */
-    suspend fun resume(sourceId: Long) = sources.setPaused(sourceId, false)
+    /** Nothing in the app leaves a whole tt-rss account out, but an older version could pause one: this is the way back. */
+    suspend fun resume(sourceId: Long) = sources.setLeftOut(sourceId, false)
 
     suspend fun setMarkRead(sourceId: Long, markRead: Boolean) = db.withTransaction {
         db.sources().setMarkReadOnServer(sourceId, markRead)

@@ -39,12 +39,6 @@ class HistoryLineTest {
         assertEquals("In your next edition", line(article(ArticleState.NEW, starred = true)))
     }
 
-    /** Editions leave paused sources out, so a star there mustn't promise the next one. */
-    @Test
-    fun aStarOnAPausedSourceWaits() {
-        assertEquals("Starred, source paused", historyLine(article(ArticleState.NEW, starred = true), null, expires = true, paused = true, now = now))
-    }
-
     @Test
     fun anArticleInAnUnsentEditionNamesItsDay() {
         val inEdition = article(ArticleState.IN_EDITION, starred = true)

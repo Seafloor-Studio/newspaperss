@@ -13,6 +13,7 @@ import org.xmlpull.v1.XmlPullParserException
 import org.xmlpull.v1.XmlPullParserFactory
 import java.io.StringReader
 import java.time.Instant
+import com.app.newspaperss.core.net.siteHost
 import java.net.URI
 
 /** Parses RSS 2.0, RSS 1.0 (RDF), Atom and JSON Feed. */
@@ -58,12 +59,11 @@ object FeedParser {
         if (shared.isEmpty()) return items
         return items.map { item ->
             val id = item.guid
-            val sameSite = runCatching { host(URI(id)) == host(URI(item.url)) }.getOrDefault(false)
+            val sameSite = runCatching { siteHost(URI(id)) == siteHost(URI(item.url)) }.getOrDefault(false)
             if (item.url in shared && id != item.url && id.startsWith("http") && sameSite) item.copy(url = id) else item
         }
     }
 
-    private fun host(uri: URI) = uri.host?.lowercase()?.removePrefix("www.")
 
 
     /** True if [body] looks like a feed rather than an HTML page. */

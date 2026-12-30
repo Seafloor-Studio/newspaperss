@@ -17,6 +17,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.async
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -48,7 +49,6 @@ class PodcastMaker(
      * The same, in the background: Android stops a background run within 10 minutes, which at
      * background speed is about 30s of audio for every [PIECE_WORK_SECONDS] of work.
      */
-    private val backgroundPieceWorkSeconds: Double = BACKGROUND_PIECE_WORK_SECONDS,
     /**
      * What ended the last process, asked only when a line was in flight when it ended. Null means
      * Android doesn't say, which is below Android 11: then a death counts against the line, as it
@@ -85,7 +85,7 @@ class PodcastMaker(
         // for it, rather than loading Kokoro twice and writing the same piece.
         val asked = now()
         // A sentence that never ends would hold every run here: this, and no "Kokoro loaded", says so.
-        if (kokoroLock.isLocked) log.add("Waiting for Kokoro: the last run finishing its sentence, or the speed check")
+        if (kokoroLock.isLocked) log.add("Waiting for Kokoro: the last run finishing its sentence, the speed check, or pages being taken from another edition")
         kokoroLock.withLock {
             val waited = seconds(now() - asked)
             if (waited >= 1) log.add("Waited ${waited}s for the last run's sentence to end")
@@ -199,6 +199,119 @@ class PodcastMaker(
         }
     }
 
+    /**
+     * The pages of [editionId] Listen plays a recording for, or passes over, as it would find them
+     * now; null if that can't be told. Not found, a page is made unless an earlier run left it to
+     * its recording: audio nobody may hear, rather than a page with none because of a guess. Looked
+     * for again each time the edition comes up, so a page not yet made can still be left.
+     */
+    private suspend fun recordedPages(editionId: Long): Map<Int, LeftToRecording>? {
+        var notFound: String? = null
+        val recorded = try {
+            leftToRecordings(editionId).also { if (it == null) notFound = "its book wouldn't open" }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            notFound = e.javaClass.simpleName
+            null
+        }
+        notFound?.let {
+            log.add("Edition $editionId: couldn't find which pages play a recording ($it), so each is made as any other page, unless already left to its recording; looked for again the next time this edition comes up")
+        }
+        return recorded
+    }
+
+    /**
+     * Whether [page] is left to the recording that plays in its place, marking it so: an episode of
+     * two hours has cost Kokoro more than that to make a transcript nobody hears. Its heading is
+     * among the clips. Asked each time the edition comes up, as Listen decides each time it opens
+     * one: a page whose recording no longer plays, or that the reader turned back to the voice, is
+     * made after all. [recorded] is [recordedPages] for the edition.
+     */
+    private fun leftToRecording(editionId: Long, page: Int, recorded: Map<Int, LeftToRecording>?): Boolean {
+        val was = store.leftToRecording(editionId, page)
+        val recording = (recorded ?: return was)[page]
+        if (recording == null || voiceInstead(editionId, page)) {
+            val why = if (recording == null) "no longer plays a recording" else "the voice was chosen instead of its recording"
+            if (store.wantWhole(editionId, page)) log.add("Edition $editionId page $page: $why, so its body is made after all")
+            return false
+        }
+        if (!was) {
+            store.leaveToRecording(editionId, page)
+            val kept = store.linesMade(editionId, page)
+            log.add(
+                "Edition $editionId page $page: ${recording.why}, so " +
+                    (if (recording.heading > 0) "only its heading (${plural(recording.heading, "line")}) is made, with the clips" else "none of it is made") +
+                    if (kept > 0) "; the ${plural(kept, "line")} already made are kept" else "",
+            )
+        }
+        return true
+    }
+
+    /**
+     * Takes each page of [editionId] still to be made that another edition has made, and gives
+     * back the scripts of the rest as read here (null where one couldn't be read). Null if the
+     * podcast stopped being wanted meanwhile, or Kokoro was turned off: the pages after that
+     * weren't looked at. Needs no Kokoro loaded. Under [kokoroLock].
+     */
+    private suspend fun takeMade(editionId: Long, asked: String?, book: ListenBook, voice: PodcastVoice, recorded: Map<Int, LeftToRecording>?): MutableMap<Int, ListenScript?>? {
+        val scripts = HashMap<Int, ListenScript?>()
+        val elsewhere = store.madeKeys(except = editionId)
+        for (page in book.pages.indices) {
+            if (store.made(editionId, page) || store.live(editionId, page) || leftToRecording(editionId, page, recorded)) continue
+            if (!inUse() || !store.wanted(editionId, asked)) return null
+            val script = try {
+                script(book, page)
+            } catch (e: OutOfMemoryError) {
+                // Left for its turn in a run, where it fails as it would have; the pages after it are still found.
+                log.add("Edition $editionId page $page: too large to read for reuse")
+                continue
+            }
+            if (!reused(editionId, asked, page, script, voice, elsewhere)) scripts[page] = script
+        }
+        return scripts
+    }
+
+    /**
+     * Takes, for every podcast asked for, the pages another edition has already made: at once,
+     * off the charger, since linking audio that exists needs no Kokoro and next to no power. The
+     * pages still to make wait for [makeAll]. While a run is under way this does nothing: the run
+     * has the pages' files to itself, and takes them as each edition comes up.
+     */
+    suspend fun takeMadeNow() = withContext(Dispatchers.Default) {
+        // One at a time, each waiting for the last: an edition asked for while another's pages
+        // are taken isn't among those, and would otherwise find the lock held and wait for the charger.
+        takingLock.withLock { takeMadeUnlessBusy() }
+    }
+
+    private suspend fun takeMadeUnlessBusy() {
+        if (!kokoroLock.tryLock()) {
+            log.add("Audio already made isn't looked for now (a run or the speed check is under way); it is as the run comes to each edition")
+            return
+        }
+        try {
+            // A piece a stopped run is still keeping has its page's files.
+            if (stillKeeping?.isActive == true) {
+                log.add("Audio already made isn't looked for now (the last run is keeping its piece); it is when the phone charges")
+                return
+            }
+            for (editionId in store.waiting()) {
+                if (!inUse()) return
+                try {
+                    val voice = store.voice(editionId) ?: continue
+                    val asked = store.asked(editionId)
+                    ListenBook.open(editions, editionId)?.use { takeMade(editionId, asked, it, voice, recordedPages(editionId)) }
+                } catch (e: CancellationException) {
+                    throw e
+                } catch (e: Exception) {
+                    log.add("Edition $editionId: couldn't look for audio already made (${e.javaClass.simpleName}); looked for again when the phone charges")
+                }
+            }
+        } finally {
+            kokoroLock.unlock()
+        }
+    }
+
     private suspend fun makeUnderLock(run: Run) {
         // Loaded once, and again only for a podcast in another voice: loading takes seconds.
         var kokoro: Triple<PodcastVoice, Int, PodcastEngine>? = null
@@ -241,66 +354,11 @@ class PodcastMaker(
                     // Every page another edition has made is taken before any is made: a page that
                     // fails, or takes the app down, every run would otherwise keep those after it
                     // from their audio. Done each time the edition comes up, so a page made since
-                    // in a newer edition, which went first, is found too. The scripts read here
+                    // in a newer edition, which went first, is found too. The scripts read there
                     // are kept for the pages still to make, so none is read twice.
-                    val scripts = HashMap<Int, ListenScript?>()
-                    val elsewhere = store.madeKeys(except = editionId)
-                    // Not found, a page is made unless an earlier run left it to its recording: audio
-                    // nobody may hear, rather than a page with none because of a guess. Looked for
-                    // again each time the edition comes up, so a page not yet made can still be left.
-                    var notFound: String? = null
-                    val recorded = try {
-                        leftToRecordings(editionId).also { if (it == null) notFound = "its book wouldn't open" }
-                    } catch (e: CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        notFound = e.javaClass.simpleName
-                        null
-                    }
-                    notFound?.let {
-                        log.add("Edition $editionId: couldn't find which pages play a recording ($it), so each is made as any other page, unless already left to its recording; looked for again the next time this edition comes up")
-                    }
-
-                    // A page that plays a recording in its place is left to it: an episode of two
-                    // hours has cost Kokoro more than that to make a transcript nobody hears. Its
-                    // heading is among the clips. Asked each time the edition comes up, as Listen
-                    // decides each time it opens one: a page whose recording no longer plays, or
-                    // that the reader turned back to the voice, is made after all.
-                    fun leftToRecording(page: Int): Boolean {
-                        val was = store.leftToRecording(editionId, page)
-                        val recording = (recorded ?: return was)[page]
-                        if (recording == null || voiceInstead(editionId, page)) {
-                            val why = if (recording == null) "no longer plays a recording" else "the voice was chosen instead of its recording"
-                            if (store.wantWhole(editionId, page)) log.add("Edition $editionId page $page: $why, so its body is made after all")
-                            return false
-                        }
-                        if (!was) {
-                            store.leaveToRecording(editionId, page)
-                            val kept = store.linesMade(editionId, page)
-                            log.add(
-                                "Edition $editionId page $page: ${recording.why}, so " +
-                                    (if (recording.heading > 0) "only its heading (${plural(recording.heading, "line")}) is made, with the clips" else "none of it is made") +
-                                    if (kept > 0) "; the ${plural(kept, "line")} already made are kept" else "",
-                            )
-                        }
-                        return true
-                    }
-                    for (page in book.pages.indices) {
-                        if (store.made(editionId, page) || store.live(editionId, page) || leftToRecording(page)) continue
-                        if (!inUse()) {
-                            log.add("Stopped: Kokoro turned off or removed")
-                            return
-                        }
-                        if (!store.wanted(editionId, asked)) return@use
-                        val script = try {
-                            script(book, page)
-                        } catch (e: OutOfMemoryError) {
-                            // Left for its turn below, where it fails as it would have; the pages after it are still found.
-                            log.add("Edition $editionId page $page: too large to read for reuse")
-                            continue
-                        }
-                        if (!reused(editionId, asked, page, script, voice, elsewhere)) scripts[page] = script
-                    }
+                    val recorded = recordedPages(editionId)
+                    fun leftToRecording(page: Int) = leftToRecording(editionId, page, recorded)
+                    val scripts = takeMade(editionId, asked, book, voice, recorded) ?: return@use
                     for (page in book.pages.indices) {
                         if (store.made(editionId, page) || store.live(editionId, page) || leftToRecording(page)) continue
                         if (!inUse()) {
@@ -481,7 +539,7 @@ class PodcastMaker(
                 run.took((now() - began) / 1e9)
                 if (took >= SLOW_LINE_SECONDS) log.add("Page $page line $i took ${took}s (${lines[i].spoken.length} characters)")
                 next = i + 1
-                val workBound = if (run.background) minOf(pieceWorkSeconds, backgroundPieceWorkSeconds) else pieceWorkSeconds
+                val workBound = if (run.background) minOf(pieceWorkSeconds, BACKGROUND_PIECE_WORK_SECONDS) else pieceWorkSeconds
                 if ((current.seconds >= pieceSeconds || current.workSeconds >= workBound) && i < lines.lastIndex) {
                     current.keep(editionId, page, asked)
                     piece = null
@@ -641,6 +699,9 @@ class PodcastMaker(
         /** The last piece kept as a run stopped, which may outlast the run. */
         @Volatile
         private var stillKeeping: Job? = null
+
+        /** Held while [takeMadeNow] looks for pages, so two asked for at once take turns. */
+        private val takingLock = Mutex()
 
         /** A line taking this long is logged: one too long for a run would never be made. */
         private const val SLOW_LINE_SECONDS = 30

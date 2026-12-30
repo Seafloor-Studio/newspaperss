@@ -9,6 +9,7 @@ import com.app.newspaperss.data.ArticleState
 import com.app.newspaperss.data.EditionFinish
 import com.app.newspaperss.data.EditionMark
 import com.app.newspaperss.data.finishOf
+import com.app.newspaperss.data.finishedSince
 import com.app.newspaperss.data.EditionContent
 import com.app.newspaperss.data.EditionEntity
 import com.app.newspaperss.data.EditionRepository
@@ -35,6 +36,8 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.IOException
@@ -57,12 +60,13 @@ data class EditionDetail(
     fun isStarred(content: EditionContent): Boolean = canStar(content) && content.starredAt != null
 
     /**
-     * How the edition finished by itself: a ready one from the contents on screen, one let go for
-     * a newer edition since from its note. Null while it's ready to send, and for any other edition.
+     * How the edition finished by itself: a ready one from the contents on screen; one let go for
+     * a newer edition since from its note, or, let go as not sent, from the contents once the
+     * articles it gave back are all done. Null while it's ready to send, and for any other edition.
      */
     val finish: EditionFinish? = when (edition?.status) {
-        EditionStatus.READY -> finishOf(marks())
-        EditionStatus.FAILED -> EditionBuilder.finishedWhenReleased(edition)
+        EditionStatus.READY -> finishShown(edition, finishOf(marks()))
+        EditionStatus.FAILED -> finishShown(edition, finishedSince(marks(), starred = contents.any { it.state != null && it.starredAt != null }))
         else -> null
     }
 
@@ -154,12 +158,21 @@ class EditionDetailViewModel(
     val saidBySnackbar: StateFlow<EditionFinish?> = combine(expected, _finished) { expected, notice -> notice?.finish ?: expected }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
 
+    /**
+     * One tap's write, its finish check and its notice at a time. Two quick taps otherwise
+     * overlap: the first one's check sees the second's write, and its notice, carrying its own
+     * article, can land last, so Undo takes back the wrong tap.
+     */
+    private val taps = Mutex()
+    private var tapsMade = 0L
+
     /** An article's mark tapped: done on its own, or back for an edition (see [EditionRepository.toggleDone]). */
     fun toggleDone(articleId: Long) {
         // As the reader saw it when tapping: a tap says something only if it changes that.
         val shown = detail.value
         expected.value = shown?.finishAfterTap(articleId)?.takeIf { it != shown.finish }
-        viewModelScope.launch {
+        val tapNo = ++tapsMade
+        viewModelScope.launch { taps.withLock {
             val (toggled, tap) = editions.tapMark(id, articleId)
             when (toggled) {
                 SourceRepository.Toggled.HELD -> _notice.value = HELD_NOTICE
@@ -170,13 +183,14 @@ class EditionDetailViewModel(
                 }
                 SourceRepository.Toggled.UNCHANGED -> {}
             }
-            expected.value = null
-        }
+            // A later tap waiting for the lock has set its own.
+            if (tapNo == tapsMade) expected.value = null
+        } }
     }
 
     fun undoFinish(notice: FinishedNotice) {
         viewModelScope.launch {
-            if (editions.undoMark(id, notice.tap) == SourceRepository.Toggled.HELD) _notice.value = HELD_NOTICE
+            taps.withLock { if (editions.undoMark(id, notice.tap) == SourceRepository.Toggled.HELD) _notice.value = HELD_NOTICE }
         }
     }
 
