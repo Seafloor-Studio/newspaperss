@@ -1508,7 +1508,7 @@ whose Kindle and KOReader answers ask for more on the same page).
     Michael, Emma and George, each with a clip shipped in the app,
     what a paper takes to make here, **Delete all audio** with the space it takes, downloaded
     recordings included (Kokoro stays, so it can be made again), **Remove Kokoro** (back to Listening), and **Audio log**: what the making and playing did,
-    newest first, with Share to send it to whoever's fixing it. While it's in use, each scheduled edition's audio
+    newest first, with Share to send it to whoever's fixing it (without the natural voice it's on Listening under the downloads, once it holds anything: it records what recordings did too). While it's in use, each scheduled edition's audio
     is made after the book, only while the phone charges: unplugged, or
     stopped by Android, it keeps what's made, the sentence under way
     included, and carries on from there. It runs at low priority, so using

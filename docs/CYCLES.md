@@ -3,6 +3,13 @@
 For the next cycle: what each one should do differently. What was built is in
 [DEVLOG.md](DEVLOG.md). Newest first; the last ten or so.
 
+### Cycle U22 (30 Dec) — build: the audio log without the natural voice
+
+See [DEVLOG.md](DEVLOG.md).
+
+- **"Clean" isn't green.** #554 was merged while its build was still running: `mergeable_state` says `clean` as soon as nothing blocks, and no check is required here. The check list is read before every merge, by a script that refuses unless `build` and `claude-review` ended in success (`merge.sh` in the session's scratchpad; worth a place in `tools/`).
+- **A stacked branch carries a stale copy of the docs.** U20's branch still showed U12's backlog item unticked, because it was cut before main ticked it; "ticking" it there added a duplicate that only the rebase's diff showed. Before fixing a doc on a stacked branch, look at `origin/main`'s copy, and read `git diff origin/main -- docs/` after every rebase.
+
 ### Cycle U21 (30 Dec) — build: Schedule's two numbers
 
 See [DEVLOG.md](DEVLOG.md). Words only, so no fresh-eyes review; the screenshot is the check.
