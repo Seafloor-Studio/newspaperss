@@ -130,9 +130,16 @@ class SettingsViewModel(
 
     fun setRecordings(change: (Recordings) -> Recordings) {
         viewModelScope.launch {
-            store.update { it.copy(recordings = change(it.recordings)) }
-            // A kind ticked has recordings to download that weren't wanted before.
-            downloads?.request()
+            var lastOneOff = false
+            store.update {
+                val now = change(it.recordings)
+                lastOneOff = now == Recordings.NONE && it.recordings != Recordings.NONE
+                it.copy(recordings = now)
+            }
+            // A kind ticked has recordings to download that weren't wanted before. The last one
+            // unticked takes the place of a run under way, which would fetch the rest of its
+            // edition's list while the screen says nothing is downloaded.
+            downloads?.request(changed = lastOneOff)
         }
     }
 
