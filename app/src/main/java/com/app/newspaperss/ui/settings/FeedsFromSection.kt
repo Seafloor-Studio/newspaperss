@@ -1,25 +1,21 @@
 package com.app.newspaperss.ui.settings
 
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import android.text.format.DateFormat
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -31,7 +27,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -42,6 +37,8 @@ import com.app.newspaperss.data.SourceRepository
 import com.app.newspaperss.data.TtrssStatus
 import com.app.newspaperss.settings.FeedsFrom
 import com.app.newspaperss.ui.components.LocalClock
+import com.app.newspaperss.ui.components.RadioRow
+import com.app.newspaperss.ui.components.SwitchRow
 import com.app.newspaperss.ui.sources.MoveOffer
 import com.app.newspaperss.ui.sources.MoveProgress
 import com.app.newspaperss.ui.sources.MoveSheetDialog
@@ -150,11 +147,7 @@ private fun PhoneFeedsHere(vm: FeedsFromViewModel) {
 
 @Composable
 private fun SetupChoice(selected: Boolean, title: String, detail: String, onClick: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().selectable(selected, role = Role.RadioButton, onClick = onClick).heightIn(min = 48.dp).padding(vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        RadioButton(selected = selected, onClick = null)
+    RadioRow(selected, onClick, padding = PaddingValues(vertical = 8.dp)) {
         Column(Modifier.padding(start = 12.dp)) {
             Text(title, style = MaterialTheme.typography.bodyLarge)
             Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -220,12 +213,7 @@ private fun TtrssOptions(
         }
         TextButton(onClick = onChangeCategory) { Text("Change") }
     }
-    Row(
-        Modifier.fillMaxWidth()
-            .heightIn(min = 48.dp).toggleable(value = source.markReadOnServer, role = Role.Switch, onValueChange = onMarkRead)
-            .padding(vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+    SwitchRow(source.markReadOnServer, onMarkRead, padding = PaddingValues(vertical = 12.dp)) {
         Column(Modifier.weight(1f)) {
             Text("Sync read status with tt-rss")
             Text(
@@ -238,7 +226,6 @@ private fun TtrssOptions(
                 color = muted,
             )
         }
-        Switch(checked = source.markReadOnServer, onCheckedChange = null)
     }
     // Only with read sync on: without it, nothing flows either way.
     if (source.markReadOnServer) {
@@ -255,12 +242,7 @@ private fun TtrssOptions(
             ReadThereChoice("Read", "Read in tt-rss counts as read", !source.readThereIsSkipped, Modifier.weight(1f)) { onReadThereIsSkipped(false) }
             ReadThereChoice("Skipped", "Read in tt-rss counts as skipped", source.readThereIsSkipped, Modifier.weight(1f)) { onReadThereIsSkipped(true) }
         }
-        Row(
-            Modifier.fillMaxWidth()
-                .heightIn(min = 48.dp).toggleable(value = source.markExpiredRead, role = Role.Switch, onValueChange = onMarkExpiredRead)
-                .padding(vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+        SwitchRow(source.markExpiredRead, onMarkExpiredRead, padding = PaddingValues(vertical = 12.dp)) {
             Column(Modifier.weight(1f)) {
                 Text("Mark skipped and expired articles read in tt-rss")
                 Text(
@@ -273,15 +255,9 @@ private fun TtrssOptions(
                     color = muted,
                 )
             }
-            Switch(checked = source.markExpiredRead, onCheckedChange = null)
         }
     }
-    Row(
-        Modifier.fillMaxWidth()
-            .heightIn(min = 48.dp).toggleable(value = source.takeTtrssStars, role = Role.Switch, onValueChange = onTakeStars)
-            .padding(vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+    SwitchRow(source.takeTtrssStars, onTakeStars, padding = PaddingValues(vertical = 12.dp)) {
         Column(Modifier.weight(1f)) {
             Text("Starred in tt-rss goes in the paper")
             Text(
@@ -294,7 +270,6 @@ private fun TtrssOptions(
                 color = muted,
             )
         }
-        Switch(checked = source.takeTtrssStars, onCheckedChange = null)
     }
 }
 
@@ -352,22 +327,14 @@ private fun CategoryDialog(picker: CategoryPicker, current: Int?, onChoose: (Ttr
 /** [spoken] says what it's a choice of: TalkBack lands on "Read" or "Skipped" without having passed the line above them. */
 @Composable
 private fun ReadThereChoice(label: String, spoken: String, selected: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    Row(
-        modifier.heightIn(min = 48.dp).selectable(selected = selected, role = Role.RadioButton, onClick = onClick),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        RadioButton(selected = selected, onClick = null)
+    RadioRow(selected, onClick, modifier) {
         Text(label, modifier = Modifier.padding(start = 12.dp).semantics { contentDescription = spoken })
     }
 }
 
 @Composable
 private fun CategoryChoice(label: String, selected: Boolean, onClick: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(selected = selected, role = Role.RadioButton, onClick = onClick).padding(vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        RadioButton(selected = selected, onClick = null)
+    RadioRow(selected, onClick, padding = PaddingValues(vertical = 12.dp)) {
         Text(label, modifier = Modifier.padding(start = 12.dp))
     }
 }

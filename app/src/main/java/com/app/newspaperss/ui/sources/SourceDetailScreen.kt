@@ -28,7 +28,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
@@ -47,7 +46,6 @@ import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -87,6 +85,7 @@ import com.app.newspaperss.data.SourceKind
 import com.app.newspaperss.ui.components.BUILDING_NOTE
 import com.app.newspaperss.ui.components.LocalClock
 import com.app.newspaperss.ui.components.historyLine
+import com.app.newspaperss.ui.components.SwitchRow
 import com.app.newspaperss.ui.settings.SettingsViewModel
 import java.time.Instant
 import java.time.ZoneId
@@ -507,7 +506,7 @@ private fun SettingsSheet(
                     PaidPostsOption(publication?.skipPaidPosts == true, detail?.paidOnly ?: PaidOnlyCount(0, 0), viewModel::setSkipPaidPosts)
                 }
                 if (offered.recordings) add {
-                    SwitchRow(
+                    TitledSwitch(
                         "Its recordings in Listen",
                         "Readings and episodes play in place of the voice, from the next time you open an edition in Listen.",
                         publication?.recordingsOff != true,
@@ -539,18 +538,12 @@ private fun SheetNote(text: String, modifier: Modifier) = Text(
 )
 
 @Composable
-private fun SwitchRow(title: String, detail: String, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(
-        Modifier.fillMaxWidth()
-            .heightIn(min = 48.dp).toggleable(value = checked, role = Role.Switch, onValueChange = onChange)
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+private fun TitledSwitch(title: String, detail: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+    SwitchRow(checked, onChange, padding = PaddingValues(horizontal = 16.dp, vertical = 12.dp)) {
         Column(Modifier.weight(1f).padding(end = 16.dp)) {
             Text(title)
             Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
-        Switch(checked = checked, onCheckedChange = null)
     }
 }
 
@@ -570,7 +563,7 @@ private fun ChoiceRow(title: String, detail: String, onClick: () -> Unit, chevro
 
 @Composable
 private fun PaidPostsOption(skip: Boolean, paidOnly: PaidOnlyCount, onChange: (Boolean) -> Unit) {
-    SwitchRow(
+    TitledSwitch(
         "Skip posts with nothing free",
         when {
             skip && paidOnly.skipped > 0 -> "${plural(paidOnly.skipped, "post")} skipped so far: a title and a picture, nothing to read."

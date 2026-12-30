@@ -2,20 +2,15 @@ package com.app.newspaperss.ui.edition
 
 import android.net.Uri
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -23,15 +18,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.app.newspaperss.core.episodes.EpisodeKind
 import com.app.newspaperss.ui.components.kindName
 import com.app.newspaperss.ui.components.labelName
 import com.app.newspaperss.ui.components.openInBrowser
+import com.app.newspaperss.ui.components.RadioRow
 
 private const val NEW_ISSUE = "https://github.com/Seafloor-Studio/newspaperss/issues/new"
 
@@ -172,11 +166,7 @@ internal fun SendForALookDialog(link: ArticleLink, judged: EpisodeKind?, blocked
 /** One radio choice, the whole row its touch target. */
 @Composable
 private fun Choice(text: String, selected: Boolean, onSelect: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(selected, role = Role.RadioButton, onClick = onSelect),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        RadioButton(selected = selected, onClick = null)
+    RadioRow(selected, onSelect) {
         Spacer(Modifier.width(12.dp))
         Text(text)
     }
