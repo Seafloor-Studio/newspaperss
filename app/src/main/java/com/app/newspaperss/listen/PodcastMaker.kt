@@ -391,7 +391,12 @@ class PodcastMaker(
                         // that it ended it. Taken by Android, it's tried again; having taken the
                         // app down [CRASHES] times, it's the phone's from then on.
                         val death = clipDeath(editionId, text)
-                        if (death > CRASHES) continue
+                        if (death > CRASHES) {
+                            // Kept on the mark, as a page given up is kept: a later look mustn't
+                            // read some other exit as this clip's reprieve.
+                            store.tryingClip(editionId, text, true, death)
+                            continue
+                        }
                         currentCoroutineContext().ensureActive()
                         if (!inUse() || !store.wanted(editionId, asked)) return@use
                         run.tooLate()?.let {
@@ -445,6 +450,7 @@ class PodcastMaker(
     /** Which death in a row making a clip of [text] now would be, if the app ended making it: 1 unless the last try took the app down. */
     private fun clipDeath(editionId: Long, text: String): Int {
         val (deaths, since) = store.clipDeaths(editionId, text) ?: return 1
+        if (deaths > CRASHES) return deaths
         // Only a record of a death after the try began is that try's: an older one is another process's.
         val exit = lastExit()?.takeIf { since == null || it.atMs >= since }
         if (exit != null && !exit.crash) {
