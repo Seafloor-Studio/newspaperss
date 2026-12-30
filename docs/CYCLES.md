@@ -3,6 +3,12 @@
 For the next cycle: what each one should do differently. What was built is in
 [DEVLOG.md](DEVLOG.md). Newest first; the last ten or so.
 
+### Cycle U39 (30 Dec) — build: `listen/StoreFiles.kt`
+
+See [DEVLOG.md](DEVLOG.md). U36 to U38 went up as one pull request (three no-behaviour tidy-ups, one CI run); a change with behaviour or a migration still gets its own.
+
+- **Second time a falsification found an untested rule** (U35, and here). When extracting a shared helper, break each of its promises once; add the test for any that stays green.
+
 ### Cycle U38 (30 Dec) — build: URL helpers to `net/Urls.kt`
 
 See [DEVLOG.md](DEVLOG.md).

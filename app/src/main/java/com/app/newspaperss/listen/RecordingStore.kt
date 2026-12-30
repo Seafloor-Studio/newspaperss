@@ -5,7 +5,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import java.io.File
-import java.io.FileNotFoundException
 
 /**
  * The recordings downloaded for Listen, on disk: a folder for each edition, a file for each
@@ -119,14 +118,10 @@ class RecordingStore(val dir: File) {
         val part = part(editionId, url)
         part.delete()
         try {
-            java.nio.file.Files.createLink(part.toPath(), from.toPath())
-        } catch (_: Exception) {
-            try {
-                from.copyTo(part, overwrite = true)
-            } catch (_: java.io.IOException) {
-                part.delete()
-                return false
-            }
+            linkOrCopy(from, part)
+        } catch (_: java.io.IOException) {
+            part.delete()
+            return false
         }
         return keep(editionId, url)
     }
@@ -149,12 +144,6 @@ class RecordingStore(val dir: File) {
         }
     }
 
-    private fun fileKey(file: File): Any? = try {
-        java.nio.file.Files.readAttributes(file.toPath(), java.nio.file.attribute.BasicFileAttributes::class.java).fileKey()
-    } catch (_: Exception) {
-        null
-    }
-
     /** The newest edition whose downloads the reader deleted by hand: none up to it is downloaded again. */
     fun removedThrough(): Long = read(File(dir, REMOVED))?.trim()?.toLongOrNull() ?: 0L
 
@@ -175,20 +164,9 @@ class RecordingStore(val dir: File) {
         changed()
     }
 
-    private fun read(file: File): String? = try {
-        file.readText()
-    } catch (_: FileNotFoundException) {
-        null
-    }
+    private fun read(file: File): String? = readOrNull(file)
 
-    /** Does nothing once the file's folder is deleted, so nothing finishing late brings it back. */
-    private fun write(file: File, text: String) {
-        try {
-            if (file.parentFile?.exists() == true) file.writeText(text)
-        } catch (_: FileNotFoundException) {
-            // Deleted between the check and the write.
-        }
-    }
+    private fun write(file: File, text: String) = writeInFolder(file, text)
 
     private companion object {
         const val AUDIO = "audio"
@@ -199,7 +177,6 @@ class RecordingStore(val dir: File) {
         const val REMOVED = "removed"
         val UNFINISHED = setOf(PART, TAG, TRIES)
 
-        fun hash(text: String): String =
-            java.security.MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).take(16).joinToString("") { "%02x".format(it) }
+        fun hash(text: String): String = shortHash(text)
     }
 }

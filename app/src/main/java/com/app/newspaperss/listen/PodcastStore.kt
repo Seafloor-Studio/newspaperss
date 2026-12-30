@@ -6,7 +6,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import java.io.File
-import java.io.FileNotFoundException
 import java.io.IOException
 import java.util.Locale
 import java.util.UUID
@@ -135,12 +134,6 @@ class PodcastStore(val dir: File) {
             seen != null && fileKey(file)?.let { !seen.add(it) } == true -> 0L
             else -> file.length()
         }
-    }
-
-    private fun fileKey(file: File): Any? = try {
-        java.nio.file.Files.readAttributes(file.toPath(), java.nio.file.attribute.BasicFileAttributes::class.java).fileKey()
-    } catch (_: Exception) {
-        null
     }
 
     fun voice(editionId: Long): PodcastVoice? =
@@ -434,11 +427,7 @@ class PodcastStore(val dir: File) {
             if (target.exists()) continue
             val part = scratch(editionId, page, piece.firstLine)
             part.delete()
-            try {
-                java.nio.file.Files.createLink(part.toPath(), piece.audio.toPath())
-            } catch (_: Exception) {
-                piece.audio.copyTo(part, overwrite = true)
-            }
+            linkOrCopy(piece.audio, part)
             try {
                 // Its folder gone under it: nothing of this page is here to finish.
                 if (!keep(editionId, asked, page, piece.firstLine, part, piece.starts)) return false
@@ -457,19 +446,9 @@ class PodcastStore(val dir: File) {
         dir.listFiles { file -> file.name.endsWith(".$PART") }?.forEach { it.delete() }
     }
 
-    // Not checked with exists() first: the readers aren't synchronized, so a delete can land between
-    // the check and the read, and the screen showing the podcast would throw.
-    private fun read(editionId: Long, name: String): String? = try {
-        File(folder(editionId), name).readText()
-    } catch (_: FileNotFoundException) {
-        null
-    }
+    private fun read(editionId: Long, name: String): String? = readOrNull(File(folder(editionId), name))
 
-    /** Does nothing once [editionId]'s folder is deleted, so nothing finishing late brings it back. */
-    private fun write(editionId: Long, name: String, text: String) {
-        val folder = folder(editionId)
-        if (folder.exists()) File(folder, name).writeText(text)
-    }
+    private fun write(editionId: Long, name: String, text: String) = writeInFolder(File(folder(editionId), name), text)
 
     @Synchronized
     fun delete(editionId: Long) {
@@ -505,8 +484,7 @@ class PodcastStore(val dir: File) {
         private const val CLIP = "clip"
         private const val RECORDED = "recorded"
 
-        private fun hash(text: String): String =
-            java.security.MessageDigest.getInstance("SHA-256").digest(text.toByteArray()).take(16).joinToString("") { "%02x".format(it) }
+        private fun hash(text: String): String = shortHash(text)
     }
 }
 
