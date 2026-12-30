@@ -1501,7 +1501,9 @@ whose Kindle and KOReader answers ask for more on the same page).
     the next Wi-Fi by itself); then a 20-second check times this phone and
     says what your paper would take to make: up to about an hour, "This
     phone can do it"; up to 2½ hours, "slow, but it can"; beyond, "Too
-    slow", offering only Remove and the paper size that would fit. A 32-bit
+    slow", offering only Remove and the paper size that would fit. A download
+    cancelled or failed keeps what arrived for the next try; **Remove what's
+    downloaded**, with the space it takes, frees it. A 32-bit
     phone sees the option greyed, with why. In use, a row under it,
     **Voices and audio** (the voice picked and the space its audio takes),
     opens a page of its own, so Listening stays one screen: Heart,

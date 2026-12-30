@@ -1930,6 +1930,18 @@ class ScreenshotTest {
         return SettingsViewModel(store, podcast = setup, downloads = downloads) {}
     }
 
+    /** A download cancelled part way: what arrived is still on the phone, and can be removed. */
+    @Test
+    fun settingsListeningWithKokoroLeftOver() {
+        val install = shownKokoro(installed = false)
+        java.io.File(install.dir, "model.onnx.part").apply { parentFile!!.mkdirs(); writeBytes(ByteArray(154_000_000)) }
+        val vm = podcastSettings(install = install)
+        shoot("07p2-settings-podcast-leftover", ready = { vm.settings.value != null }, act = {
+            compose.idleUntil { compose.onAllNodes(hasText("Remove what's downloaded")).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNode(hasText("of Kokoro is on this phone", substring = true)).performScrollTo()
+        }) { SettingsPageScreen(vm, SettingsPage.LISTENING, onBack = {}) }
+    }
+
     @Test
     fun settingsListeningWithThePodcast() {
         val vm = podcastSettings()
