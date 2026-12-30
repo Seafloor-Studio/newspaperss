@@ -21,6 +21,7 @@ caught, and what got in the way. Newest first. Times are Pacific.
 ### Choosing what to download when nothing is (cycle U24)
 - **Why:** from the screen audit (debug builds). With every kind of recording unticked, Download recordings still offered All, Only those that replace an article and Never, and the mobile data switch, none of which did anything.
 - **Changed:** they're greyed, keeping the choice, under "No kind of recording is ticked above, so nothing is downloaded." Recordings now says a change is used from the next edition opened in Listen. The item's other half, a recording's note and switch vanishing while paused, stays in the backlog.
+- **Review:** one real gap, fixed. A download already under way kept fetching the rest of its edition's list after the last tick went off, and the greyed Never and mobile data switch could no longer stop it; unticking the last kind now replaces that run with one that finds nothing to fetch. The test also checks the stored choice stays selected. Left: the note doesn't say whole files already downloaded stay until their edition goes.
 
 ### What a stopped download left behind (cycle U23)
 - **Why:** from the screen audit (debug builds). A Kokoro download cancelled or failed keeps what arrived, so the next try carries on from it. Remove only showed once Kokoro was set up, so up to a few hundred MB had no way off the phone.
