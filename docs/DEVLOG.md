@@ -20,7 +20,9 @@ caught, and what got in the way. Newest first. Times are Pacific.
 
 ### One list of podcast-player sites (cycle U13)
 - **Why:** from the architecture audit. The episode detector and the article cleaner each had a list of sites whose embedded player is a podcast episode, and they'd drifted: the detector knew Spreaker, Pinecast, Player FM and Spotify for Creators, the cleaner didn't, so such a player counted as the post's episode and was then dropped from the article with no "Listen on" link.
-- **Changed:** `PodcastPlayers.NAMES` in `:core` is the one table; the detector reads its sites and the cleaner its names, adding only what isn't a podcast host (Spotify's own player, SoundCloud, Bandcamp, Pocket Casts, video sites). The four sites now leave "Listen on Spreaker" and the like. The detector's list is unchanged apart from matching Apple's player by `podcasts.apple.com`; the episode corpus passes.
+- **Changed:** `PodcastPlayers.NAMES` in `:core` is the one table; the detector reads its sites and the cleaner its names, adding only what isn't a podcast host (Spotify's own player, SoundCloud, Bandcamp, Pocket Casts, video sites). The four sites now leave "Listen on Spreaker" and the like. The episode corpus passes.
+- **Review:** the detector looked for a site's name anywhere in a frame's address, so a like button carrying a link to a show's Apple Podcasts page would have counted as its player (and, before this cycle, any address with `player.fm` in its query). It now goes by the frame's host, as the cleaner does (`PodcastPlayers.nameOf`). Left: the link is the player's own address, which opens as a bare player, as it already did for Simplecast or Megaphone.
+
 ### DESIGN's four contradictions (cycle U12)
 - **Why:** the screen audit found DESIGN saying two things, or not what the app does, in four places.
 - **Changed (docs only):** Sources: only a tt-rss category folds. Sending marks "Sent" only what was still waiting. A recording's download lasts as long as **Keep on this phone** keeps the book (7, 14 or 30), not "14". The account's page lists all its tt-rss settings. Each checked against the code.
