@@ -138,6 +138,70 @@ sealed interface Outcome {
 }
 
 /**
+ * What [Readings] found for one edition, as it was opened: its pages' recordings, and the episodes
+ * after its end, whose pages follow its closing page. The edition's [ListenBook] carries it.
+ *
+ * @param titleEnds each notes post's page, and the last line of its title.
+ * @param outcomes what Listen does with each page that has a recording, or is about one, by page.
+ * @param passedOver pages Listen passes over: audio versions whose recording plays on their post's
+ *   page, so their own short text ("Audio version of …") would only repeat it.
+ * @param ending the episodes that play after the closing page, in book order.
+ */
+class EditionReadings internal constructor(
+    val editionId: Long,
+    private val articles: Int,
+    private val readings: Map<Int, Reading>,
+    val ending: List<EndEpisode>,
+    private val titleEnds: Map<Int, Int>,
+    val outcomes: Map<Int, Outcome>,
+    val passedOver: Set<Int>,
+) {
+    /** The recording that plays for [page], if it has one. */
+    fun at(page: Int): Reading? = readings[page] ?: ending.getOrNull(page - articles - 1)?.reading
+
+    /**
+     * Said after [page]'s title, read by the voice, when it's a notes post whose episode
+     * plays after the edition: the note above its page says so, but nothing would aloud.
+     */
+    fun preludeAt(page: Int): Readings.Prelude? = titleEnds[page]?.let { Readings.Prelude(Readings.NOTES_PRELUDE, it) }
+
+    /**
+     * The pages whose body Listen doesn't ask the voice for, and why: one that plays a recording
+     * in its place, after its heading, or is passed over. Not the episodes after the edition,
+     * which aren't pages of its book. For [PodcastMaker], which makes only what the voice will say.
+     */
+    fun leftToRecordings(): Map<Int, LeftToRecording> =
+        readings.mapValues { (_, reading) -> LeftToRecording("plays ${if (reading.episode) "its episode" else "its recorded reading"}", reading.bodyLine) } +
+            passedOver.associateWith { LeftToRecording("is passed over (its recording plays on page ${(outcomes[it] as? Outcome.PlaysWith)?.page})", 0) }
+
+    /** The pages passed over whose recording plays on [page]: heard when it is. */
+    fun passedOverWith(page: Int): List<Int> = passedOver.filter { outcomes[it] == Outcome.PlaysWith(page) }
+
+    /** Every recording Listen plays: those in an article's place, in book order, then the episodes after its end. */
+    fun recordings(): List<Reading> = readings.toSortedMap().values + ending.map { it.reading }
+
+    /**
+     * Everything the voice says around the recordings that isn't a line it reads from the
+     * edition: each heading before its recording, the prelude and the announcement, and a notes
+     * post's heading to its title and the line after it, and what's said for an episode that
+     * won't play. The natural voice makes these ahead (see [PodcastMaker]), so they're heard in
+     * it too.
+     */
+    suspend fun spokenAround(script: suspend (page: Int) -> ListenScript?): List<String> {
+        val pages = readings.entries.map { (page, reading) -> page to reading } +
+            ending.mapIndexed { i, end -> articles + 1 + i to end.reading }
+        return pages.flatMap { (page, reading) ->
+            // Kokoro speaks English: a heading in another language stays the phone's.
+            val heading = script(page)?.takeIf { PodcastMaker.english(it.language) }?.lines?.take(reading.bodyLine)?.map { it.spoken }.orEmpty()
+            listOfNotNull(reading.prelude) + heading + announcement(reading)
+        }.plus(
+            // A notes post's heading to its title is said apart from its page, before the prelude (see [preludeAt]).
+            titleEnds.flatMap { (page, end) -> script(page)?.takeIf { PodcastMaker.english(it.language) }?.lines?.take(end + 1)?.map { it.spoken }.orEmpty() },
+        ).plus(listOf(Readings.NOTES_PRELUDE, Readings.WONT_PLAY).filter { ending.isNotEmpty() }).distinct()
+    }
+}
+
+/**
  * Which pages of the edition Listen has open play a recording (see [Reading]). Worked out when
  * the edition is opened, so the voice can be chosen at once as each article starts; [choices]
  * are the kinds the reader lets play, read then, so a change in Settings waits for the next
@@ -149,21 +213,11 @@ class Readings(
     private val log: (String) -> Unit = {},
 ) {
     /**
-     * The edition Listen has open, its pages' recordings, and the episodes after its end, whose
-     * pages follow its closing page: only one edition is open at a time.
+     * What was found for the edition Listen has open: only one is open at a time. For the player,
+     * which asks page by page long after the book was opened; anything else opening an edition
+     * reads what its [ListenBook] carries.
      */
-    @Volatile private var loaded: Loaded? = null
-
-    /** @param titleEnds each notes post's page, and the last line of its title. */
-    private class Loaded(
-        val editionId: Long,
-        val articles: Int,
-        val readings: Map<Int, Reading>,
-        val ending: List<EndEpisode>,
-        val titleEnds: Map<Int, Int>,
-        val outcomes: Map<Int, Outcome>,
-        val passedOver: Set<Int>,
-    )
+    @Volatile private var loaded: EditionReadings? = null
 
     /** Said after line [afterLine] of a page, its title's last. */
     data class Prelude(val text: String, val afterLine: Int)
@@ -175,86 +229,19 @@ class Readings(
         const val WONT_PLAY = "The episode won't play right now."
     }
 
-    /** The recording that plays for [page] of [editionId], if it has one. */
-    fun at(editionId: Long, page: Int): Reading? {
-        val l = loaded?.takeIf { it.editionId == editionId } ?: return null
-        return l.readings[page] ?: l.ending.getOrNull(page - l.articles - 1)?.reading
-    }
+    /** What [load] last found, if it was for [editionId]. */
+    fun of(editionId: Long): EditionReadings? = loaded?.takeIf { it.editionId == editionId }
 
     /**
-     * Said after [page]'s title, read by the voice, when it's a notes post whose episode
-     * plays after the edition: the note above its page says so, but nothing would aloud.
-     */
-    fun preludeAt(editionId: Long, page: Int): Prelude? =
-        loaded?.takeIf { it.editionId == editionId }?.titleEnds?.get(page)?.let { Prelude(NOTES_PRELUDE, it) }
-
-    /** What Listen does with each page of [editionId] that has a recording, or is about one, by page. */
-    fun outcomes(editionId: Long): Map<Int, Outcome>? = loaded?.takeIf { it.editionId == editionId }?.outcomes
-
-    /**
-     * Pages of [editionId] Listen passes over: audio versions whose recording plays on their post's
-     * page, so their own short text ("Audio version of …") would only repeat it.
-     */
-    fun passedOver(editionId: Long): Set<Int> = loaded?.takeIf { it.editionId == editionId }?.passedOver.orEmpty()
-
-    /**
-     * The pages of [editionId] whose body Listen doesn't ask the voice for, and why: one that plays
-     * a recording in its place, after its heading, or is passed over. Not the episodes after the
-     * edition, which aren't pages of its book. For [PodcastMaker], which makes only what the voice
-     * will say. Null unless [load] has read the edition.
-     */
-    fun leftToRecordings(editionId: Long): Map<Int, LeftToRecording>? = loaded?.takeIf { it.editionId == editionId }?.let { l ->
-        l.readings.mapValues { (_, reading) -> LeftToRecording("plays ${if (reading.episode) "its episode" else "its recorded reading"}", reading.bodyLine) } +
-            l.passedOver.associateWith { LeftToRecording("is passed over (its recording plays on page ${(l.outcomes[it] as? Outcome.PlaysWith)?.page})", 0) }
-    }
-
-    /**
-     * [leftToRecordings] for an edition's book, opened here to find them. Throws what kept them
-     * from being found, where Listen carries on without: [PodcastMaker] says so in its log. Null
-     * if the book is gone.
+     * [EditionReadings.leftToRecordings] for an edition's book, opened here to find them. Throws
+     * what kept them from being found, where Listen carries on without: [PodcastMaker] says so in
+     * its log. Null if the book is gone.
      */
     suspend fun leftToRecordings(editions: EditionRepository, editionId: Long): Map<Int, LeftToRecording>? {
         var notFound: Exception? = null
-        val found = ListenBook.open(editions, editionId, this) { notFound = it }?.use { leftToRecordings(editionId) }
+        val found = ListenBook.open(editions, editionId, this) { notFound = it }?.use { it.readings?.leftToRecordings() }
         notFound?.let { throw it }
         return found
-    }
-
-    /** The pages passed over whose recording plays on [page] of [editionId]: heard when it is. */
-    fun passedOverWith(editionId: Long, page: Int): List<Int> = loaded?.takeIf { it.editionId == editionId }?.let { l ->
-        l.passedOver.filter { l.outcomes[it] == Outcome.PlaysWith(page) }
-    }.orEmpty()
-
-    /**
-     * Every recording Listen plays for [editionId]: those in an article's place, in book order,
-     * then the episodes after its end. Null unless [load] has read the edition.
-     */
-    fun recordings(editionId: Long): List<Reading>? = loaded?.takeIf { it.editionId == editionId }?.let { l ->
-        l.readings.toSortedMap().values + l.ending.map { it.reading }
-    }
-
-    /** The episodes that play after [editionId]'s closing page, in book order. */
-    fun ending(editionId: Long): List<EndEpisode> = loaded?.takeIf { it.editionId == editionId }?.ending.orEmpty()
-
-    /**
-     * Everything the voice says around [editionId]'s recordings that isn't a line it reads from
-     * the edition: each heading before its recording, the prelude and the announcement, and a
-     * notes post's heading to its title and the line after it, and what's said for an episode that
-     * won't play. The natural voice makes these ahead (see
-     * [PodcastMaker]), so they're heard in it too. Empty unless [load] has read the edition.
-     */
-    suspend fun spokenAround(editionId: Long, script: suspend (page: Int) -> ListenScript?): List<String> {
-        val l = loaded?.takeIf { it.editionId == editionId } ?: return emptyList()
-        val pages = l.readings.entries.map { (page, reading) -> page to reading } +
-            l.ending.mapIndexed { i, end -> l.articles + 1 + i to end.reading }
-        return pages.flatMap { (page, reading) ->
-            // Kokoro speaks English: a heading in another language stays the phone's.
-            val heading = script(page)?.takeIf { PodcastMaker.english(it.language) }?.lines?.take(reading.bodyLine)?.map { it.spoken }.orEmpty()
-            listOfNotNull(reading.prelude) + heading + announcement(reading)
-        }.plus(
-            // A notes post's heading to its title is said apart from its page, before the prelude (see [preludeAt]).
-            l.titleEnds.flatMap { (page, end) -> script(page)?.takeIf { PodcastMaker.english(it.language) }?.lines?.take(end + 1)?.map { it.spoken }.orEmpty() },
-        ).plus(listOf(NOTES_PRELUDE, WONT_PLAY).filter { l.ending.isNotEmpty() }).distinct()
     }
 
     /**
@@ -340,7 +327,7 @@ class Readings(
             val script = try { script(end.notesPage) } catch (e: CancellationException) { throw e } catch (e: Exception) { null }
             end.notesPage to (script?.let(::titleEnd) ?: 0)
         }
-        loaded = Loaded(editionId, contents.size, found, ending, titleEnds, outcomes, passedOver)
+        loaded = EditionReadings(editionId, contents.size, found, ending, titleEnds, outcomes, passedOver)
         log(
             "Readings: edition $editionId, recorded readings: ${notes.joinToString().ifEmpty { "none" }}" +
                 (if (choices.playReadings) "" else " (readings are switched off)") +
