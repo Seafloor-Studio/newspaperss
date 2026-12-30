@@ -83,7 +83,8 @@ class SourceRepository(private val db: AppDatabase, private val clock: Clock = C
             val listedAt = source?.feedsListedAt
             val keys = if (listedAt != null) {
                 // A left-out one outside the paper's category too: its list is its only way back.
-                publications.filter { it.listed || it.leftOut }.map { it.key } + seen.filter { !it.lastSeen.isBefore(listedAt) }.map { it.originId }
+                // Not one tt-rss no longer has.
+                publications.filter { it.listed || (it.leftOut && it.inAccount) }.map { it.key } + seen.filter { !it.lastSeen.isBefore(listedAt) }.map { it.originId }
             } else {
                 seen.map { it.originId } + publications.filter { it.leftOut }.map { it.key }
             }

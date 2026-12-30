@@ -347,7 +347,7 @@ class EditionRepository(
     /** While an edition is being made, articles can be starred but not unstarred or marked read. */
     fun observeBuilding(): Flow<Boolean> = db.editions().observeBuilding(clock)
 
-    /** Starred articles waiting for an edition, from sources that aren't paused. */
+    /** Starred articles waiting for an edition, whatever their source. */
     fun observeStarredWaiting(): Flow<Int> = db.articles().observeStarredWaiting()
 
     /**

@@ -244,7 +244,7 @@ fun EditionDetailScreen(
                                 choices?.more.orEmpty().forEach { action ->
                                     // One let go waits while an edition is being made, which may be taking its
                                     // articles, as the line under a not-sent one's status does.
-                                    val waiting = action == MoreAction.MARK_SENT && building && detail?.edition?.let(EditionBuilder::released) == true
+                                    val waiting = (action == MoreAction.MARK_SENT || action == MoreAction.SEND) && building && detail?.edition?.let(EditionBuilder::released) == true
                                     DropdownMenuItem(enabled = !waiting, text = {
                                         Column {
                                             Text(action.label)

@@ -58,7 +58,9 @@ internal data class HeaderStatus(
     val saysNoArticles: Boolean = false,
 )
 
-internal const val LEFT_OUT_LINE = "Left out of your paper"
+internal /** A feed left out before the paper was narrowed to another category: bringing it back alone won't put it in. */
+const val OUTSIDE_CATEGORY_NOTE = "It's also outside the category your paper comes from, so bringing it back won't put it in your paper. Articles from is in Settings."
+const val LEFT_OUT_LINE = "Left out of your paper"
 internal const val PHONE_LEFT_OUT_NOTE = "It stays on Sources and isn't fetched. Starred articles from it still go in."
 internal const val ACCOUNT_LEFT_OUT_LINE = "Your tt-rss is left out of your paper · nothing new comes in"
 private const val UNTIL_CLEARED = "Nothing new comes from it until this clears."
@@ -121,7 +123,12 @@ internal fun feedStatus(
     return when {
         publication?.leftOut == true -> HeaderStatus(
             LEFT_OUT_LINE,
-            notes = listOf(HeaderNote("It stays in your tt-rss and isn't fetched. Starred articles from it still go in.")),
+            notes = listOf(
+                HeaderNote(
+                    if (publication.outsideCategory) OUTSIDE_CATEGORY_NOTE
+                    else "It stays in your tt-rss and isn't fetched. Starred articles from it still go in.",
+                ),
+            ),
             action = HeaderAction.BringBack,
         )
         account?.paused == true -> HeaderStatus(

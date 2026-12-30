@@ -346,6 +346,12 @@ class TtrssSyncTest {
             listOf("Daily News" to false, "Quarterly Review" to true),
             sources.observeFeeds(source.id).first().map { it.title to it.inPaper },
         )
+
+        // Unsubscribed in tt-rss: nothing is left to bring back.
+        server.feeds.remove(8)
+        db.sources().setTtrssCategory(source.id, 2, "Essays")
+        sync.syncAll()
+        assertEquals(listOf("Quarterly Review"), sources.observeFeeds(source.id).first().map { it.title })
     }
 
     @Test

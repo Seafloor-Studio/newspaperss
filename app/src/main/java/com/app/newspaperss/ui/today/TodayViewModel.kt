@@ -58,7 +58,7 @@ data class TodayState(
     val kindleReader: Boolean = false,
     /** What to call the reader's e-reader in prompts. */
     val deviceName: String = "e-reader",
-    /** Starred articles not yet in an edition, from sources that aren't paused. */
+    /** Starred articles not yet in an edition. */
     val starredWaiting: Int = 0,
     /** Editions just sent to a Kindle, and how, which can take a few minutes to arrive. */
     val sentToKindle: Map<Long, KindleSend> = emptyMap(),
