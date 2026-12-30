@@ -30,7 +30,7 @@ Decided by madCode on 30 Dec (each is approved to build):
 - [x] **Decided 30 Dec, leave it: the article view's bar title is cut to a few letters at 200% text.** The full title is just below in large type.
 
 Debug builds only (the natural voice and recordings; no decision needed):
-- [ ] **Download recordings stays live with every Recordings tick off,** and a recording's note and "voice instead" switch vanish while paused. *Fix:* disable the first with a line saying why; keep the second while paused. Recordings also says a change applies from the next edition opened.
+- [ ] **A recording's note and "voice instead" switch vanish while paused.** *Fix:* keep them while paused. (The other half, Download recordings staying live with every Recordings tick off, was cycle U24.)
 
 Cleanup:
 
@@ -593,6 +593,7 @@ A first step, if wanted: move `:core` to Kotlin Multiplatform, which also keeps 
 
 ## Done
 
+- [x] **Download recordings is greyed, and says why, with every Recordings tick off** *(U24)*; Recordings says a change is used from the next edition opened.
 - [x] **What a cancelled or failed Kokoro download left can be removed** *(U23)*, from Listening.
 - [x] **The audio log is on Listening when the natural voice's page isn't there** *(U22)*, once it holds anything.
 - [x] **Schedule says how long before its time a paper with audio starts** *(U21)*: "1 hour 40 minutes before 6:30 AM" under "Starts at 4:50 AM", where it said "70 minutes earlier".

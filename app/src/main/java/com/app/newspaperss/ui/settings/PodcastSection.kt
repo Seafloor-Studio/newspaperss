@@ -459,7 +459,7 @@ internal fun PodcastLogButton(vm: SettingsViewModel, onlyWithLines: Boolean = fa
 }
 
 @Composable
-private fun Note(text: String, modifier: Modifier = Modifier) {
+internal fun Note(text: String, modifier: Modifier = Modifier) {
     Text(text, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = modifier)
 }
 

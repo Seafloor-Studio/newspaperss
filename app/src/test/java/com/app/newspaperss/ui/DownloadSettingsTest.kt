@@ -1,5 +1,6 @@
 package com.app.newspaperss.ui
 
+import com.app.newspaperss.settings.Recordings
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -152,6 +153,28 @@ class DownloadSettingsTest {
         compose.onNodeWithText("Download over mobile data").performScrollTo().assertIsNotEnabled()
         assertEquals("nothing was queued", emptyList<Pair<Boolean, Boolean>>(), scheduled)
         waitFor("Those already downloaded stay until their edition goes.")
+    }
+
+    /**
+     * No recording is played, so none is downloaded: the choice says so, keeps what was chosen, and
+     * a run under way is replaced by one that finds nothing to fetch.
+     */
+    @Test
+    fun withNoKindOfRecordingTickedTheDownloadChoiceIsOffAndSaysWhy() {
+        runBlocking { store.update { it.copy(recordings = Recordings.NONE.copy(episodes = true), downloadRecordings = DownloadRecordings.REPLACING) } }
+        show()
+        waitFor("Download over mobile data")
+        compose.onNodeWithText("Transcripts").performScrollTo().performClick()
+        waitFor("No kind of recording is ticked above, so nothing is downloaded.")
+        compose.idleUntil { scheduled.lastOrNull() == (false to true) }
+        compose.onNodeWithText("Only those that replace an article").performScrollTo().assertIsNotEnabled().assertIsSelected()
+        compose.onNodeWithText("Download over mobile data").performScrollTo().assertIsNotEnabled()
+        waitFor("Nothing is downloaded.")
+        compose.onNodeWithText("Transcripts").performScrollTo().performClick()
+        compose.idleUntil { shown("No kind of recording is ticked above") == 0 }
+        assertEquals(DownloadRecordings.REPLACING, settings().downloadRecordings)
+        compose.onNodeWithText("All").performScrollTo().assertIsEnabled().performClick()
+        compose.idleUntil { settings().downloadRecordings == DownloadRecordings.ALL }
     }
 
     /** No natural voice, so no Voices and audio page: the space downloads take, and deleting them, are on Listening itself. */

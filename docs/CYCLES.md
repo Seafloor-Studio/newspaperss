@@ -3,6 +3,12 @@
 For the next cycle: what each one should do differently. What was built is in
 [DEVLOG.md](DEVLOG.md). Newest first; the last ten or so.
 
+### Cycle U24 (30 Dec) — build: Download recordings with nothing to download
+
+See [DEVLOG.md](DEVLOG.md).
+
+- **Disabling a control removes whatever it was the only way to do.** Never and the mobile data switch were also how a reader stopped a download under way. Before greying something, list what tapping it did besides storing a choice.
+
 ### Cycle U23 (30 Dec) — build: a stopped Kokoro download's leftovers
 
 See [DEVLOG.md](DEVLOG.md).

@@ -1019,6 +1019,9 @@ whose Kindle and KOReader answers ask for more on the same page).
     (not the episodes after the edition) or **Never**; and **Download over
     mobile data**, off by default, so they wait for Wi-Fi. A change is
     caught up for every edition that still has its book, newest first.
+    With no kind of recording ticked under Recordings, these are greyed,
+    keeping their choice, under "No kind of recording is ticked above, so
+    nothing is downloaded."
     - Until one is downloaded, or if it can't be, it streams as before.
       Only a whole file is played: a part-fetched one waits under another
       name, and carries on from where it stopped if the server names the
