@@ -331,18 +331,20 @@ private fun FromAnotherReader(s: OnboardingState, vm: OnboardingViewModel) {
     }
     Text("Already use a feed reader?", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 16.dp).semantics { heading() })
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedButton(onClick = { importFile.launch(arrayOf("*/*")) }) { Text("Import an OPML file") }
+        OutlinedButton(onClick = { importFile.launch(arrayOf("*/*")) }, enabled = s.fileImport != FileImport.Reading) { Text("Import an OPML file") }
     }
     val result = s.fileImport
     // An import that added something says so as the count: it's what lets the reader go on.
-    val status = when {
+    val problem = when {
         result == FileImport.Reading -> "Reading the file…"
         result == FileImport.Failed -> OPML_UNREADABLE
         result is FileImport.Done && result.inFile == 0 -> OPML_EMPTY
         result is FileImport.Done && result.added == 0 -> opmlAdded(result.inFile, result.added)
-        s.phoneFeeds > 0 -> "${plural(s.phoneFeeds, "source")} added. Pick more below, or go on; you can remove any later in Sources."
         else -> null
     }
+    val count = if (s.phoneFeeds > 0) "${plural(s.phoneFeeds, "source")} added. Pick more below, or go on; you can remove any later in Sources." else null
+    // Both lines: a second file that fails doesn't take away what the first one added.
+    val status = listOfNotNull(problem, count).joinToString("\n").ifEmpty { null }
     status?.let {
         Text(it, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp).semantics { liveRegion = LiveRegionMode.Polite })
     }

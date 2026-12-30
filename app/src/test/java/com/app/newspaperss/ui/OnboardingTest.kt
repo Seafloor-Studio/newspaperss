@@ -791,6 +791,23 @@ class OnboardingTest {
         assertEquals(2, runBlocking { db.sources().all() }.size)
     }
 
+    /** One import, two steps: a file that failed on the first isn't the second's news, and one that fails there leaves the count. */
+    @Test
+    fun aFileSkippedPastSaysNothingOnTheSourcesStepAndALaterFailureKeepsTheCount() {
+        toImport()
+        vm.importOpml(resolver, android.net.Uri.fromFile(java.io.File(tmp.root, "missing.opml")))
+        compose.idleUntil { visible("Couldn't read that file") }
+        click("Skip")
+        compose.idleUntil { visible("Pick a few to start") }
+        assertFalse(visible("Couldn't read that file"))
+
+        vm.importOpml(resolver, opml("feeds.opml", "https://a.example/feed"))
+        compose.idleUntil { visible("1 source added") }
+        vm.importOpml(resolver, android.net.Uri.fromFile(java.io.File(tmp.root, "missing.opml")))
+        compose.idleUntil { visible("Couldn't read that file") }
+        assertTrue(visible("1 source added"))
+    }
+
     @Test
     fun theImportStepAndItsResultSurviveTheAppBeingKilled() {
         val handle = androidx.lifecycle.SavedStateHandle()

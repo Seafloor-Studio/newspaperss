@@ -54,7 +54,7 @@ enum class Step { WELCOME, DEVICE, FEEDS_FROM, IMPORT, SOURCES, SIGN_IN, EXTRAS,
 /** The answers to "Where do your feeds live now?". */
 enum class FeedsAnswer { SITES, SERVER, OTHER_APP }
 
-/** Reading an OPML file on [Step.IMPORT]. */
+/** Reading an OPML file, on [Step.IMPORT] or [Step.SOURCES]. */
 sealed interface FileImport {
     data object Reading : FileImport
     /** [inFile] sites were in the file, [added] of them new here. */
@@ -110,7 +110,7 @@ data class OnboardingState(
     val phoneFeeds: Int = 0,
     /** The phone setup, starting from a list exported from another reader app. */
     val fromOtherApp: Boolean = false,
-    /** The import step's file; null before one is chosen. */
+    /** The last OPML file imported, on the import step or the sources step; null before one is chosen. */
     val fileImport: FileImport? = null,
 ) {
     val server get() = feedsFrom == FeedsFrom.SERVER
@@ -139,7 +139,8 @@ data class OnboardingState(
         // A file that can't be read, or isn't to hand, can be skipped for the starter packs.
         Step.IMPORT -> fileImport != FileImport.Reading
         // Saved links alone are enough: for someone leaving Pocket, they're the paper.
-        Step.SOURCES -> chosen.isNotEmpty() || phoneFeeds > 0 || savedLinks > 0
+        // Not while a file is read: its sites would arrive after the first edition was asked for.
+        Step.SOURCES -> fileImport != FileImport.Reading && (chosen.isNotEmpty() || phoneFeeds > 0 || savedLinks > 0)
         Step.SIGN_IN -> signedIn
         // The account is the paper; curated lists and saved links are extras.
         Step.EXTRAS -> true
@@ -183,7 +184,11 @@ class OnboardingViewModel(
         val s = state.value
         if (!s.canContinue) return
         if (s.step == Step.FEEDS_FROM) return leaveFork(s)
-        _state.update { st -> st.copy(step = st.path.getOrElse(st.path.indexOf(st.step) + 1) { st.step }) }
+        _state.update { st ->
+            // A file skipped past isn't the sources step's to complain about; what one added still shows there.
+            val kept = st.fileImport.takeIf { st.step != Step.IMPORT || (it is FileImport.Done && it.added > 0) }
+            st.copy(step = st.path.getOrElse(st.path.indexOf(st.step) + 1) { st.step }, fileImport = kept)
+        }
     }
 
     // Not while signing in: the sign-in would finish after the reader had moved on, perhaps to
