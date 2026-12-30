@@ -22,31 +22,33 @@ Grouped by part of the app. The tag says where each item came from: *device* (yo
 - [ ] **Images and links inside a feed don't reach the phone itself** ([#436](https://github.com/Seafloor-Studio/newspaperss/issues/436), madCode chose (a) on 2 Dec). Refuse loopback (127.x, `::1`) and link-local (169.254.x, `fe80::`) for addresses a feed supplies, checked on each redirect too. Home-network addresses stay allowed on any port, so a feed on your own server keeps its images. Sources and tt-rss addresses the reader types stay unrestricted. Not tt-rss's rule (home addresses only on ports 80 and 443): that guards a server, where the reply can reach a feed's author; on a phone it stays on the phone.
 
 ### From the 30 Dec screen audit *(audit)*
-Three reviewers walked every screen from the screenshots and the code, for what a screen offers or says against what the app does (cycle U2). Every screen is reachable and every edition status can be left. Leave out replacing Pause, the left-out feed that couldn't be brought back and Send for a not-sent edition were built with it.
+Three reviewers walked every screen from the screenshots and the code, for what a screen offers or says against what the app does (cycle U2). Each item says what's wrong, why it matters to a reader, and the fix. **Your call** marks one a cycle leaves alone until madCode has chosen.
 
-Words that say what the app doesn't do:
-- [ ] **Deleting a sent edition says "The copy on your e-reader stays"; on a Boox the copy is the app's own file and goes** (`EditionDetailScreen.kt`, the delete dialog). Say the book is removed from this device when the reader reads here.
-- [ ] **Onboarding promises a notification when an edition is ready, "Nothing else, ever";** timed runs also say when one couldn't be made or wasn't sent (`OnboardingScreen.kt`, `EditionRun.kt`).
-- [ ] **"Email it to your Kindle: Arrives on your Kindle by itself."** The reader taps Send, then Send in the mail app (`DeliverySettings.kt`). And "Send it myself: Tap Send…" on a Boox, whose button is Read.
-- [ ] **"Mark as not sent" promises "ready to send";** an edition finished on the phone goes back to Read or Skipped (`MarkNotSent.kt`).
-- [ ] **"Not sent" names both a build that failed and an edition released unsent** (Today's earlier editions, the edition's page). "Couldn't be made" for the first.
-- [ ] **The "ready" notification's Send is fixed when posted** unless it was already by email; DESIGN says it follows the settings when tapped (`Notifier.kt`).
-- [ ] **Listen with no voice on the phone** says to check Android's settings, where Settings › Listening knows there's no engine and offers one (`ArticlePreviewScreen.kt`, `ListenPlayer.kt`).
-- [ ] **A tt-rss feed outside the paper's category has a page that doesn't say so,** reached from an old edition's article, and offers Leave out for a feed that isn't in the paper (`feedStatus`).
+The app says something it doesn't do. Fix the words (no decision needed):
+- [ ] **Deleting a sent edition on a Boox.** The dialog says "The copy on your e-reader stays", but on a Boox the copy is the app's own file and deleting removes it: a reader loses a book they were told they'd keep. *Fix:* when the reader reads on this device, say "This removes the book from this device." (`EditionDetailScreen.kt`, the delete dialog).
+- [ ] **"Email it to your Kindle: Arrives on your Kindle by itself."** The reader still taps Send and then Send in the mail app, so the first morning looks broken. *Fix:* "Tap Send, then Send in your mail app; Amazon delivers it." Likewise "Send it myself: Tap Send…" on a Boox, whose button is Read (`DeliverySettings.kt`).
+- [ ] **"Mark as not sent" promises "ready to send".** An edition finished on the phone goes back to Read or Skipped, not ready. *Fix:* the dialog says where it goes back to for that edition (`MarkNotSent.kt`).
+- [ ] **The "ready" notification's Send** opens the route chosen when the notification was posted; DESIGN says it follows the settings at the tap. Change delivery in between and it sends the old way. *Fix:* resolve the route at the tap (`Notifier.kt`).
+- [ ] **Listen with no voice on the phone** says to check Android's settings, though Settings › Listening already knows there's no engine and offers one. *Fix:* send the reader there (`ArticlePreviewScreen.kt`, `ListenPlayer.kt`).
+- [ ] **Leaving a source out misses its articles held by an unsent edition.** When that edition is let go they come back as waiting under a left-out source, and sit until they expire: the page says left out and shows articles waiting. *Fix:* letting an edition go expires what belongs to a left-out source or feed, stars excepted.
+- [ ] **"Your reading list" opens a screen titled "Reading list";** its ⋮ is "Import or export" to TalkBack where every other is "More options". *Fix:* one name, the usual label.
+- [ ] **DESIGN contradicts itself or the code** in four places (Sources "Nothing on it folds" against folding categories; "sending makes every article Sent" in §9 against "one already ✓ keeps Read" in §6, which the code follows; "the newest 14 keep theirs" against Keep 7/14/30; the Feeds page list omits three switches). *Fix:* make each say what the code does.
 
-- [ ] **Leaving a source out misses its articles held by an unsent edition:** when that edition is let go they come back as waiting under a left-out source, and sit until they expire. The same for a tt-rss feed (found in cycle U2's review).
+Your call (a cycle puts these on the morning page and waits):
+- [ ] **Your call: onboarding says a notification comes when an edition is ready, "Nothing else, ever",** but timed runs also notify when an edition couldn't be made or wasn't sent. A reader was promised one kind of notification. Either soften the promise ("and if one couldn't be made") or stop the other notifications. *Recommended:* soften the promise; a silent failure is worse.
+- [ ] **Your call: "Not sent" names two different things,** a build that failed and an edition let go unsent, so the earlier-editions list can't tell "nothing was made" from "made, never sent". *Recommended:* "Couldn't be made" for the failed build.
+- [ ] **Your call: a failed save to the Kobo/sync folder is only in a notification.** Dismiss it and the edition's card says nothing and can't retry. Deliberate so far (DESIGN). *Recommended:* a line on the card with "Save to folder again"; a larger change.
+- [ ] **Your call: a tt-rss feed outside the paper's category has an ordinary page** (reached from an old edition's article) that doesn't say it's not in the paper. Either say "Not in your paper: outside the category your paper comes from" with a link to Articles from, or also offer to widen the category. *Recommended:* say it, with the link, and hide Leave out there.
+- [ ] **Your call: the article view's title is cut to a few letters at 200% text** because five actions share the bar. Which actions move into ⋮ at large text? *Recommended:* keep Listen and star, move the rest.
+- [ ] **Your call: a blank band on Today** between the masthead and the card when there's no status line. Close the gap or keep the room so the card doesn't jump when a status appears. *Recommended:* keep it unless it bothers you.
 
-Debug builds (the natural voice and recordings):
-- [ ] The schedule says "Starts at 4:50 AM" then "70 minutes earlier" for a paper ready by 6:30: the 70 is counted from a lead the reader never sees.
-- [ ] The audio log is only reachable while the natural voice is in use, though it records what recordings did.
-- [ ] A cancelled or failed Kokoro download can't be removed; up to a few hundred MB stays.
-- [ ] Download recordings stays live with every Recordings tick off; a recording's note and "voice instead" switch vanish while paused; Recordings doesn't say a change applies from the next edition opened.
+Debug builds only (the natural voice and recordings; no decision needed):
+- [ ] **The schedule says "Starts at 4:50 AM" then "70 minutes earlier"** for a paper ready by 6:30: 100 minutes, and the 70 is counted from a lead the reader never sees. *Fix:* say the earlier start once, counted from the ready time.
+- [ ] **The audio log is only reachable while the natural voice is in use,** though it records what recordings did. *Fix:* show it whenever there's something in it.
+- [ ] **A cancelled or failed Kokoro download can't be removed;** up to a few hundred MB stays. *Fix:* Remove appears whenever any of it is on the phone.
+- [ ] **Download recordings stays live with every Recordings tick off,** and a recording's note and "voice instead" switch vanish while paused. *Fix:* disable the first with a line saying why; keep the second while paused. Recordings also says a change applies from the next edition opened.
 
-Smaller:
-- [ ] After a failed folder save the screen never says so and can't retry; only the notification does. Deliberate so far (DESIGN). A line on the card and "Save to folder again" would be larger.
-- [ ] A blank band on Today between the masthead and the card when there's no status line; the article view's title is cut to a few letters at 200% text with five actions.
-- [ ] "Your reading list" opens a screen titled "Reading list"; its ⋮ is "Import or export" to TalkBack where every other is "More options".
-- [ ] DESIGN is stale or contradicts itself: Sources "Nothing on it folds" against folding categories; "sending makes every article Sent" (§9) against "one already ✓ keeps Read" (§6, which the code follows); "the newest 14 keep theirs" against Keep 7/14/30; the Feeds page list omits three switches.
+Cleanup:
 - [ ] The source page still has code for a tt-rss account's own page and for the reading list, which nothing opens (see the architecture audit below).
 
 ### From the 30 Dec architecture audit *(audit)*
@@ -81,7 +83,7 @@ Small, when next in the file:
 - [ ] While Listen plays, each sentence runs the edition's contents query and rewrites the places file (`followTheVoice`); look the article up once per page. Not measured.
 - [ ] The untimed-transcript test is spelled three ways in the article view and the container; "the natural voice is in use" five ways, one without `install.complete`.
 - [ ] Content-mode wording in five places and device short names in two (Today lacks Boox and KOReader); the per-source stepper and the short date each written twice; `LeftOut` screens borrow a whole `SourceDetailViewModel`; the share path repeats Add's category rule.
-- [ ] One-shot upgrade code from October still runs: `PodcastWorker.dropChargingConstraint`, `PodcastLog`'s legacy file, `noteKeys`/`unsaid` (the last also back-fills a key skipped on out-of-memory).
+- [ ] **Your call:** one-shot upgrade code from October still runs, and removing it strands anyone who jumps from a build older than October (recommended: remove after 0.1.2 is published): `PodcastWorker.dropChargingConstraint`, `PodcastLog`'s legacy file, `noteKeys`/`unsaid` (the last also back-fills a key skipped on out-of-memory).
 - [ ] Orphaned podcast folders aren't swept as orphaned recordings are; `PodcastStore.reuse` repeats `keep` and `complete`; pairs of DAO queries differ by one clause; `observeReadyMarks` duplicates `observeAllWithFinished`.
 - [ ] Test-only leftovers: `SyncResult.newArticles`, `TimerAction.Arm.at`, `ArticleDao.setDelivered`'s list form, the `TtrssSubscription.Refused` branches; `SourceEntity.addedAt` is never read.
 - [ ] ARCHITECTURE.md doesn't describe `ClipSpeaker`, `ReadingSpeaker`'s place in the speaker chain or reading places in the Listening diagram, and its delivery diagram says a send acts "only if still READY".
