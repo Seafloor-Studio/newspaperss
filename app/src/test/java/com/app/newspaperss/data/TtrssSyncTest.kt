@@ -1272,6 +1272,8 @@ class TtrssSyncTest {
         sources.toggleDone(id(10))
         db.articles().setDelivered(listOf(id(11)), ArticleEnd.HEARD_HERE)
         db.articles().setDelivered(listOf(id(12)), ArticleEnd.SENT)
+        // Sent just now: its edition's worker has it.
+        db.editions().byId(editionWith(source.id, "ttrss:12"))!!.let { db.editions().update(it.copy(status = EditionStatus.DELIVERED, deliveredAt = now)) }
         db.articles().setState(listOf(id(13)), ArticleState.DELIVERED)
         sources.skip(listOf(id(14)))
 
@@ -1934,6 +1936,49 @@ class TtrssSyncTest {
         server.ops.clear()
         assertTrue(ttrss.markRead(editionId))
         assertTrue(server.ops.isEmpty())
+    }
+
+    /**
+     * A sent article is its edition's worker's to report, which waits so "Mark as not sent" can
+     * come first. If the worker never told tt-rss (it gave up, or the app's work was cleared), a
+     * sync long after the delivery tells it; one soon after leaves it to the worker.
+     */
+    @Test
+    fun aSentArticleItsEditionsWorkerNeverReportedIsReportedByALaterSync() = runTest {
+        val source = connect()
+        server.add(10, "Sent", feedId = 1, feedTitle = "Example News")
+        sync.syncAll()
+        val editionId = editionWith(source.id, "ttrss:10")
+        db.articles().setState(db.articles().allForSource(source.id).map { it.id }, ArticleState.IN_EDITION)
+        EditionRepository(db, tmp.root, Clock.fixed(now, ZoneOffset.UTC)).markDelivered(editionId)
+        // Newer posts fill the feed's few unread headlines, so the sync doesn't meet the sent one again.
+        (20L..24L).forEach { server.add(it, "Newer $it", feedId = 1, feedTitle = "Example News") }
+
+        sync.syncAll()
+        assertEquals("the worker's, for now", emptyList<Long>(), server.markedRead)
+
+        FeedSync(db, http, Clock.fixed(now.plus(Duration.ofHours(2)), ZoneOffset.UTC), Duration.ofDays(7), accounts).syncAll()
+        assertEquals(listOf(10L), server.markedRead)
+        assertTrue(db.articles().allForSource(source.id).single { it.guid == "ttrss:10" }.reportedRead)
+    }
+
+    /** Deleted before its worker ran, an edition leaves nothing for the worker to find: the next sync reports what it sent. */
+    @Test
+    fun aSentArticleWhoseEditionWasDeletedBeforeItWasReportedIsReportedByTheNextSync() = runTest {
+        val source = connect()
+        server.add(10, "Sent", feedId = 1, feedTitle = "Example News")
+        sync.syncAll()
+        val editionId = editionWith(source.id, "ttrss:10")
+        db.articles().setState(db.articles().allForSource(source.id).map { it.id }, ArticleState.IN_EDITION)
+        val editions = EditionRepository(db, tmp.root, Clock.fixed(now, ZoneOffset.UTC))
+        editions.markDelivered(editionId)
+        assertTrue(editions.delete(editionId))
+        assertTrue("nothing for the worker to do", ttrss.syncRead(editionId))
+        assertEquals(emptyList<Long>(), server.markedRead)
+        (20L..24L).forEach { server.add(it, "Newer $it", feedId = 1, feedTitle = "Example News") }
+
+        sync.syncAll()
+        assertEquals(listOf(10L), server.markedRead)
     }
 
     private suspend fun editionWith(sourceId: Long, vararg guids: String): Long {
