@@ -3,6 +3,12 @@
 For the next cycle: what each one should do differently. What was built is in
 [DEVLOG.md](DEVLOG.md). Newest first; the last ten or so.
 
+### Cycle U30 (30 Dec) — build: one category picker
+
+See [DEVLOG.md](DEVLOG.md).
+
+- **Before trusting a pixel comparison, check the changed screens are among the shots** (here `09a`, `09b` and `10b`). Equal pixels on screens that never draw the changed code prove nothing.
+
 ### Cycle U29 (30 Dec) — build: RadioRow and SwitchRow
 
 See [DEVLOG.md](DEVLOG.md).
