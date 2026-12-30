@@ -7,6 +7,9 @@ For the next cycle: what each one should do differently. What was built is in
 
 See [DEVLOG.md](DEVLOG.md).
 
+- **"Is anything there?" asked of a folder counts whatever lives in it.** The install's folder also holds its own notes; a size or emptiness check on a folder wants a look at everything that writes there first.
+- **An absence that a background read could still overturn isn't asserted by idling.** Show the thing first (proving the read works), change the state, then wait for it to go.
+
 ### Cycle U22 (30 Dec) — build: the audio log without the natural voice
 
 See [DEVLOG.md](DEVLOG.md).

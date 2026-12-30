@@ -21,6 +21,7 @@ caught, and what got in the way. Newest first. Times are Pacific.
 ### What a stopped download left behind (cycle U23)
 - **Why:** from the screen audit (debug builds). A Kokoro download cancelled or failed keeps what arrived, so the next try carries on from it. Remove only showed once Kokoro was set up, so up to a few hundred MB had no way off the phone.
 - **Changed:** while Kokoro isn't set up or on its way and some of it is on the phone, Listening shows **Remove what's downloaded** under A natural voice, with the space it takes.
+- **Review:** three things, fixed. The count took in the small notes kept beside the files, so a download that failed before a byte arrived offered "1 MB of Kokoro"; nothing tested that the offer goes while a download runs; and a phone an update stopped supporting had no offer at all. Left: it also deletes audio already made, as Remove does, which can only exist here if a set-up Kokoro later lost a file.
 
 ### The log nobody could open (cycle U22)
 - **Why:** from the screen audit (debug builds). The audio log records what recordings did as well as the natural voice, but its button was only on Voices and audio, a page that exists only while the natural voice is in use.
