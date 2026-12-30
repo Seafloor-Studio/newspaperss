@@ -898,8 +898,9 @@ whose Kindle and KOReader answers ask for more on the same page).
   makes it read or heard on the phone after all. Never the other way:
   going back to one doesn't bring it back. tt-rss hears about only the article tapped, so a read
   or unread made there since the last sync stays. Sending the edition
-  makes every article in it "Sent", those done on their own included, but
-  not one you skipped (see section 7). Marking a whole sent
+  makes "Sent" only the articles still waiting in it: one already read or
+  heard keeps that, and one you skipped stays skipped (see "What sending
+  marks" in section 6). Marking a whole sent
   edition as not sent brings back all the articles that went with it.
 - **Episode labels** (debug builds): a post the episode detector judged to be
   more than an article says so under its title, in an edition's contents and a
@@ -1017,7 +1018,8 @@ whose Kindle and KOReader answers ask for more on the same page).
       over. One that won't play
       falls back to the stream from where it got, then to the voice.
     - A download is its edition's: it goes when the edition's book goes
-      (the newest 14 keep theirs) or the edition is deleted, and not
+      (as many keep theirs as **Keep on this phone** says: 7, 14 or 30)
+      or the edition is deleted, and not
       before, heard or not. Two editions with the same recording each
       keep it, stored once.
     - Never stops new downloads; the ones already here stay and are
@@ -1149,8 +1151,9 @@ whose Kindle and KOReader answers ask for more on the same page).
   - An article in a language the phone has no voice for is read in the
     phone's own, with a note offering Android's download of that voice.
   - Listening doesn't count as delivering the edition.
-- **Sources:** one plain list, ruled between rows. Nothing on it folds or
-  moves, so e-ink doesn't redraw it, and TalkBack can jump by heading.
+- **Sources:** one plain list, ruled between rows. Nothing on it moves by
+  itself, so e-ink doesn't redraw it, and TalkBack can jump by heading.
+  Only a tt-rss category folds, when its heading is tapped.
   Tapping a row opens its page; a row has nothing else to tap.
   - **Without a server:** the reading list, then each source in your order
     with its health ("Full articles", "Summaries only", "Site blocks
@@ -1572,8 +1575,10 @@ whose Kindle and KOReader answers ask for more on the same page).
     With a server, the page also has the account: its address, who's
     signed in or why the login fails, when it was last checked, **Sign in
     again** (the address and username filled in; the same user keeps their
-    category), **Articles from**, **Sync read status with tt-rss** and
-    **Start fresh**, and **Bring back** if an older version paused the
+    category), **Articles from**, **Sync read status with tt-rss** (and under it,
+    while it's on, **Read in tt-rss counts as** and **Mark skipped and
+    expired articles read in tt-rss**), **Starred in tt-rss goes in the
+    paper** and **Start fresh**, and **Bring back** if an older version paused the
     account. The Settings row says so too ("Left out of your paper. Tap to
     bring it back.").
 
