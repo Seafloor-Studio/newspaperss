@@ -3,6 +3,10 @@
 For the next cycle: what each one should do differently. What was built is in
 [DEVLOG.md](DEVLOG.md). Newest first; the last ten or so.
 
+### Cycle U22 (30 Dec) — build: the audio log without the natural voice
+
+See [DEVLOG.md](DEVLOG.md).
+
 ### Cycle U21 (30 Dec) — build: Schedule's two numbers
 
 See [DEVLOG.md](DEVLOG.md). Words only, so no fresh-eyes review; the screenshot is the check.

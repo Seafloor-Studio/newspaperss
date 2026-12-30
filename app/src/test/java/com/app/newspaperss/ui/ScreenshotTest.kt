@@ -1990,6 +1990,19 @@ class ScreenshotTest {
         }
     }
 
+    /** Without the natural voice, the log of what recordings did is on Listening, under the downloads. */
+    @Test
+    fun settingsListeningWithALog() {
+        installVoice(ApplicationProvider.getApplicationContext())
+        val log = PodcastLog(tmp.newFolder(), now = { 1_791_000_000_000L })
+        log.add("Recording downloaded for edition 12: 14 MB")
+        val vm = podcastSettings(log = log)
+        shoot("07o6-settings-listening-log", ready = { vm.settings.value != null }, act = {
+            compose.idleUntil { compose.onAllNodes(hasText("Audio log")).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithText("Audio log").performScrollTo()
+        }) { SettingsPageScreen(vm, SettingsPage.LISTENING, onBack = {}) }
+    }
+
     @Test
     fun settingsPodcastLog() {
         val log = PodcastLog(tmp.newFolder(), now = { 1_791_000_000_000L })
