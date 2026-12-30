@@ -1466,16 +1466,19 @@ class PodcastMakerTest {
         assertEquals(emptyMap<Long, List<Int>>(), store.unkeyed())
     }
 
+    /** Its voice no longer readable, what it says can't be keyed: marked so, or every run would look again. */
     @Test
-    fun unkeyedAudioWhoseBookIsGoneIsntLookedAtAgain() {
+    fun unkeyedAudioWhoseVoiceCantBeReadIsntLookedAtAgain() {
         inUse()
         val wednesday = edition("Wednesday", lagos)
         request(wednesday)
         make()
         store.dir.walk().filter { it.name.endsWith(".said") }.forEach { it.delete() }
-        File(editionsDir, runBlocking { db.editions().byId(wednesday)!!.fileName!! }).delete()
+        assertTrue(File(store.dir, "$wednesday/voice").delete())
+        assertTrue(store.unkeyed().isNotEmpty())
         make()
         assertEquals(emptyMap<Long, List<Int>>(), store.unkeyed())
+        assertTrue("its audio stays: the book is still here", wednesday in store.editions())
     }
 
     /** Deleted and asked for again since the page was found, it's another podcast: nothing of the old is put in it. */
