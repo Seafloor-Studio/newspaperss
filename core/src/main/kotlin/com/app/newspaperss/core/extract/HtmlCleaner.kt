@@ -773,7 +773,6 @@ object HtmlCleaner {
      * it's an empty span and "As Jane Doe points out" would read "As points out": it gets the name.
      */
     private fun expandSubstackNotes(body: Element) {
-        // The last quote placed after each paragraph, so several from one paragraph keep their order.
         val placedAfter = mutableMapOf<Element, Element>()
         for (el in body.select("[data-attrs]")) {
             if (!el.isAttached()) continue
@@ -787,15 +786,7 @@ object HtmlCleaner {
             val quote = Element("blockquote")
             text.split(NEWLINES).map { it.trim() }.filter { it.isNotEmpty() }.forEach { quote.appendElement("p").text(it) }
             (comment["name"] as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }?.let { quote.appendElement("p").text("— $it") }
-            // A quote can't sit inside a paragraph in XHTML: one embedded in one goes after it.
-            val paragraph = el.parents().firstOrNull { it.tagName() == "p" }
-            if (paragraph != null) {
-                el.remove()
-                (placedAfter[paragraph] ?: paragraph).after(quote)
-                placedAfter[paragraph] = quote
-            } else {
-                el.replaceWith(quote)
-            }
+            placeBlock(el, quote, placedAfter)
         }
     }
 
@@ -819,15 +810,23 @@ object HtmlCleaner {
             val figure = Element("figure")
             images.forEach { figure.appendElement("img").attr("src", substackSized(it)).attr("alt", alt) }
             (gallery["caption"] as? JsonPrimitive)?.contentOrNull?.trim()?.takeIf { it.isNotEmpty() }?.let { figure.appendElement("figcaption").text(it) }
-            // A figure can't sit inside a paragraph in XHTML: one embedded in one goes after it.
-            val paragraph = el.parents().firstOrNull { it.tagName() == "p" }
-            if (paragraph != null) {
-                el.remove()
-                (placedAfter[paragraph] ?: paragraph).after(figure)
-                placedAfter[paragraph] = figure
-            } else {
-                el.replaceWith(figure)
-            }
+            placeBlock(el, figure, placedAfter)
+        }
+    }
+
+    /**
+     * Puts [block] (a quote, a figure) where [el] was. A block can't sit inside a paragraph in
+     * XHTML: one embedded in one goes after it, behind any already in [placedAfter] for that
+     * paragraph, so several from one paragraph keep their order.
+     */
+    private fun placeBlock(el: Element, block: Element, placedAfter: MutableMap<Element, Element>) {
+        val paragraph = el.parents().firstOrNull { it.tagName() == "p" }
+        if (paragraph != null) {
+            el.remove()
+            (placedAfter[paragraph] ?: paragraph).after(block)
+            placedAfter[paragraph] = block
+        } else {
+            el.replaceWith(block)
         }
     }
 
