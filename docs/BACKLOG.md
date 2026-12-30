@@ -38,7 +38,6 @@ Five reviewers, one per area, each finding read against the code (cycle U1). Dea
 
 Worth doing first: a reader could meet these.
 - [x] **A site brought back from its own page is fetched at once** (cycle U2, with Leave out).
-- [ ] **"What the next build takes" is spelled in five places** (the starred count no longer leaves out a moved or left-out feed's stars, cycle U2). Was: **Today's "N starred articles are waiting" leaves out stars in a moved feed** the build will take (`observeStarredWaiting` needs `paused = 0`; the builder also takes the retiring feeds). "What the next build takes" is spelled in five places; one SQL fragment.
 
 Structure, larger:
 - [ ] **"Released as not sent" is `FAILED` plus one of four sentences in `error`,** matched in SQL and parsed back in Kotlin at 12 places. A `released` column filled by a migration.
@@ -591,6 +590,7 @@ A first step, if wanted: move `:core` to Kotlin Multiplatform, which also keeps 
 
 ## Done
 
+- [x] **"What the next build takes" is said once in SQL and once in Kotlin** *(U27)*, with a test that holds the two together. The bug the item named was fixed in U2.
 - [x] **A clip in flight when Android took the app is made next time** *(U26)*: clips follow the lines' rule, two crashes running before the phone's voice has it.
 - [x] **A recording's note and its switch to the voice stay while paused** *(U25)*.
 - [x] **Download recordings is greyed, and says why, with every Recordings tick off** *(U24)*; Recordings says a change is used from the next edition opened.
