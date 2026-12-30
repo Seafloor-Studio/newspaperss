@@ -369,7 +369,7 @@ class ReadingSpeaker(
             log("Reading: ${forLog(reading?.url)} failed ($code); an episode after the edition, so on to the next page")
             stopRecording()
             skipping = "$SKIPPING$at"
-            voice.speak(skipping!!, "The episode won't play right now.", null, rate, flush = true)
+            voice.speak(skipping!!, Readings.WONT_PLAY, null, rate, flush = true)
             return
         }
         article?.let { failed += it }

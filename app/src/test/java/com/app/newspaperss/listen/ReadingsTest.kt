@@ -287,6 +287,7 @@ class ReadingsTest {
         // A notes post's heading is said apart from its page, before the prelude, so it's made too.
         val around = readings.spokenAround(3) { p -> if (p >= 7) ending[p - 7].script else if (p == 0 || p == 4) notesPage(p) else page(100) }
         assertTrue(around.toString(), around.containsAll(listOf("After the edition, 2 episodes.", "A", "Title 0", "Now the episode itself, 38 minutes.", "Title 4", "Now the episode itself.", "Show 0", "Notes 0.", "Part two.", "Notes 4.", Readings.NOTES_PRELUDE)))
+        assertTrue("what's said when one of those episodes won't play", Readings.WONT_PLAY in around)
         assertTrue("only a notes post's title, not its notes", "Show notes." !in around)
         assertTrue("the episode's marks are the recording's, not said", "0:00" !in around)
         // Kokoro speaks English: a heading in another language is left to the phone's voice.

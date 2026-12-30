@@ -170,6 +170,9 @@ class Readings(
 
     companion object {
         const val NOTES_PRELUDE = "The episode itself plays after the edition."
+
+        /** Said in place of an episode after the edition that can't be played, before going on to the next. */
+        const val WONT_PLAY = "The episode won't play right now."
     }
 
     /** The recording that plays for [page] of [editionId], if it has one. */
@@ -236,7 +239,8 @@ class Readings(
     /**
      * Everything the voice says around [editionId]'s recordings that isn't a line it reads from
      * the edition: each heading before its recording, the prelude and the announcement, and a
-     * notes post's heading to its title and the line after it. The natural voice makes these ahead (see
+     * notes post's heading to its title and the line after it, and what's said for an episode that
+     * won't play. The natural voice makes these ahead (see
      * [PodcastMaker]), so they're heard in it too. Empty unless [load] has read the edition.
      */
     suspend fun spokenAround(editionId: Long, script: suspend (page: Int) -> ListenScript?): List<String> {
@@ -250,7 +254,7 @@ class Readings(
         }.plus(
             // A notes post's heading to its title is said apart from its page, before the prelude (see [preludeAt]).
             l.titleEnds.flatMap { (page, end) -> script(page)?.takeIf { PodcastMaker.english(it.language) }?.lines?.take(end + 1)?.map { it.spoken }.orEmpty() },
-        ).plus(listOfNotNull(NOTES_PRELUDE.takeIf { l.ending.isNotEmpty() })).distinct()
+        ).plus(listOf(NOTES_PRELUDE, WONT_PLAY).filter { l.ending.isNotEmpty() }).distinct()
     }
 
     /**
