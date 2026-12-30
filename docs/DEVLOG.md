@@ -21,6 +21,7 @@ caught, and what got in the way. Newest first. Times are Pacific.
 ### The switch that left with the sound (cycle U25)
 - **Why:** from the screen audit (debug builds), the other half of U24's item. An article playing its recording says so above the page, with **Have the voice read it instead**. Pausing took both away, so the choice could only be made while the recording played over it.
 - **Changed:** paused, the note stays as "Paused in its recorded reading · 12 min" with the switch. A test from October said the note goes when paused; it pinned what the screen did before a rewiring, not a choice, and is replaced.
+- **Review:** two things, fixed. Tapping the switch while paused started the sound at once; now the choice waits for Play. And once an edition was heard to its end the note said "Paused in its episode" under "You've heard the whole edition"; it goes there. Left: paused and skipped to another article with a recording, that article shows no note until it plays, since the note follows what was last played.
 
 ### Choosing what to download when nothing is (cycle U24)
 - **Why:** from the screen audit (debug builds). With every kind of recording unticked, Download recordings still offered All, Only those that replace an article and Never, and the mobile data switch, none of which did anything.
