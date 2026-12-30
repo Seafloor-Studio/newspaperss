@@ -170,13 +170,13 @@ class KindleEmailTest {
 
     private fun shownNotifications() = shadowOf(app.getSystemService(NotificationManager::class.java)).allNotifications
 
-    /** Posts the "ready" notification for email delivery and returns what its Send opens. */
+    /** Posts the "ready" notification and returns what its Send opens. */
     private fun notificationSend(): Intent {
         shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         app.container.notifier.createChannels()
         val file = editionFile()
         val id = readyEdition(file)
-        app.container.notifier.editionReady(runBlocking { db.editions().byId(id)!! }, file, byEmail = true)
+        app.container.notifier.editionReady(runBlocking { db.editions().byId(id)!! }, file)
         val action = shownNotifications().single().actions.single()
         assertEquals("Send", action.title)
         return shadowOf(action.actionIntent).savedIntent
@@ -227,6 +227,35 @@ class KindleEmailTest {
         val (_, started) = tapSend(intent)
 
         assertArrayEquals(arrayOf("me_42@kindle.com"), started.getStringArrayExtra(Intent.EXTRA_EMAIL))
+    }
+
+    /** Posted while editions were shared: an email set up before the tap is where Send goes. */
+    @Test
+    fun switchedToEmailSinceTheNotificationItsSendOpensTheMailApp() {
+        installApp(app)
+        useEmail(null)
+        val intent = notificationSend()
+        val id = intent.getLongExtra(SendEditionActivity.EXTRA_EDITION_ID, 0L)
+
+        useEmail(kindle)
+        val (_, started) = tapSend(intent)
+
+        assertEquals(MAIL_APP, started.`package`)
+        assertArrayEquals(arrayOf("me_42@kindle.com"), started.getStringArrayExtra(Intent.EXTRA_EMAIL))
+        idleUntil { statusOf(id) == EditionStatus.DELIVERED }
+    }
+
+    /** Email chosen but no address yet: there's nowhere to email it, so Send shares. */
+    @Test
+    fun emailDeliveryWithNoAddressSharesFromTheNotification() {
+        installApp(app)
+        runBlocking { app.container.settings.update { it.copy(delivery = DeliveryMethod.KINDLE_EMAIL, kindleEmail = null, mailApp = MAIL_APP) } }
+        val intent = notificationSend()
+
+        val (_, started) = tapSend(intent)
+
+        assertEquals(Intent.ACTION_CHOOSER, started.action)
+        assertNull(started.getParcelableExtra(Intent.EXTRA_INTENT, Intent::class.java)!!.getStringArrayExtra(Intent.EXTRA_EMAIL))
     }
 
     @Test

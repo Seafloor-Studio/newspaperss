@@ -132,7 +132,7 @@ class EditionRun(
                 notifier.problem("${edition.title} wasn't sent", error)
             }
         } else if (scheduled && editions.byId(editionId)?.status == EditionStatus.READY) {
-            notifier.editionReady(edition, file, openInstead = s.device == Device.BOOX, byEmail = s.kindleEmailTarget != null)
+            notifier.editionReady(edition, file, openInstead = s.device == Device.BOOX)
         }
     }
 }

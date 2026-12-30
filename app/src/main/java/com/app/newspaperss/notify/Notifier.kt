@@ -18,16 +18,14 @@ import com.app.newspaperss.R
 import com.app.newspaperss.SendEditionActivity
 import com.app.newspaperss.core.ReadingTime
 import com.app.newspaperss.data.EditionEntity
-import com.app.newspaperss.delivery.EditionIntents
 import com.app.newspaperss.work.StopPodcastReceiver
 import java.io.File
 
 interface EditionNotifier {
     /**
      * @param openInstead the reader reads on this device, so the action opens the edition rather than sharing it.
-     * @param byEmail Send emails the edition to the reader's Kindle (to the address set when it's tapped) rather than sharing it.
      */
-    fun editionReady(edition: EditionEntity, file: File, openInstead: Boolean = false, byEmail: Boolean = false)
+    fun editionReady(edition: EditionEntity, file: File, openInstead: Boolean = false)
     fun editionDelivered(edition: EditionEntity, where: String)
     fun problem(title: String, reason: String)
     /** Takes down the notification about [editionId], if it's the one showing: the edition was delivered, released or deleted. */
@@ -84,15 +82,15 @@ class Notifier(private val context: Context) : EditionNotifier {
         .setSilent(true)
         .build()
 
-    override fun editionReady(edition: EditionEntity, file: File, openInstead: Boolean, byEmail: Boolean) {
+    override fun editionReady(edition: EditionEntity, file: File, openInstead: Boolean) {
         val intent = if (openInstead) {
             Intent(context, OpenEditionActivity::class.java)
                 .putExtra(OpenEditionActivity.EXTRA_EDITION_ID, edition.id)
                 .putExtra(OpenEditionActivity.EXTRA_FILE, file.path)
-        } else if (byEmail) {
-            SendEditionActivity.intent(context, edition.id, file, edition.title)
         } else {
-            EditionIntents.share(context, file, edition.title, edition.id)
+            // Not the share sheet itself: a notification can stay up for hours, and Send goes the
+            // way the reader has set by the time they tap it (the share sheet, or their Kindle's email).
+            SendEditionActivity.intent(context, edition.id, file, edition.title)
         }
         val action = PendingIntent.getActivity(
             context, edition.id.toInt(), intent,

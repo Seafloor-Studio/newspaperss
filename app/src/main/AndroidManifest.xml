@@ -73,9 +73,12 @@
             android:excludeFromRecents="true"
             android:noHistory="true"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />
+        <!-- No task affinity: with the app's, a Send tapped from another app would bring the
+             app's own task forward under the share sheet, and leave the reader in it afterwards. -->
         <activity
             android:name=".SendEditionActivity"
             android:exported="false"
+            android:taskAffinity=""
             android:excludeFromRecents="true"
             android:noHistory="true"
             android:theme="@android:style/Theme.Translucent.NoTitleBar" />

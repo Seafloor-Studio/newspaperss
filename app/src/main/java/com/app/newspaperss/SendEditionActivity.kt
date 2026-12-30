@@ -10,11 +10,11 @@ import java.io.File
 import kotlinx.coroutines.launch
 
 /**
- * The "ready" notification's Send when editions are emailed to a Kindle: opens the mail app and
- * counts that as sent. A direct launch has no share sheet to report back, and a receiver can't
- * start an activity from a notification on Android 12 and later, so the notification opens this
- * activity, which does both and closes. It reads the settings when tapped, not when the
- * notification was posted: the address or delivery may have changed since.
+ * The "ready" notification's Send. It reads the settings when tapped, not when the notification
+ * was posted: the delivery or the Kindle's address may have changed since. Shared, it opens the
+ * share sheet; emailed to a Kindle, it opens the mail app and counts that as sent. A direct launch
+ * has no share sheet to report back, and a receiver can't start an activity from a notification
+ * on Android 12 and later, so the notification opens this activity, which does both and closes.
  */
 class SendEditionActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
