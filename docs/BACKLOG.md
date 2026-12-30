@@ -45,7 +45,6 @@ Structure, larger:
 - [ ] **The article route is the only large screen without a ViewModel** (`MainActivity`): it reads the edition's contents twice and the edition three ways, and reading-place rules sit in four files. "Mark finished, then forget the place" is written twice (`MainActivity`, `AppContainer`).
 - [ ] **`PodcastStore` and `RecordingStore` carry the same file plumbing** (hash, link-or-copy, bytes by inode, safe read and write), drifted: only one survives its folder being deleted mid-write.
 - [ ] **What's said around a recording is built twice** (`ReadingSpeaker` speaks it, `Readings.spokenAround` makes it) and matched by the text's hash; "The episode won't play right now." is already missing from the second.
-- [ ] **The tt-rss category picker is built twice** (Add, Move), state and strings included.
 - [ ] **Onboarding counts the reader's sites three ways** through two view models, and has two OPML imports that word their results differently.
 - [ ] **The cleaner and `ArticleBody` both level headings and tidy ids;** `HtmlCleaner.normalizeHeadings` changes nothing the book keeps but one six-level case. Its URL helpers belong in `net/Urls.kt`, and `clean()`'s pass order deserves a comment.
 - [ ] **`markDelivered`'s two flags always travel together, and `markSentByHand` is `markSent`** (13 test call sites); `undoMark` checks for a build outside its transaction.
@@ -587,6 +586,7 @@ A first step, if wanted: move `:core` to Kotlin Multiplatform, which also keeps 
 
 ## Done
 
+- [x] **One tt-rss category picker** *(U30)*: Add and Move share `CategoryField` and `CategoryChoices`, strings included. No screen changed.
 - [x] **One `RadioRow` and one `SwitchRow`** *(U29)* in `ui/components`, used at all 20 places; each keeps its own padding, so no screen changed. The four rows the audit said lacked the 48 dp minimum already had it.
 - [x] **One banner writer above an article** *(U28)*: `episodeNote` and `EpisodeJudgement` are gone; with Listen's decision missing there's no banner.
 - [x] **A timed build's check-then-replace is two steps** *(U28, checked and left)*: the gap is a few milliseconds, and the run that would be cancelled has only just started, so the timed run that replaces it makes the same paper. No atomic form exists in WorkManager; not worth a lock.

@@ -49,7 +49,6 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.material3.SnackbarHostState
@@ -769,7 +768,7 @@ private fun AddSourceDialog(state: AddState, curatedLists: List<CuratedList>, vi
                         )
                     }
                 }
-                is AddState.Subscribing -> if (picking) CategoryChoices(state, viewModel::chooseCategory) else SubscribeStep(state, onPick = { viewModel.pickCategory(true) })
+                is AddState.Subscribing -> if (picking) CategoryChoices(state.categories, state.chosen, viewModel::chooseCategory) else SubscribeStep(state, onPick = { viewModel.pickCategory(true) })
                 is AddState.Asking -> Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     // Stepped text rather than a spinner: e-ink redraws the whole screen for an animation.
                     Text("Asking tt-rss to subscribe…", modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
@@ -825,31 +824,8 @@ private fun SubscribeStep(state: AddState.Subscribing, onPick: () -> Unit) {
         Text(state.feed.title ?: SourceRepository.hostOf(state.feed.url), style = MaterialTheme.typography.titleSmall)
         Muted(state.feed.url.substringAfter("://").removePrefix("www."))
         Text("Category", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 12.dp))
-        val categories = state.categories
-        if (categories == null) {
-            Text("Loading your categories…", modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-        } else {
-            val name = categories.firstOrNull { it.id == state.chosen }?.title ?: UNCATEGORIZED
-            OutlinedButton(onClick = onPick, modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Category, $name" }) {
-                Text(name, modifier = Modifier.weight(1f))
-                Icon(Icons.Default.ArrowDropDown, contentDescription = null)
-            }
-        }
-        state.error?.let { Text("Couldn't load your categories. $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
-        // tt-rss's API can't make a category.
-        Muted("To add a category, make it in tt-rss first.")
-    }
-}
-
-@Composable
-private fun CategoryChoices(state: AddState.Subscribing, onChoose: (Int) -> Unit) {
-    Column(Modifier.selectableGroup().verticalScroll(rememberScrollState())) {
-        state.categories.orEmpty().forEach { category ->
-            RadioRow(category.id == state.chosen, onSelect = { onChoose(category.id) }, padding = PaddingValues(vertical = 12.dp)) {
-                Text(category.title, modifier = Modifier.padding(start = 12.dp))
-            }
-        }
-        Muted("To add a category, make it in tt-rss first.")
+        CategoryField(state.categories, state.chosen, state.error, onPick)
+        Muted(MAKE_CATEGORY_IN_TTRSS)
     }
 }
 

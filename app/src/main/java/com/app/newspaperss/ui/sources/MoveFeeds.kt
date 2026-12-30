@@ -3,20 +3,15 @@ package com.app.newspaperss.ui.sources
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
@@ -27,7 +22,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -45,7 +39,6 @@ import com.app.newspaperss.data.SourceKind
 import com.app.newspaperss.data.SourceRepository
 import com.app.newspaperss.data.TtrssRepository
 import com.app.newspaperss.settings.SettingsStore
-import com.app.newspaperss.ui.components.RadioRow
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -306,14 +299,7 @@ fun MoveSheetDialog(sheet: MoveSheet, mover: PhoneFeedMover) {
         title = { Text(if (picking) "Category" else "Move ${plural(sheet.ticked, "feed")} to tt-rss") },
         text = {
             if (picking) {
-                Column(Modifier.selectableGroup().verticalScroll(rememberScrollState())) {
-                    sheet.categories.orEmpty().forEach { category ->
-                        RadioRow(category.id == sheet.chosen, onSelect = { mover.choose(category.id) }, padding = PaddingValues(vertical = 12.dp)) {
-                            Text(category.title, modifier = Modifier.padding(start = 12.dp))
-                        }
-                    }
-                    Muted("To add a category, make it in tt-rss first.")
-                }
+                CategoryChoices(sheet.categories, sheet.chosen, mover::choose)
             } else {
                 MoveSheetFeeds(sheet, mover::toggle, onPick = { mover.pick(true) })
             }
@@ -353,16 +339,7 @@ private fun MoveSheetFeeds(sheet: MoveSheet, onToggle: (Long) -> Unit, onPick: (
         }
         Text("Category for the new ones", style = MaterialTheme.typography.labelLarge, modifier = Modifier.padding(top = 12.dp, bottom = 4.dp))
         val categories = sheet.categories
-        if (categories == null) {
-            Text("Loading your categories…", modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite })
-        } else {
-            val name = categories.firstOrNull { it.id == sheet.chosen }?.title ?: UNCATEGORIZED
-            OutlinedButton(onClick = onPick, modifier = Modifier.fillMaxWidth().semantics { contentDescription = "Category, $name" }) {
-                Text(name, modifier = Modifier.weight(1f))
-                Icon(Icons.Default.ArrowDropDown, contentDescription = null)
-            }
-        }
-        sheet.error?.let { Text("Couldn't load your categories. $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error) }
+        CategoryField(categories, sheet.chosen, sheet.error, onPick)
         sheet.paper?.takeIf { categories != null && it.id != sheet.chosen }?.let {
             Text(
                 "Your paper takes articles from ${it.title} only: feeds in another category won't reach it.",
