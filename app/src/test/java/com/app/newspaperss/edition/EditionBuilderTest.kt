@@ -715,18 +715,30 @@ class EditionBuilderTest {
     }
 
     @Test
-    fun aPausedSourceHoldsItsStarsAndTheyArentCountedAsWaiting() = runTest {
-        val a = source("a", "a1")
+    fun aSourceLeftOutGivesOnlyItsStarsAndLetsGoOfWhatWaited() = runTest {
+        val a = source("a", "a1", "a2")
         source("b", "b1")
         editions.setStarred(idOf("a1"), true)
-        assertEquals(1, editions.observeStarredWaiting().first())
         sources.setLeftOut(a, true)
-        assertEquals(0, editions.observeStarredWaiting().first())
+        assertEquals("a star is the reader asking for it, left out or not", 1, editions.observeStarredWaiting().first())
+        assertEquals("nothing sits waiting to expire unread", ArticleState.EXPIRED, db.articles().byId(idOf("a2"))!!.state)
+
+        val built = builder.build(EditionSettings(maxPerSource = 5)) as BuildResult.Built
+
+        assertEquals(setOf("a a1", "b b1"), editions.observeArticles(built.editionId).first().map { it.title }.toSet())
+    }
+
+    /** Left out with the flag alone (as an older version's pause left it): what waits stays put and out of the paper. */
+    @Test
+    fun aSourceLeftOutIsPassedOverByTheBuild() = runTest {
+        val a = source("a", "a1")
+        source("b", "b1")
+        db.sources().setPaused(a, true)
 
         val built = builder.build(EditionSettings(maxPerSource = 5)) as BuildResult.Built
 
         assertEquals(listOf("b b1"), editions.observeArticles(built.editionId).first().map { it.title })
-        assertTrue(starredAt("a1") != null)
+        assertEquals(ArticleState.NEW, db.articles().byId(idOf("a1"))!!.state)
     }
 
     @Test

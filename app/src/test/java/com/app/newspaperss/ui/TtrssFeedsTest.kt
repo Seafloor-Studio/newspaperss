@@ -218,7 +218,7 @@ class TtrssFeedsTest {
         assertFalse(visible("Settings"))
 
         runBlocking { db.sources().setPaused(account, true) }
-        compose.idleUntil { visible("Your tt-rss is paused") }
+        compose.idleUntil { visible("Your tt-rss is left out of your paper") }
         runBlocking { db.sources().setServerNote(account, "Couldn't mark articles read") }
         runBlocking { db.sources().setPaused(account, false) }
         compose.idleUntil { visible("⚠ Couldn't mark articles read") }
@@ -296,7 +296,7 @@ class TtrssFeedsTest {
         val down = problem(account.copy(lastError = "Couldn't reach tt-rss.", failingSince = Instant.parse("2026-10-03T06:10:00Z")))!!
         assertTrue(down, down.startsWith("⚠ Couldn't reach tt-rss. Since 6:10") && down.endsWith("Showing what it last listed."))
         assertTrue(problem(account.copy(lastError = "Couldn't reach tt-rss.", failingSince = Instant.parse("2026-09-30T06:10:00Z")))!!.contains("Since Sep 30."))
-        assertTrue("paused says so rather than the error", problem(account.copy(paused = true, lastError = "Couldn't reach tt-rss."))!!.startsWith("Your tt-rss is paused"))
+        assertTrue("left out says so rather than the error", problem(account.copy(paused = true, lastError = "Couldn't reach tt-rss."))!!.startsWith("Your tt-rss is left out of your paper"))
         assertEquals("⚠ Couldn't mark articles read", problem(account.copy(serverNote = "Couldn't mark articles read")))
     }
 
@@ -327,7 +327,7 @@ class TtrssFeedsTest {
         compose.idleUntil { runBlocking { db.sources().publication(account, "7")!!.chosenMode } == ContentMode.PAGE }
         compose.idleUntil { visible("Full page") }
 
-        compose.onNodeWithText("Leave out of the paper").performClick()
+        compose.onNodeWithText("Leave out of my paper").performClick()
         compose.idleUntil { visible("its waiting articles go") }
         compose.onNodeWithText("Leave out").performClick()
         compose.idleUntil { visible("Left out of your paper") }

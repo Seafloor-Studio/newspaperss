@@ -173,7 +173,7 @@ class FeedSyncTest {
     }
 
     @Test
-    fun pausedSourcesAreNotFetched() = runTest {
+    fun sourcesLeftOutAreNotFetched() = runTest {
         val id = repo.addFeed(url, "Blog")
         repo.setLeftOut(id, true)
         http.page(url, rss("Blog", "1" to "One"))

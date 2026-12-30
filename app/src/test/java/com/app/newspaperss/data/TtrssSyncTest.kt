@@ -327,6 +327,27 @@ class TtrssSyncTest {
      * "Not in your paper"; a subcategory's feeds are in the chosen one, not outside it, and
      * tt-rss's Uncategorized is no category whatever it's called.
      */
+    /** Left out before the paper was narrowed to another category: its list is its only way back, so it stays on it. */
+    @Test
+    fun aLeftOutFeedOutsideTheChosenCategoryStaysOnTheLeftOutList() = runTest {
+        server.categories[2] = "Essays"
+        server.categories[3] = "News"
+        server.feeds[7] = FakeTtrss.Feed("Quarterly Review", "https://quarterly.example/feed", 2)
+        server.feeds[8] = FakeTtrss.Feed("Daily News", "https://news.example/feed", 3)
+        val source = connect()
+        sync.syncAll()
+        val news = sources.observeFeeds(source.id).first().single { it.title == "Daily News" }
+        sources.setFeedInPaper(source.id, news, inPaper = false)
+
+        db.sources().setTtrssCategory(source.id, 2, "Essays")
+        sync.syncAll()
+
+        assertEquals(
+            listOf("Daily News" to false, "Quarterly Review" to true),
+            sources.observeFeeds(source.id).first().map { it.title to it.inPaper },
+        )
+    }
+
     @Test
     fun feedsOutsideTheChosenCategoryAreListedApart() = runTest {
         server.categories[2] = "Essays"

@@ -303,7 +303,8 @@ class SourcePageHeaderTest {
     /** An account left out by an older version takes its feeds with it, so a feed's page says so, and brings the account back. */
     @Test
     fun aFeedOfALeftOutAccountSaysSoAndBringsItBack() {
-        val account = ttrssFeed { repo.setLeftOut(it, true) }
+        // As an older version paused it: nothing expired then.
+        val account = ttrssFeed { db.sources().setPaused(it, true) }
         showFeed(account, until = "Your tt-rss is left out of your paper · nothing new comes in")
         assertFalse(visible("Waiting for your next edition"))
 
