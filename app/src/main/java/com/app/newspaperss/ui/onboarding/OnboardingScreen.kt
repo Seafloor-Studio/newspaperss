@@ -578,7 +578,7 @@ private fun SizeStep(s: OnboardingState, vm: OnboardingViewModel) {
             }) { Text(s.time.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))) }
         }
         Text(
-            "We'll send a notification when each edition is ready. Nothing else, ever. You can pick days in Settings.",
+            "We'll send a notification when each edition is ready, or to say why there isn't one. You can pick days in Settings.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
