@@ -439,16 +439,15 @@ class PodcastStore(val dir: File) {
             } catch (_: Exception) {
                 piece.audio.copyTo(part, overwrite = true)
             }
-            write(editionId, "$name.$STARTS", piece.starts.joinToString("\n", postfix = "\n") { "%.3f".format(Locale.ROOT, it) })
-            if (!part.renameTo(target)) {
+            try {
+                keep(editionId, asked, page, piece.firstLine, part, piece.starts)
+            } finally {
+                // Kept, it's under its own name now.
                 part.delete()
-                throw IOException("Couldn't keep $name")
             }
         }
-        write(editionId, "$page.$MADE", "")
-        File(folder, "$page.$RECORDED").delete()
         saidKey(from, fromPage)?.let { write(editionId, "$page.$KEY", it) }
-        changed()
+        complete(editionId, page)
         return true
     }
 

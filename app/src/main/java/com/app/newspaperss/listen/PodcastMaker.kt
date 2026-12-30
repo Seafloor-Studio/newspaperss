@@ -5,7 +5,6 @@ import com.app.newspaperss.core.listen.PodcastPace
 import com.app.newspaperss.core.listen.SpeechCheck
 import com.app.newspaperss.core.plural
 import com.app.newspaperss.data.EditionRepository
-import com.app.newspaperss.settings.ListenVoice
 import com.app.newspaperss.settings.PodcastVoice
 import com.app.newspaperss.settings.SettingsStore
 import kotlinx.coroutines.CancellationException
@@ -447,7 +446,7 @@ class PodcastMaker(
     }
 
     // Asked before each page, so turning Kokoro off or removing it stops the making within a page.
-    private suspend fun inUse() = install.complete && settings.current().listenVoice == ListenVoice.PODCAST
+    private suspend fun inUse() = install.inUse(settings.current())
 
     /** The page's script, or null if it can't be read: the phone's voice will make what it can of it. */
     private suspend fun script(book: ListenBook, page: Int): ListenScript? = try {
