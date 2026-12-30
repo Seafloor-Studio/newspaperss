@@ -47,7 +47,6 @@ Structure, larger:
 - [ ] **The cleaner and `ArticleBody` both level headings and tidy ids;** `HtmlCleaner.normalizeHeadings` changes nothing the book keeps but one six-level case. Its URL helpers belong in `net/Urls.kt`, and `clean()`'s pass order deserves a comment.
 
 Small, when next in the file:
-- [ ] Substack Notes and galleries are two near-identical loops in `HtmlCleaner`; the "read also" phrases are spelled in three regexes; regexes compiled per element in `EpisodeDetector` (204, 381), `FeedFinder` (232), `FeedParser` (447); `FeedFinder` parses one page three times.
 - [ ] Content-mode wording in five places and device short names in two (Today lacks Boox and KOReader); the per-source stepper and the short date each written twice; `LeftOut` screens borrow a whole `SourceDetailViewModel`; the share path repeats Add's category rule.
 - [ ] Pairs of DAO queries differ by one clause; `observeReadyMarks` duplicates `observeAllWithFinished`.
 
@@ -579,6 +578,7 @@ A first step, if wanted: move `:core` to Kotlin Multiplatform, which also keeps 
 
 ## Done
 
+- [x] **Core tidy** *(U36)*: regexes built once in `EpisodeDetector`, `FeedFinder` and `FeedParser`; `FeedFinder` parses a page once; Substack's quotes and galleries share one placement. Left: the "read also" phrases stay in their three patterns, which match in different places (a heading, a block of links, the start of a line) and don't list the same phrases.
 - [x] **"The natural voice is in use" for making audio is `KokoroInstall.inUse`, and `PodcastStore.reuse` calls `keep` and `complete`** *(U35)*. Playing made audio needs only the choice, the scheduler goes by the measured pace and Settings by the download's state: those three stay their own.
 - [x] **"Released as not sent" is a `released` column** *(U34)*, filled by a migration from the four sentences, which stay only as the note the reader sees.
 - [x] **One `markSent` and one `markDelivered`** *(U33)*: `markSentByHand` is gone, the flags are one private function, and `undoMark` checks for a build inside its transaction.
