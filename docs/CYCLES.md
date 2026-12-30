@@ -3,6 +3,12 @@
 For the next cycle: what each one should do differently. What was built is in
 [DEVLOG.md](DEVLOG.md). Newest first; the last ten or so.
 
+### Cycle U6 (30 Dec) — build: "Change what goes in your paper"
+
+See [DEVLOG.md](DEVLOG.md).
+- **A source page's settings row is found by its content description** ("…settings: 1 article an edition…"), not its text: `hasText` on it never matches, so an `assertFalse(visible(…))` on it passes whatever the screen shows.
+- **When a test needs a new parameter, `git checkout HEAD~1 -- app/src/main` won't compile**: falsify with a one-line break per part instead.
+
 ### Cycle U5 (30 Dec) — build: "Couldn't be made", and onboarding's promise
 
 See [DEVLOG.md](DEVLOG.md).
