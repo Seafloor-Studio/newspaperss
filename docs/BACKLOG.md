@@ -34,6 +34,8 @@ Words that say what the app doesn't do:
 - [ ] **Listen with no voice on the phone** says to check Android's settings, where Settings › Listening knows there's no engine and offers one (`ArticlePreviewScreen.kt`, `ListenPlayer.kt`).
 - [ ] **A tt-rss feed outside the paper's category has a page that doesn't say so,** reached from an old edition's article, and offers Leave out for a feed that isn't in the paper (`feedStatus`).
 
+- [ ] **Leaving a source out misses its articles held by an unsent edition:** when that edition is let go they come back as waiting under a left-out source, and sit until they expire. The same for a tt-rss feed (found in cycle U2's review).
+
 Debug builds (the natural voice and recordings):
 - [ ] The schedule says "Starts at 4:50 AM" then "70 minutes earlier" for a paper ready by 6:30: the 70 is counted from a lead the reader never sees.
 - [ ] The audio log is only reachable while the natural voice is in use, though it records what recordings did.
