@@ -30,7 +30,6 @@ Decided by madCode on 30 Dec (each is approved to build):
 - [x] **Decided 30 Dec, leave it: the article view's bar title is cut to a few letters at 200% text.** The full title is just below in large type.
 
 Debug builds only (the natural voice and recordings; no decision needed):
-- [ ] **The schedule says "Starts at 4:50 AM" then "70 minutes earlier"** for a paper ready by 6:30: 100 minutes, and the 70 is counted from a lead the reader never sees. *Fix:* say the earlier start once, counted from the ready time.
 - [ ] **The audio log is only reachable while the natural voice is in use,** though it records what recordings did. *Fix:* show it whenever there's something in it.
 - [ ] **A cancelled or failed Kokoro download can't be removed;** up to a few hundred MB stays. *Fix:* Remove appears whenever any of it is on the phone.
 - [ ] **Download recordings stays live with every Recordings tick off,** and a recording's note and "voice instead" switch vanish while paused. *Fix:* disable the first with a line saying why; keep the second while paused. Recordings also says a change applies from the next edition opened.
@@ -596,6 +595,7 @@ A first step, if wanted: move `:core` to Kotlin Multiplatform, which also keeps 
 
 ## Done
 
+- [x] **Schedule says how long before its time a paper with audio starts** *(U21)*: "1 hour 40 minutes before 6:30 AM" under "Starts at 4:50 AM", where it said "70 minutes earlier".
 - [x] **A sent edition deleted before tt-rss was told still gets its articles marked read** *(U20)*.
 - [x] **The source page's code for a tt-rss account's own page and for the reading list is gone** *(U19)*: nothing opened either.
 - [x] **A source's "weren't marked read in tt-rss" note ends once a sync has told tt-rss** *(U18)*.

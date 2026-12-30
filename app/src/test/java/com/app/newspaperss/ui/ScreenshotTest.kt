@@ -1799,7 +1799,7 @@ class ScreenshotTest {
         shoot("07d-settings-schedule", ready = { vm.settings.value != null }) { SettingsPageScreen(vm, SettingsPage.SCHEDULE, onBack = {}) }
     }
 
-    /** Kokoro in use on a Pixel 8: the paper starts 70 minutes earlier, and the page says when. */
+    /** Kokoro in use on a Pixel 8: the paper starts 100 minutes before its time, and the page says when. */
     @Test
     fun settingsScheduleWithThePodcast() {
         runBlocking { store.update { it.copy(scheduleEnabled = true, listenVoice = ListenVoice.PODCAST, podcastPace = 1.2f) } }

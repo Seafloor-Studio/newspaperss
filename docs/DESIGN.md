@@ -254,7 +254,8 @@ module so it's all unit-tested without Android.
   spare, in whole 5 minutes, up to 3 hours. Once real audio has timed
   the phone (each finished one moves the pace halfway to its own), the margin is × 1.1.
   The start shows under Ready by on Schedule ("Starts at 4:50 AM, for the
-  audio", and to leave the phone charging), in the Schedule summary, in
+  audio", how long that is before the ready time, and to leave the phone
+  charging), in the Schedule summary, in
   Today's next-edition line and in the speed check's verdict.
 - **Feeds sync right before each build,** and in the background every 12
   hours when the battery isn't low.

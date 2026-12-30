@@ -12,6 +12,7 @@ import com.app.newspaperss.settings.Settings
 import com.app.newspaperss.ui.listen.speedLabel
 import com.app.newspaperss.work.EditionScheduler
 import java.time.DayOfWeek
+import java.time.Duration
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.time.format.TextStyle
@@ -108,6 +109,16 @@ object SettingsSummary {
     )
 
     /** "about 55 minutes", "about 2 hours", "about 2½ hours": as close as an estimate deserves. */
+    /** A length of time said exactly: "50 minutes", "1 hour 40 minutes", "3 hours". */
+    fun span(time: Duration): String {
+        val hours = time.toHours()
+        val minutes = time.toMinutes() % 60
+        return listOfNotNull(
+            "$hours hour${if (hours == 1L) "" else "s"}".takeIf { hours > 0 },
+            "$minutes minute${if (minutes == 1L) "" else "s"}".takeIf { minutes > 0 || hours == 0L },
+        ).joinToString(" ")
+    }
+
     fun aboutTime(minutes: Double): String {
         if (minutes < 90) return "about ${(minutes / 5).roundToInt().coerceAtLeast(1) * 5} minutes"
         val halves = (minutes / 30).roundToInt()
