@@ -104,7 +104,7 @@ class MigrationTest {
 
         helper.runMigrationsAndValidate(DB, 3, true, AppDatabase.MIGRATION_2_3).close()
         val room = Room.databaseBuilder(ApplicationProvider.getApplicationContext(), AppDatabase::class.java, DB)
-            .addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3, AppDatabase.MIGRATION_3_4, AppDatabase.MIGRATION_4_5, AppDatabase.MIGRATION_5_6, AppDatabase.MIGRATION_6_7, AppDatabase.MIGRATION_7_8, AppDatabase.MIGRATION_8_9, AppDatabase.MIGRATION_9_10, AppDatabase.MIGRATION_10_11, AppDatabase.MIGRATION_11_12, AppDatabase.MIGRATION_12_13, AppDatabase.MIGRATION_13_14, AppDatabase.MIGRATION_14_15, AppDatabase.MIGRATION_15_16, AppDatabase.MIGRATION_16_17, AppDatabase.MIGRATION_17_18, AppDatabase.MIGRATION_18_19, AppDatabase.MIGRATION_19_20, AppDatabase.MIGRATION_20_21).allowMainThreadQueries().build()
+            .addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3, AppDatabase.MIGRATION_3_4, AppDatabase.MIGRATION_4_5, AppDatabase.MIGRATION_5_6, AppDatabase.MIGRATION_6_7, AppDatabase.MIGRATION_7_8, AppDatabase.MIGRATION_8_9, AppDatabase.MIGRATION_9_10, AppDatabase.MIGRATION_10_11, AppDatabase.MIGRATION_11_12, AppDatabase.MIGRATION_12_13, AppDatabase.MIGRATION_13_14, AppDatabase.MIGRATION_14_15, AppDatabase.MIGRATION_15_16, AppDatabase.MIGRATION_16_17, AppDatabase.MIGRATION_17_18, AppDatabase.MIGRATION_18_19, AppDatabase.MIGRATION_19_20, AppDatabase.MIGRATION_20_21, AppDatabase.MIGRATION_21_22).allowMainThreadQueries().build()
         try {
             runBlocking {
                 assertEquals(7000L, room.articles().byId(4)!!.starredAt?.toEpochMilli())
@@ -563,6 +563,20 @@ class MigrationTest {
             db.query("SELECT markReadOnServer, markExpiredRead, readThereIsSkipped FROM sources ORDER BY id").use { c ->
                 val rows = generateSequence { if (c.moveToNext()) listOf(c.getInt(0), c.getInt(1), c.getInt(2)) else null }.toList()
                 assertEquals(listOf(listOf(1, 1, 0), listOf(1, 0, 0)), rows)
+            }
+        }
+    }
+
+    /** Version 22 lets an edition remember why its copy to the folder failed. Editions from before have no such failure. */
+    @Test
+    fun version22KeepsEditionsWithNoFolderFailure() {
+        helper.createDatabase(DB, 21).use { db ->
+            db.execSQL("INSERT INTO editions (id, title, createdAt, status, articleCount, minutes, error) VALUES (1, 'Monday', 0, 'READY', 2, 6.0, NULL), (2, 'Sunday', 0, 'FAILED', 0, 0.0, 'no network')")
+        }
+        helper.runMigrationsAndValidate(DB, 22, true, AppDatabase.MIGRATION_21_22).use { db ->
+            db.query("SELECT status, error, folderError FROM editions ORDER BY id").use { c ->
+                val rows = generateSequence { if (c.moveToNext()) listOf(c.getString(0), c.getString(1), c.getString(2)) else null }.toList()
+                assertEquals(listOf(listOf("READY", null, null), listOf("FAILED", "no network", null)), rows)
             }
         }
     }

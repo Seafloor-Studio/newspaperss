@@ -1,5 +1,8 @@
 package com.app.newspaperss.ui.today
 
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import com.app.newspaperss.settings.DeliveryMethod
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import androidx.work.WorkInfo
@@ -52,6 +55,8 @@ data class TodayState(
     val next: String? = null,
     /** Readers who read on this device (a Boox) open editions rather than send them. */
     val preferOpen: Boolean = false,
+    /** Editions go to a folder by themselves: one whose copy failed offers to try again. */
+    val savesToFolder: Boolean = false,
     /** False for a Kindle or Kobo, where the book is sent, never opened here. */
     val offerOpen: Boolean = true,
     /** A sent edition offers to open the Kindle app, where it shows up. */
@@ -79,6 +84,8 @@ class TodayViewModel(
     private val lastDue: () -> Long = { 0L },
     private val lastStart: () -> Long = lastDue,
     sentToKindle: Flow<Map<Long, KindleSend>> = flowOf(emptyMap()),
+    /** [com.app.newspaperss.edition.EditionRun.saveToFolder]: an edition whose copy to the folder failed tries again. */
+    private val saveToFolder: suspend (editionId: Long) -> String? = { null },
     private val startBuild: () -> Unit,
 ) : ViewModel() {
     // The latest edition's articles, and whether it has finished, arrive with the list, so its
@@ -106,6 +113,7 @@ class TodayViewModel(
             build = buildStateOf(info, isOnline),
             next = nextEdition(s, now(), lastDue(), lastStart()),
             preferOpen = s.device == Device.BOOX,
+            savesToFolder = s.delivery == DeliveryMethod.FOLDER && s.folderUri != null,
             offerOpen = s.device.offersOpen,
             kindleReader = s.device == Device.KINDLE,
             deviceName = when (s.device) {
@@ -136,6 +144,21 @@ class TodayViewModel(
 
     fun markNotSent(editionId: Long) {
         viewModelScope.launch { editions.markNotSent(editionId) }
+    }
+
+    private val _savingToFolder = MutableStateFlow(false)
+    /** A copy to the folder asked for here is under way: its button waits. */
+    val savingToFolder: StateFlow<Boolean> = _savingToFolder.asStateFlow()
+
+    fun saveToFolderAgain(editionId: Long) {
+        if (!_savingToFolder.compareAndSet(expect = false, update = true)) return
+        viewModelScope.launch {
+            try {
+                saveToFolder(editionId)
+            } finally {
+                _savingToFolder.value = false
+            }
+        }
     }
 
     companion object {

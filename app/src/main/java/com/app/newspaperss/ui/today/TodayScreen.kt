@@ -149,6 +149,7 @@ fun TodayScreen(
     val latest = editions.firstOrNull()
     // Remembered here, not in the panel, which moves below the card once an edition is ready.
     val announcer = remember { BuildAnnouncer() }
+    val savingToFolder by viewModel.savingToFolder.collectAsStateWithLifecycle()
     LazyColumn(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         // Keyed, so an item keeps its state when others come and go above it: the build panel's
         // status line has to stay the same node for TalkBack to announce its changes.
@@ -238,6 +239,8 @@ fun TodayScreen(
                     },
                     onSent = { viewModel.markSent(latest) },
                     onNotSent = { viewModel.markNotSent(latest.id) },
+                    folderRetry = latest.folderError?.takeIf { state.savesToFolder && latest.status == EditionStatus.READY }
+                        ?.let { FolderRetry(it, savingToFolder) { viewModel.saveToFolderAgain(latest.id) } },
                 )
             }
         }
@@ -269,6 +272,23 @@ fun Masthead(date: LocalDate, modifier: Modifier = Modifier) {
         HorizontalDivider(Modifier.padding(vertical = 4.dp), thickness = 2.dp)
         Text(date.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.FULL)), style = MaterialTheme.typography.labelLarge)
         HorizontalDivider(Modifier.padding(vertical = 4.dp))
+    }
+}
+
+/** An edition's copy to the reader's folder failed: why, and the way to try again. */
+internal class FolderRetry(val error: String, val saving: Boolean, val onAgain: () -> Unit)
+
+internal const val SAVE_TO_FOLDER_AGAIN = "Save to folder again"
+
+/** As a failed build shows its reason and Try again. Nothing retries by itself: the reader may be offline, or need to pick the folder again. */
+@Composable
+internal fun FolderSaveFailed(retry: FolderRetry, modifier: Modifier = Modifier) {
+    Column(modifier) {
+        // Polite: a second try that fails for another reason is said, as a build's failure is.
+        Text(retry.error, color = MaterialTheme.colorScheme.error, modifier = Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite })
+        OutlinedButton(onClick = retry.onAgain, enabled = !retry.saving, modifier = Modifier.padding(top = 8.dp)) {
+            Text(if (retry.saving) "Saving…" else SAVE_TO_FOLDER_AGAIN)
+        }
     }
 }
 
@@ -369,6 +389,7 @@ private fun LatestEdition(
     onSendAnotherWay: () -> Unit,
     onSent: () -> Unit,
     onNotSent: () -> Unit,
+    folderRetry: FolderRetry? = null,
 ) {
     val context = LocalContext.current
     val kindleApp = rememberKindleApp()
@@ -431,6 +452,8 @@ private fun LatestEdition(
                             modifier = Modifier.padding(top = 12.dp),
                         )
                     }
+                    // Above Send: it says why an edition that saves itself is still here.
+                    if (hasFile) folderRetry?.let { FolderSaveFailed(it, Modifier.padding(top = 12.dp)) }
                     choices.next?.let { NextStepButton(it, enabled = hasFile, onSend, onOpen, Modifier.padding(top = 12.dp)) }
                     // Says why Send is greyed out, as the edition's page does.
                     if (!hasFile) {

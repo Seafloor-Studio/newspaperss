@@ -1,5 +1,6 @@
 package com.app.newspaperss
 
+import com.app.newspaperss.settings.DeliveryMethod
 import com.app.newspaperss.ui.edition.markedAtTheEnd
 import androidx.navigation.NavBackStackEntry
 import com.app.newspaperss.data.EditionStatus
@@ -281,7 +282,7 @@ private fun App(
         ) {
             composable(Tab.TODAY.route) {
                 val context = LocalContext.current.applicationContext
-                val vm = viewModel { TodayViewModel(container.editions, EditionWorker.observe(context), container.settings.settings, online = Connectivity.online(context), lastDue = { EditionScheduler.lastDue(context) }, lastStart = { EditionScheduler.lastStart(context) }, sentToKindle = container.kindleSends.recent) { EditionWorker.buildNow(context) } }
+                val vm = viewModel { TodayViewModel(container.editions, EditionWorker.observe(context), container.settings.settings, online = Connectivity.online(context), lastDue = { EditionScheduler.lastDue(context) }, lastStart = { EditionScheduler.lastStart(context) }, sentToKindle = container.kindleSends.recent, saveToFolder = container.editionRun::saveToFolder) { EditionWorker.buildNow(context) } }
                 val newerBuild by container.debugUpdates.newer.collectAsStateWithLifecycle()
                 val selfUpdate by container.selfUpdates.state.collectAsStateWithLifecycle(SelfUpdate.None)
                 TodayScreen(
@@ -291,7 +292,11 @@ private fun App(
             }
             composable(EDITION, arguments = listOf(navArgument("id") { type = NavType.LongType })) { entry ->
                 val id = entry.idArg
-                val vm = viewModel { EditionDetailViewModel(container.editions, id, container.kindleSends.recent, container::episodesAfter, container.notifier::dismissFor) }
+                val vm = viewModel { EditionDetailViewModel(
+                    container.editions, id, container.kindleSends.recent, container::episodesAfter,
+                    savesToFolder = container.settings.settings.map { it.delivery == DeliveryMethod.FOLDER && it.folderUri != null },
+                    saveToFolder = container.editionRun::saveToFolder, dismissNotification = container.notifier::dismissFor,
+                ) }
                 EditionDetailScreen(
                     vm,
                     preferOpen = preferOpen,

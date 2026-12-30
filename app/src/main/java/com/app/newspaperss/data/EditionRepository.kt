@@ -258,6 +258,9 @@ class EditionRepository(
 
     private suspend fun delivered(id: Long) = db.editions().byId(id)?.status == EditionStatus.DELIVERED
 
+    /** The copy to the reader's folder failed: the edition stays ready, and says why until it's sent. */
+    suspend fun folderSaveFailed(id: Long, error: String) = db.editions().setFolderError(id, error)
+
     /** Delivery succeeded: only now are the edition's articles used up. */
     suspend fun markDelivered(id: Long, onlyIfReady: Boolean = false, orNotSent: Boolean = false) {
         kindleSends.clear(id)
@@ -282,7 +285,7 @@ class EditionRepository(
             // One instant for both: marking it as not sent finds the links it remembered by it.
             val now = clock.instant()
             db.sendOut(articleIds, now)
-            db.editions().update(edition.copy(status = EditionStatus.DELIVERED, deliveredAt = now, error = null))
+            db.editions().update(edition.copy(status = EditionStatus.DELIVERED, deliveredAt = now, error = null, folderError = null))
             edition.deliveredAt == null
         } ?: return
         if (firstTime) {

@@ -19,6 +19,7 @@ import com.app.newspaperss.testutil.TestApp
 import com.app.newspaperss.testutil.rss
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -55,13 +56,14 @@ class EditionRunTest {
         override fun nothingNew(firstEver: Boolean) { notices += if (firstEver) "nothing yet" else "nothing new" }
     }
     private val folderErrors = mutableMapOf<String, String>()
+    private var duringCopy: suspend () -> Unit = {}
     private var clock = Instant.now()
     private val saved = mutableListOf<String>()
     private val run by lazy {
         val content = ArticleContentProvider { a, _, _, _ -> ArticleContent(a.title, null, "<p>body</p>", 500) }
         EditionRun(
             settings, FeedSync(db, http), EditionBuilder(db, content, editions.editionsDir), editions,
-            { file, uri, name, mime -> saved += "$uri/$name ($mime):${file.length() > 0}"; folderErrors[mime] }, notifier,
+            { file, uri, name, mime -> saved += "$uri/$name ($mime):${file.length() > 0}"; duringCopy(); folderErrors[mime] }, notifier,
             now = { clock },
             onBuilt = { id, scheduled ->
                 built += id to scheduled
@@ -246,6 +248,70 @@ class EditionRunTest {
 
         assertEquals(EditionStatus.READY, status(result))
         assertEquals(listOf("problem: no access"), notices)
+    }
+
+    /** The notification can be dismissed: the edition keeps the reason, and saving again is how it gets there. */
+    @Test
+    fun aFailedFolderSaveIsKeptOnTheEditionUntilSavingAgainWorks() = runTest {
+        oneSource()
+        settings.update { it.copy(delivery = DeliveryMethod.FOLDER, folderUri = "content://tree") }
+        folderErrors[EditionIntents.EPUB_MIME] = "no access"
+        val id = (run.run(scheduled = false) as BuildResult.Built).editionId
+        assertEquals("no access", db.editions().byId(id)!!.folderError)
+
+        folderErrors[EditionIntents.EPUB_MIME] = "still no access"
+        assertEquals("still no access", run.saveToFolder(id))
+        assertEquals("still no access", db.editions().byId(id)!!.folderError)
+        assertEquals(EditionStatus.READY, db.editions().byId(id)!!.status)
+
+        folderErrors.clear()
+        assertNull(run.saveToFolder(id))
+        assertEquals(EditionStatus.DELIVERED, db.editions().byId(id)!!.status)
+        assertNull(db.editions().byId(id)!!.folderError)
+
+        // Delivered, there's nothing left to save: a second tap doesn't put another book in the folder.
+        val copies = saved.size
+        assertNull(run.saveToFolder(id))
+        assertEquals(copies, saved.size)
+    }
+
+    /**
+     * Saving again while an edition is being made: that build lets this one go and takes its
+     * articles before the copy ends. They're the new edition's now, and aren't marked as sent.
+     */
+    @Test
+    fun aCopyThatEndsAfterTheEditionWasLetGoDoesntMarkItSent() = runTest {
+        oneSource()
+        settings.update { it.copy(delivery = DeliveryMethod.FOLDER, folderUri = "content://tree") }
+        folderErrors[EditionIntents.EPUB_MIME] = "no access"
+        val id = (run.run(scheduled = false) as BuildResult.Built).editionId
+        folderErrors.clear()
+        duringCopy = {
+            db.articles().release(id)
+            db.editions().update(db.editions().byId(id)!!.copy(status = EditionStatus.FAILED, error = EditionBuilder.NOT_SENT))
+        }
+
+        assertNull(run.saveToFolder(id))
+
+        assertEquals(EditionStatus.FAILED, db.editions().byId(id)!!.status)
+        assertEquals("back in line for the next edition", 1, db.articles().buildCandidates().size)
+    }
+
+    /** The reader stopped saving to a folder since: the old failure has nothing to try again. */
+    @Test
+    fun savingAgainDoesNothingOnceEditionsNoLongerGoToAFolder() = runTest {
+        oneSource()
+        settings.update { it.copy(delivery = DeliveryMethod.FOLDER, folderUri = "content://tree") }
+        folderErrors[EditionIntents.EPUB_MIME] = "no access"
+        val id = (run.run(scheduled = false) as BuildResult.Built).editionId
+        folderErrors.clear()
+        settings.update { it.copy(delivery = DeliveryMethod.SHARE) }
+        val copies = saved.size
+
+        assertNull(run.saveToFolder(id))
+
+        assertEquals(copies, saved.size)
+        assertEquals(EditionStatus.READY, db.editions().byId(id)!!.status)
     }
 
     @Test

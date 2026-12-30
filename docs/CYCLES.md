@@ -3,6 +3,12 @@
 For the next cycle: what each one should do differently. What was built is in
 [DEVLOG.md](DEVLOG.md). Newest first; the last ten or so.
 
+### Cycle U9 (30 Dec) — build: a failed folder save on the card
+
+See [DEVLOG.md](DEVLOG.md).
+- **A new migration goes in every list of them:** `MigrationTest` builds a Room database with all migrations by hand (one line), and fails with "migration from 3 to N was required" until the new one is added.
+- **Give the screens a lambda, not the run:** the view models take `saveToFolder` as a function, so the screen tests use the real repository and a two-line stand-in for the copy.
+
 ### Cycle U8 (30 Dec) — build: October's upgrade code removed
 
 See [DEVLOG.md](DEVLOG.md).

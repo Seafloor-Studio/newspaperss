@@ -99,9 +99,30 @@ class EditionDetailViewModel(
     sentToKindle: Flow<Map<Long, KindleSend>> = flowOf(emptyMap()),
     /** The episodes Listen plays after this edition, with how far each was heard as it changes. */
     episodesAfter: (editionId: Long) -> Flow<List<EpisodeAfter>> = { flowOf(emptyList()) },
+    /** Editions go to a folder by themselves: one whose copy failed offers to try again. */
+    savesToFolder: Flow<Boolean> = flowOf(false),
+    /** [com.app.newspaperss.edition.EditionRun.saveToFolder]. */
+    private val saveToFolder: suspend (editionId: Long) -> String? = { null },
     /** Takes down this edition's notification once it's deleted. */
     private val dismissNotification: (Long) -> Unit,
 ) : ViewModel() {
+    val savesToFolder: StateFlow<Boolean> = savesToFolder.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), false)
+
+    private val _savingToFolder = MutableStateFlow(false)
+    /** A copy to the folder asked for here is under way: its button waits. */
+    val savingToFolder: StateFlow<Boolean> = _savingToFolder.asStateFlow()
+
+    fun saveToFolderAgain() {
+        if (!_savingToFolder.compareAndSet(expect = false, update = true)) return
+        viewModelScope.launch {
+            try {
+                saveToFolder(id)
+            } finally {
+                _savingToFolder.value = false
+            }
+        }
+    }
+
     val episodes: StateFlow<List<EpisodeAfter>> = episodesAfter(id).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     /** How it was just sent to a Kindle, if it was: Amazon can take a few minutes to deliver it. */

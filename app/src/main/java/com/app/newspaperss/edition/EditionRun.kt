@@ -3,6 +3,8 @@ package com.app.newspaperss.edition
 import android.util.Log
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import com.app.newspaperss.data.EditionRepository
 import com.app.newspaperss.data.EditionStatus
@@ -87,24 +89,46 @@ class EditionRun(
         val RECENT: Duration = Duration.ofHours(12)
     }
 
+    /** One copy at a time: a second tap, or the edition's page and Today both asking, would put two books in the folder. */
+    private val folderLock = Mutex()
+
+    /**
+     * Copies a ready edition into the reader's folder and marks it delivered. A failure is kept
+     * on the edition, so its card can say why and offer this again.
+     *
+     * @return why it failed, or null when it's saved or there was nothing to do: the edition
+     *   isn't ready any more, its file is gone, or editions no longer go to a folder.
+     */
+    suspend fun saveToFolder(editionId: Long): String? = saveToFolder(editionId, settings.current())
+
+    /** [s] is the build's own reading of the settings, so what it saves and what it then says agree. */
+    private suspend fun saveToFolder(editionId: Long, s: Settings): String? = folderLock.withLock {
+        val folderUri = s.folderUri?.takeIf { s.delivery == DeliveryMethod.FOLDER } ?: return null
+        val edition = editions.byId(editionId)?.takeIf { it.status == EditionStatus.READY } ?: return null
+        val file = editions.fileOf(edition) ?: return null
+        // Copied and marked delivered together: cancelled between the two (WorkManager's time
+        // limit, the network constraint lost, the reader leaving the screen), the book would be
+        // in the folder while the edition stayed unsent, and the next build would put the same
+        // articles in another.
+        withContext(NonCancellable) {
+            folder.deliver(file, folderUri, FolderDelivery.fileName(edition.title), EditionIntents.EPUB_MIME)
+                // Only if it's still ready: tapped while an edition is being made, the copy can end
+                // after that build let this one go and took its articles, which mustn't then be
+                // marked as sent. A failure leaves it ready: it can still be sent by hand.
+                .also { if (it == null) editions.markDelivered(editionId, onlyIfReady = true) else editions.folderSaveFailed(editionId, it) }
+        }
+    }
+
     private suspend fun deliver(editionId: Long, s: Settings, scheduled: Boolean) {
         val edition = editions.byId(editionId) ?: return
         val file = editions.fileOf(edition) ?: return
-        val folderUri = s.folderUri
-        if (s.delivery == DeliveryMethod.FOLDER && folderUri != null) {
-            // Copied and marked delivered together: cancelled between the two (WorkManager's time
-            // limit, the network constraint lost), the book would be in the folder while the
-            // edition stayed unsent, and the next build would put the same articles in another.
-            val error = withContext(NonCancellable) {
-                folder.deliver(file, folderUri, FolderDelivery.fileName(edition.title), EditionIntents.EPUB_MIME)
-                    .also { if (it == null) editions.markDelivered(editionId) }
-            }
+        if (s.delivery == DeliveryMethod.FOLDER && s.folderUri != null) {
+            val error = saveToFolder(editionId, s)
             if (error == null) {
                 // Deleted while its file was being copied: no news about an edition that's gone.
                 if (editions.byId(editionId)?.status != EditionStatus.DELIVERED) return
                 notifier.editionDelivered(edition, s.folderName ?: "your folder")
             } else {
-                // Left READY: the reader can still send it by hand, and nothing is used up.
                 notifier.problem("${edition.title} wasn't sent", error)
             }
         } else if (scheduled && editions.byId(editionId)?.status == EditionStatus.READY) {

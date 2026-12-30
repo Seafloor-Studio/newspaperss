@@ -1126,6 +1126,10 @@ interface EditionDao {
     @Query("SELECT * FROM editions WHERE id = :id")
     suspend fun byId(id: Long): EditionEntity?
 
+    /** Only a ready one: delivered, deleted or released meanwhile, it has nothing left to save. */
+    @Query("UPDATE editions SET folderError = :error WHERE id = :id AND status = 'READY'")
+    suspend fun setFolderError(id: Long, error: String)
+
     /**
      * Titles a new edition can't take. A deleted edition that never went out frees its title:
      * Send to Kindle drops only a title it has received. One released as not sent keeps its
