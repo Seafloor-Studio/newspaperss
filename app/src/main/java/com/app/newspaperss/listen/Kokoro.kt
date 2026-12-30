@@ -56,6 +56,13 @@ class KokoroInstall(val dir: File, manifest: () -> List<KokoroFile>) {
 
     val complete: Boolean get() = verifiedPaths().containsAll(files.map { it.path })
 
+    /**
+     * Kokoro's own bytes on the phone now, whole or part: a stopped download keeps what arrived.
+     * Not the dot-named notes kept beside them (what's verified, how many tries failed), which a
+     * download that never got a byte leaves too.
+     */
+    val onDisk: Long get() = dir.walkTopDown().filter { it.isFile && !it.name.startsWith(".") }.sumOf { it.length() }
+
     @Synchronized
     fun remove() {
         dir.deleteRecursively()

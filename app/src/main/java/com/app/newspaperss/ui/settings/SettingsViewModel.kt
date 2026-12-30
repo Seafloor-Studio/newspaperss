@@ -24,6 +24,9 @@ import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -56,6 +59,17 @@ class SettingsViewModel(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     val kokoro: StateFlow<KokoroState?> = (podcast?.state ?: flowOf(null)).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    private val kokoroRemoved = MutableStateFlow(0)
+
+    /**
+     * What a download that stopped or failed left on the phone, in bytes: zero while Kokoro is
+     * set up or on its way. Counted on a phone Kokoro no longer supports too, where nothing else
+     * would free it. Removing it changes no setup state, hence the count.
+     */
+    val kokoroLeftover: StateFlow<Long> = combine(kokoro, kokoroRemoved) { state, _ ->
+        if (state == KokoroState.Absent || state is KokoroState.Failed || state is KokoroState.Unsupported) podcast?.onDisk() ?: 0L else 0L
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0L)
 
     val ttrssStatus: StateFlow<TtrssStatus> = ttrss.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TtrssStatus.NONE)
 
@@ -188,7 +202,10 @@ class SettingsViewModel(
     }
 
     fun removeKokoro() {
-        viewModelScope.launch { podcast?.remove() }
+        viewModelScope.launch {
+            podcast?.remove()
+            kokoroRemoved.update { it + 1 }
+        }
     }
 
     fun hear() {

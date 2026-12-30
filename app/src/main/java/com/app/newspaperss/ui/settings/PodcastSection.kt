@@ -188,6 +188,15 @@ internal fun ListeningVoices(
         kokoro is KokoroState.Ready && s.listenVoice == ListenVoice.PODCAST -> NaturalVoiceLink(s, vm, onOpenNaturalVoice)
         kokoro is KokoroState.Ready -> CheckResult(s, kokoro, mb, onUse = vm::useKokoro, onRemove = vm::removeKokoro)
     }
+    // A download cancelled or failed keeps what arrived, so the next one carries on from it:
+    // without this nothing on the screen frees that space.
+    val leftover by vm.kokoroLeftover.collectAsStateWithLifecycle()
+    if (leftover > 0 && !asking) {
+        Column(Modifier.padding(start = INDENT)) {
+            TextButton(onClick = vm::removeKokoro) { Text("Remove what's downloaded") }
+            Note("${megabytes(leftover)} of Kokoro is on this phone. A new download carries on from it.")
+        }
+    }
 }
 
 @Composable
