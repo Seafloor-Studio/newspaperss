@@ -42,7 +42,6 @@ Worth doing first: a reader could meet these.
 Structure, larger:
 - [ ] **`Readings` is a one-edition cache that five callers build and throw away,** opening the book each time. Make what `find` loads an immutable value the book carries.
 - [ ] **The article route is the only large screen without a ViewModel** (`MainActivity`): it reads the edition's contents twice and the edition three ways, and reading-place rules sit in four files. "Mark finished, then forget the place" is written twice (`MainActivity`, `AppContainer`).
-- [ ] **Onboarding counts the reader's sites three ways** through two view models, and has two OPML imports that word their results differently.
 
 Small, when next in the file:
 
@@ -574,6 +573,7 @@ A first step, if wanted: move `:core` to Kotlin Multiplatform, which also keeps 
 
 ## Done
 
+- [x] **Onboarding has one count of the reader's sites and one OPML import** *(U40)*: it no longer borrows Sources' view model; the sources step's import is the import step's, and a result reads the same in Sources (`opmlAdded`). `finish()` still asks the database itself, since after the app is killed the state's counts may not have arrived.
 - [x] **The two audio stores share their file handling** *(U39)*: `listen/StoreFiles.kt` has the hash, link-or-copy, file key, and the read and write that survive a folder deleted under them. Counting bytes stays in each store: one counts a tree of pieces, the other a folder of whole files and parts.
 - [x] **The cleaner's URL helpers are in `net/Urls.kt`, and `clean()` says why its passes run in that order** *(U38)*. Its heading pass stays: taking it out left an h1 in the cleaned text, which a corpus check and a cleaner test read; the book's own levelling is the one that counts, and the comment now says so.
 - [x] **One label for the reader's own choice of article text** *(U37)*: "Feed's text" and "Full page" were written in three places. Checked and left from the same item: Today's device name is a noun in a sentence ("put it on your Kobo"), where "your KOReader" would be wrong, so it stays apart from Settings' short names; the short date is written once now; the Left out screens' borrowed view model and the share path's category rule work and would each need a new class to part.
