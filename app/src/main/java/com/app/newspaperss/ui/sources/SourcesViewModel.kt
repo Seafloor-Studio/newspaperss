@@ -56,13 +56,15 @@ data class SourceRow(
  *
  * @property account the tt-rss account's source; null while there's none to show (signed out).
  * @property categories the feeds in the paper, under the server's categories.
- * @property leftOut how many of them the reader left out.
+ * @property leftOut how many of the account's feeds the reader left out.
+ * @property leftOutFeeds those feeds, A to Z.
  * @property outside the account's feeds in categories the paper doesn't take from, by category.
  */
 data class ServerSources(
     val account: SourceEntity?,
     val categories: List<FeedCategory> = emptyList(),
     val leftOut: Int = 0,
+    val leftOutFeeds: List<FeedChoice> = emptyList(),
     val outside: List<FeedCategory> = emptyList(),
     /** The paper's feeds tt-rss's own fetcher fails on, by name, A to Z. */
     val cantFetch: List<String> = emptyList(),
@@ -79,7 +81,16 @@ data class ServerSources(
  * Sources as shown: [rows] on this phone, and [server] in the server setup (null in the phone
  * setup). [phoneFeeds] is what the server setup's banner says about feeds still on the phone.
  */
-data class SourcesList(val rows: List<SourceRow>, val server: ServerSources?, val needsSignIn: Boolean, val phoneFeeds: PhoneFeeds? = null)
+data class SourcesList(val rows: List<SourceRow>, val server: ServerSources?, val needsSignIn: Boolean, val phoneFeeds: PhoneFeeds? = null) {
+    /** The phone's sources that go in the paper: what Sources lists. */
+    val inPaper get() = rows.filter { !it.source.paused }
+
+    /** The phone's sources left out of the paper, A to Z: on the Left out page with the account's. */
+    val leftOutRows get() = rows.filter { it.source.paused }.sortedBy { sortTitle(it.source.title) }
+
+    /** Everything left out, from the phone and the account. */
+    val leftOut get() = leftOutRows.size + (server?.leftOut ?: 0)
+}
 
 /** A server category and its feeds, A to Z; [name] null is Uncategorized. */
 data class FeedCategory(val name: String?, val feeds: List<FeedChoice>)
@@ -194,7 +205,9 @@ class SourcesViewModel(
     private val phoneRows: Flow<List<SourceRow>> =
         combine(repository.observe(), repository.observeActivity(), repository.observeOwnPublications(), moves?.state ?: flowOf(FeedMoves.State())) { sources, activity, texts, moving ->
             val bySource = activity.associate { it.sourceId to it.lastNew }
-            sources.filter { it.kind != SourceKind.READING_LIST && it.kind != SourceKind.TTRSS && !moving.hides(it) }.map { s -> SourceRow(s, bySource[s.id], texts[s.id]) }
+            // A feed being moved is paused a moment before it's noted as moved: not left out, so not shown as it.
+            val carrying = moving.subscribed.map { it.sourceId }.toSet()
+            sources.filter { it.kind != SourceKind.READING_LIST && it.kind != SourceKind.TTRSS && !moving.hides(it) && !(it.paused && it.id in carrying) }.map { s -> SourceRow(s, bySource[s.id], texts[s.id]) }
         }
 
     /** The phone's sources alone, for onboarding's count; Sources itself shows [screen]. */
@@ -219,11 +232,13 @@ class SourcesViewModel(
                 id == null -> flowOf(ServerSources(null))
                 else -> combine(repository.observe(id), repository.observeFeeds(id), repository.observeOutsideCategory(id)) { source, feeds, outside ->
                     // Left out still counts: its list is how a feed left out comes back.
-                    if (ServerSources(source).waitingForList) return@combine ServerSources(source, leftOut = feeds.count { !it.inPaper })
+                    val leftOut = feeds.filter { !it.inPaper }.sortedBy { sortTitle(it.title) }
+                    if (ServerSources(source).waitingForList) return@combine ServerSources(source, leftOut = leftOut.size, leftOutFeeds = leftOut)
                     ServerSources(
                         source,
                         byCategory(feeds.filter { it.inPaper }),
-                        leftOut = feeds.count { !it.inPaper },
+                        leftOut = leftOut.size,
+                        leftOutFeeds = leftOut,
                         outside = byCategory(outside.map(::outsideFeed)),
                         cantFetch = feeds.filter { it.inPaper && it.publication?.serverError != null }.map { it.title }.sortedBy(::sortTitle),
                     )

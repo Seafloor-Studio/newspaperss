@@ -1578,8 +1578,15 @@ class ScreenshotTest {
     fun leftOutList() {
         val repo = SourceRepository(db, clock)
         val account = ttrssAccount(repo)
-        val vm = viewModels.add(SourceDetailViewModel(repo, account, flowOf(1)))
-        shoot("08h-left-out-list", ready = { vm.feeds.value.any { !it.inPaper } }) { LeftOutScreen(vm, onBack = {}, onOpenFeed = {}) }
+        runBlocking {
+            repo.setLeftOut(repo.addFeed("https://example.com/letter/feed", "The Example Letter"), true)
+            repo.setLeftOut(repo.addList(com.app.newspaperss.core.lists.CuratedLists.all.first()), true)
+        }
+        runBlocking { store.update { it.copy(feedsFrom = FeedsFrom.SERVER) } }
+        val vm = viewModels.add(SourcesViewModel(repo, FeedFinder(FakeHttp()), settings = store) {})
+        shoot("08h-left-out-list", ready = { vm.screen.value?.let { it.leftOutRows.size == 2 && it.server?.leftOut != 0 } == true }) {
+            LeftOutScreen(vm, onBack = {}, onOpenSource = {}, onOpenFeed = { _, _ -> })
+        }
     }
 
     /** A failing feed's page from the top: the problem with its mark, how long, and what it means for the paper. */

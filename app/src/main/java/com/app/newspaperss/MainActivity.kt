@@ -101,7 +101,7 @@ private const val ARTICLE = "edition/{id}/article/{position}"
 private const val SOURCE = "source/{id}"
 /** One of a tt-rss account's feeds: the account's source id and the feed's id there. */
 private const val FEED = "source/{id}/feed/{key}"
-private const val LEFT_OUT = "source/{id}/left-out"
+private const val LEFT_OUT = "left-out"
 private const val NOT_IN_PAPER = "source/{id}/not-in-paper"
 private const val SETTINGS_PAGE = "settings/{page}"
 private const val NATURAL_VOICE = "settings/listening/natural-voice"
@@ -402,21 +402,13 @@ private fun App(
             }
             composable(Tab.SOURCES.route) {
                 val context = LocalContext.current.applicationContext
-                val vm = viewModel {
-                    SourcesViewModel(
-                        container.sources, container.feedFinder, container.ttrss, saveToReadingList = { container.readingList.save(it) },
-                        settings = container.settings, subscriptions = container.ttrssSubscriptions, moves = container.feedMoves,
-                        saved = createSavedStateHandle(),
-                    ) {
-                        SyncWorker.syncNow(context)
-                    }
-                }
+                val vm = viewModel { sourcesViewModel(container, createSavedStateHandle()) { SyncWorker.syncNow(context) } }
                 SourcesScreen(
                     vm,
                     onOpenReadingList = { nav.navigate(READING_LIST) },
                     onOpenSource = { nav.navigate("source/$it") { launchSingleTop = true } },
                     onOpenFeed = { id, key -> nav.navigate(feedRoute(id, key)) { launchSingleTop = true } },
-                    onOpenLeftOut = { nav.navigate("source/$it/left-out") { launchSingleTop = true } },
+                    onOpenLeftOut = { nav.navigate(LEFT_OUT) { launchSingleTop = true } },
                     onOpenNotInPaper = { nav.navigate("source/$it/not-in-paper") { launchSingleTop = true } },
                     onOpenAccount = { nav.navigate(FEEDS_FROM) { launchSingleTop = true } },
                 )
@@ -430,10 +422,17 @@ private fun App(
                 }
                 SourceDetailScreen(vm, onBack = { nav.navigateUp() }, onGone = { nav.popBackStack(FEED, inclusive = true) })
             }
-            composable(LEFT_OUT, arguments = listOf(navArgument("id") { type = NavType.LongType })) { entry ->
-                val id = entry.idArg
-                val vm = viewModel { sourceDetail(container, id) }
-                LeftOutScreen(vm, onBack = { nav.navigateUp() }, onOpenFeed = { nav.navigate(feedRoute(id, it)) { launchSingleTop = true } })
+            composable(LEFT_OUT) {
+                val context = LocalContext.current.applicationContext
+                // Its own copy of Sources' list: the page can be restored without Sources under it having been
+                // drawn. Without the mover, which would take a finished move's result before Sources could show it.
+                val vm = viewModel { sourcesViewModel(container, createSavedStateHandle(), moves = null) { SyncWorker.syncNow(context) } }
+                LeftOutScreen(
+                    vm,
+                    onBack = { nav.navigateUp() },
+                    onOpenSource = { nav.navigate("source/$it") { launchSingleTop = true } },
+                    onOpenFeed = { id, key -> nav.navigate(feedRoute(id, key)) { launchSingleTop = true } },
+                )
             }
             composable(NOT_IN_PAPER, arguments = listOf(navArgument("id") { type = NavType.LongType })) { entry ->
                 val id = entry.idArg
@@ -506,6 +505,14 @@ private fun sourceRoute(source: ArticleSource) = when {
     source.feedKey != null -> feedRoute(source.id, source.feedKey)
     else -> "source/${source.id}"
 }
+
+/** Sources' list, for Sources itself and for the Left out page. */
+private fun sourcesViewModel(container: AppContainer, saved: androidx.lifecycle.SavedStateHandle, moves: FeedMoves? = container.feedMoves, sync: () -> Unit) =
+    SourcesViewModel(
+        container.sources, container.feedFinder, container.ttrss, saveToReadingList = { container.readingList.save(it) },
+        settings = container.settings, subscriptions = container.ttrssSubscriptions, moves = moves,
+        saved = saved, onSourcesChanged = sync,
+    )
 
 /** A source's page, or one of a tt-rss account's feeds by its [key]. */
 private fun sourceDetail(container: AppContainer, id: Long, key: String = PublicationEntity.OWN, sync: () -> Unit = {}) =

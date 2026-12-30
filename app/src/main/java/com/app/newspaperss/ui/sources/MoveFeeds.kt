@@ -105,16 +105,19 @@ class PhoneFeedMover(
     private val sources: SourceRepository,
     private val scope: CoroutineScope,
 ) {
-    /** The phone's own feeds in Sources' order: not curated lists, and not moved ones kept for their stars. */
-    val feeds: Flow<List<SourceEntity>> = combine(sources.observe(), moves.state) { all, s ->
-        all.filter { it.kind == SourceKind.FEED && !s.hides(it) }
+    /**
+     * The phone feeds Sources lists, in its order: not curated lists, not moved ones kept for their
+     * stars, and not ones left out, which aren't fetched by either and wait on the Left out page.
+     */
+    val feeds: Flow<List<SourceEntity>> = combine(sources.observe(), moves.state) { all, _ ->
+        all.filter { it.kind == SourceKind.FEED && !it.paused }
     }.distinctUntilChanged()
 
     /** What to say about the phone feeds; null when there's nothing to say. */
     val status: Flow<PhoneFeeds?> = combine(sources.observe(), moves.state) { all, s -> all to s }.map { (all, s) ->
         val byId = all.associateBy { it.id }
         fun title(id: Long) = byId[id]?.title ?: "A removed feed"
-        val visible = all.filter { it.kind == SourceKind.FEED && !s.hides(it) }
+        val visible = all.filter { it.kind == SourceKind.FEED && !it.paused }
         when {
             s.running -> PhoneFeeds.Moving(
                 lines = s.subscribed.map { "✓ ${title(it.sourceId)} · ${if (it.already) "already in tt-rss, removed here" else "subscribed"}" } +

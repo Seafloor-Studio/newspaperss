@@ -3,6 +3,13 @@
 For the next cycle: what each one should do differently. What was built is in
 [DEVLOG.md](DEVLOG.md). Newest first; the last ten or so.
 
+### Cycle U3 (30 Dec) — build: left-out phone sources move to the Left out page
+
+See [DEVLOG.md](DEVLOG.md).
+- **Never write a file with `open(p,'w').write(open(p).read()...)`:** the file is emptied before it is read, and the script exits 0. Read into a variable first, and read the file back after.
+- **A list row asserted on a small screen may not be composed.** Give a Sources test the tall screen (`w411dp-h1400dp`) the others use before believing a missing row.
+- **Put a question to madCode with a picture.** Three of seven decisions changed once there was a screenshot, and one of my own claims (Today's gap holds the card still) was wrong when two screenshots were compared.
+
 ### Cycle U2 (30 Dec) — audit + build: every screen; Leave out replaces Pause
 
 See [DEVLOG.md](DEVLOG.md).

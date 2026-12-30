@@ -166,9 +166,9 @@ class TtrssFeedsTest {
         }
         val vm = sources(FeedsFrom.SERVER)
         var feed: Pair<Long, String>? = null
-        var leftOut: Long? = null
+        var leftOut = false
         compose.setContent {
-            SourcesScreen(vm, onOpenFeed = { id, key -> feed = id to key }, onOpenLeftOut = { leftOut = it })
+            SourcesScreen(vm, onOpenFeed = { id, key -> feed = id to key }, onOpenLeftOut = { leftOut = true })
         }
         compose.idleUntil { visible("Quarterly Review") }
 
@@ -194,7 +194,7 @@ class TtrssFeedsTest {
         compose.onNodeWithText("Quarterly Review").performClick()
         assertEquals(account to "7", feed)
         compose.onNodeWithText("Left out").performClick()
-        assertEquals(account, leftOut)
+        assertTrue(leftOut)
     }
 
     @Test
@@ -419,18 +419,75 @@ class TtrssFeedsTest {
     @Test
     fun theLeftOutListOpensEachFeed() {
         val account = account()
-        val vm = viewModels.add(SourceDetailViewModel(repo, account, flowOf(1)))
-        var opened: String? = null
-        var back = false
-        compose.setContent { LeftOutScreen(vm, onBack = { back = true }, onOpenFeed = { opened = it }) }
+        val vm = sources(FeedsFrom.SERVER)
+        var opened: Pair<Long, String>? = null
+        compose.setContent { LeftOutScreen(vm, onBack = {}, onOpenSource = {}, onOpenFeed = { id, key -> opened = id to key }) }
         compose.idleUntil { visible("Press Office") }
 
         assertFalse(visible("Quarterly Review"))
         compose.onNodeWithText("Press Office").performClick()
-        assertEquals("42", opened)
+        assertEquals(account to "42", opened)
 
         runBlocking { repo.remove(db.sources().byId(account)!!) }
-        compose.idleUntil { back }
+        compose.idleUntil { visible("Nothing is left out of your paper.") }
+    }
+
+    /** With both kinds left out, each group has its heading: a feed can be on the phone and in tt-rss under one title. */
+    @Test
+    fun theLeftOutPageTellsThePhonesFromTheAccounts() {
+        account()
+        val wire = runBlocking { repo.addFeed("http://www.wire.example/rss/", "Press Office").also { repo.setLeftOut(it, true) } }
+        val vm = sources(FeedsFrom.SERVER)
+        compose.setContent { LeftOutScreen(vm, onBack = {}, onOpenSource = {}, onOpenFeed = { _, _ -> }) }
+        fun heading(text: String) = compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading) and hasText(text)).fetchSemanticsNodes().size
+        compose.idleUntil { heading("On this phone") == 1 && heading("In your tt-rss") == 1 }
+        assertEquals(2, compose.onAllNodes(hasText("Press Office")).fetchSemanticsNodes().size)
+
+        runBlocking { repo.setLeftOut(wire, false) }
+        compose.idleUntil { heading("On this phone") == 0 }
+        assertEquals("one kind needs no heading", 0, heading("In your tt-rss"))
+        assertTrue(visible("These stay in your tt-rss."))
+    }
+
+    /**
+     * A phone feed or curated list left out leaves Sources' own lists for the Left out page, in
+     * either setup, and its row there opens its page, where Bring back is.
+     */
+    @Config(qualifiers = "w411dp-h1400dp")
+    @Test
+    fun aPhoneSourceLeftOutMovesToTheLeftOutPage() {
+        val (wire, list) = runBlocking {
+            val wire = repo.addFeed("http://www.wire.example/rss/", "The Wire")
+            repo.addFeed("http://www.kept.example/rss/", "Kept Weekly")
+            val list = repo.addList(com.app.newspaperss.core.lists.CuratedLists.all.first())
+            repo.setLeftOut(wire, true)
+            wire to list
+        }
+        val vm = sources(FeedsFrom.PHONE)
+        var page by mutableStateOf("sources")
+        var opened: Long? = null
+        compose.setContent {
+            if (page == "sources") SourcesScreen(vm, onOpenLeftOut = { page = "left-out" })
+            else LeftOutScreen(vm, onBack = { page = "sources" }, onOpenSource = { opened = it }, onOpenFeed = { _, _ -> })
+        }
+        compose.idleUntil { visible("Kept Weekly") }
+        assertFalse("left out, so not among what's in the paper", visible("The Wire"))
+        compose.onNode(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading) and hasText("Not in your paper")).assertExists()
+        assertTrue(visible("1 feed"))
+
+        runBlocking { repo.setLeftOut(list, true) }
+        compose.idleUntil { visible("2 sources") }
+        compose.onNodeWithText("Left out").performClick()
+        compose.idleUntil { visible("The Wire") && visible("Curated list") }
+        assertFalse(visible("Kept Weekly"))
+        compose.onNodeWithText("The Wire").performClick()
+        assertEquals(wire, opened)
+
+        runBlocking { repo.setLeftOut(wire, false); repo.setLeftOut(list, false) }
+        compose.idleUntil { visible("Nothing is left out of your paper.") }
+        page = "sources"
+        compose.idleUntil { visible("The Wire") && visible("Kept Weekly") }
+        assertFalse(visible("Not in your paper"))
     }
 
     /** The banner names the feeds tt-rss can't fetch, so they're found under folded categories too. */

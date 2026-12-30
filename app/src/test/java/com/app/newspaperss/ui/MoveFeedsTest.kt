@@ -112,8 +112,21 @@ class MoveFeedsTest {
         assertFalse("with nothing to move, no group for it", visible("Still on this phone"))
         assertTrue("a curated list stays on the phone in both setups", visible(CuratedLists.all.first().title))
 
-        phoneFeed("https://aeon.example/feed", "Aeon")
+        val aeon = phoneFeed("https://aeon.example/feed", "Aeon")
         waitFor("1 feed is fetched by this phone")
+
+        // One left out isn't fetched by the phone either, and its row is on the Left out page.
+        phoneFeed("https://quiet.example/feed", "Quiet Hours")
+        waitFor("2 feeds are fetched by this phone")
+        runBlocking { sources.setLeftOut(aeon, true) }
+        waitFor("1 feed is fetched by this phone")
+        runBlocking { sources.setLeftOut(db.sources().all().single { it.title == "Quiet Hours" }.id, true) }
+        waitGone("fetched by this phone")
+        assertFalse("a heading with nothing under it", visible("Still on this phone"))
+        assertTrue(visible("2 feeds"))
+        runBlocking { sources.setLeftOut(aeon, false) }
+        waitFor("1 feed is fetched by this phone")
+
         runBlocking { accounts.clear() }
         compose.idleUntil { vm.screen.value?.needsSignIn == true }
         compose.waitForIdle()

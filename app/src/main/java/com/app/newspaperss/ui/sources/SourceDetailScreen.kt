@@ -347,8 +347,8 @@ private fun LeaveOutDialog(title: String, inTtrss: Boolean, onConfirm: () -> Uni
         onDismissRequest = onDismiss,
         title = { Text("Leave $title out?") },
         text = {
-            val stays = if (inTtrss) "in your tt-rss" else "on Sources"
-            Text("It stays $stays, so you can bring it back. It isn't fetched for the paper, and its waiting articles go, except ones you starred.")
+            val stays = if (inTtrss) "stays in your tt-rss" else "moves to Left out on Sources"
+            Text("It $stays, so you can bring it back. It isn't fetched for the paper, and its waiting articles go, except ones you starred.")
         },
         confirmButton = { TextButton(onClick = onConfirm) { Text("Leave out") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
@@ -497,7 +497,7 @@ private fun SettingsSheet(
             )
             val rows = buildList<@Composable () -> Unit> {
                 if (offered.leaveOut) add {
-                    ChoiceRow("Leave out of my paper", "It stays ${if (isFeed) "in your tt-rss" else "on Sources"} and isn't fetched.", onClick = onLeaveOut)
+                    ChoiceRow("Leave out of my paper", "It ${if (isFeed) "stays in your tt-rss" else "moves to Left out on Sources"} and isn't fetched.", onClick = onLeaveOut)
                 }
                 if (offered.mode) add { ChoiceRow("Article text", modeLine(publication), onClick = onChooseMode) }
                 if (offered.cap) add {
