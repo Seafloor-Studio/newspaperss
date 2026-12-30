@@ -40,9 +40,9 @@ class SourcesViewModelTest {
             SourceRepository(db).addFeed("https://b.example/feed", "B")
         }
         val vm = SourcesViewModel(SourceRepository(db), FeedFinder(FakeHttp())) {}
-        vm.rows.launchIn(kotlinx.coroutines.MainScope())
-        idleUntil { vm.rows.value != null }
-        assertEquals(listOf("B"), vm.rows.value!!.map { it.source.title })
+        vm.screen.launchIn(kotlinx.coroutines.MainScope())
+        idleUntil { vm.screen.value != null }
+        assertEquals(listOf("B"), vm.screen.value!!.rows.map { it.source.title })
     }
 
     @Test
@@ -123,6 +123,27 @@ class SourcesViewModelTest {
         vm.exportOpml(ctx.contentResolver, android.net.Uri.fromFile(output))
         idleUntil { vm.message.value != null }
         assertEquals(true, output.readText().contains("https://a.example/feed"))
+    }
+
+    /** As onboarding's import says it: a reader bringing a list twice sees what was skipped. */
+    @Test
+    fun anImportSaysHowManyOfItsSitesWereHereAlready() {
+        val ctx = ApplicationProvider.getApplicationContext<android.content.Context>()
+        runBlocking { SourceRepository(db).addFeed("https://a.example/feed", "A") }
+        val vm = SourcesViewModel(SourceRepository(db), FeedFinder(FakeHttp())) {}
+        fun import(vararg urls: String): String {
+            val file = java.io.File(ctx.cacheDir, "list.opml").apply {
+                writeText("<opml version=\"2.0\"><body>" + urls.joinToString("") { "<outline text=\"x\" xmlUrl=\"$it\"/>" } + "</body></opml>")
+            }
+            vm.dismissMessage()
+            vm.importOpml(ctx.contentResolver, android.net.Uri.fromFile(file))
+            idleUntil { vm.message.value != null }
+            return vm.message.value!!
+        }
+
+        assertEquals("Added 1 site. The other one was added already.", import("https://a.example/feed", "https://b.example/feed"))
+        assertEquals("All the sites in that file are added already.", import("https://a.example/feed", "https://b.example/feed"))
+        assertEquals("Added 2 sites. The other 2 were added already.", import("https://a.example/feed", "https://b.example/feed", "https://c.example/feed", "https://d.example/feed"))
     }
 
     @Test

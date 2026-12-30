@@ -92,8 +92,6 @@ data class OnboardingState(
     val scheduleEnabled: Boolean = true,
     val time: LocalTime = LocalTime.of(6, 30),
     val finishing: Boolean = false,
-    /** Sources already saved, from a tt-rss account or an OPML import made during onboarding. */
-    val added: Int = 0,
     /** Links waiting in the reading list, e.g. from a Pocket or Instapaper import made during onboarding. */
     val savedLinks: Int = 0,
     /** Where the reader's sites come from: null until they pick one. */
@@ -108,7 +106,7 @@ data class OnboardingState(
     val lists: Set<String> = emptySet(),
     /** Leaving the fork: saving the choice and, for this phone, signing out of tt-rss. */
     val forking: Boolean = false,
-    /** Sites added on the phone's sources or import step and saved already. */
+    /** Sites saved on this phone already, by an OPML import on the sources or import step: the one count of them. */
     val phoneFeeds: Int = 0,
     /** The phone setup, starting from a list exported from another reader app. */
     val fromOtherApp: Boolean = false,
@@ -141,7 +139,7 @@ data class OnboardingState(
         // A file that can't be read, or isn't to hand, can be skipped for the starter packs.
         Step.IMPORT -> fileImport != FileImport.Reading
         // Saved links alone are enough: for someone leaving Pocket, they're the paper.
-        Step.SOURCES -> chosen.isNotEmpty() || added > 0 || phoneFeeds > 0 || savedLinks > 0
+        Step.SOURCES -> chosen.isNotEmpty() || phoneFeeds > 0 || savedLinks > 0
         Step.SIGN_IN -> signedIn
         // The account is the paper; curated lists and saved links are extras.
         Step.EXTRAS -> true
@@ -250,8 +248,9 @@ class OnboardingViewModel(
     }
 
     /**
-     * Adds the sites in an OPML file exported from another reader. Read here rather than by
-     * Sources' import so the result is part of the step's state and survives process death.
+     * Adds the sites in an OPML file exported from another reader, on the import step or the
+     * sources step. Read here rather than by Sources' import so the result is part of the
+     * state and survives process death.
      */
     fun importOpml(resolver: ContentResolver, uri: Uri) {
         if (state.value.fileImport == FileImport.Reading) return
@@ -299,8 +298,6 @@ class OnboardingViewModel(
     }
 
     fun toggleList(id: String) = _state.update { it.copy(lists = if (id in it.lists) it.lists - id else it.lists + id) }
-
-    fun sourcesAdded(count: Int) = _state.update { it.copy(added = count) }
 
     fun chooseDevice(device: Device) = _state.update { it.copy(device = device) }
     fun chooseFolder(uri: String, name: String) = _state.update { it.copy(folderUri = uri, folderName = name) }
@@ -362,7 +359,7 @@ class OnboardingViewModel(
         viewModelScope.launch {
             // Picks from the phone path stay behind if the reader went back and chose the server.
             val chosen = if (s.server) emptySet() else s.chosen
-            // The database, not state.added, which the screen may not have reported yet.
+            // The database, not state.phoneFeeds or signedIn: after process death they may not have arrived yet.
             val hasFeeds = sources.observe().first().any { it.kind != SourceKind.READING_LIST }
             // The flow, not state.savedLinks: after process death it may not have arrived yet.
             if (chosen.isEmpty() && s.lists.isEmpty() && !hasFeeds && savedLinks.first() == 0) {

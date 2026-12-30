@@ -149,9 +149,8 @@ class MainActivity : ComponentActivity() {
                                 EditionWorker.buildNow(context)
                             }
                         }
-                        val sources = viewModel { SourcesViewModel(container.sources, container.feedFinder) { SyncWorker.syncNow(context) } }
                         val readingList = viewModel { ReadingListViewModel(container.readingList, container.sources, container.settings.settings.map { it.edition.maxPerSource }) }
-                        OnboardingScreen(vm, sources, readingList)
+                        OnboardingScreen(vm, readingList)
                     }
                     true -> App(
                         container,
