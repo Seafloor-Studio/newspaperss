@@ -723,18 +723,24 @@ interface ArticleDao {
      * confirmed: those read or heard on the phone, which no worker reports as one does a sent
      * edition's, and with [skippedToo] the skipped and expired-as-read ones as well. A skipped
      * one from before endings were recorded counts: it was skipped when every such article was
-     * reported. Not the sent ones, which their edition's worker reports once "Mark as not sent"
-     * has had its chance, nor delivered ones from before endings were recorded, which were
-     * reported then or never meant to be. Only those tt-rss can be asked about ([ASKABLE]): the
+     * reported. A sent one is its edition's worker's to report, once "Mark as not sent" has had
+     * its chance, so it's left to that while its edition was delivered after [settled]. After
+     * that the worker has reported it or given up, and it's told here, but only from editions
+     * delivered since [since]: without that, turning read sync on would mark everything sent
+     * while it was off read in tt-rss. Not delivered ones from before endings were recorded,
+     * which were reported then or never meant to be. Only those tt-rss can be asked about ([ASKABLE]): the
      * rest it would never confirm, and they would be told again at every sync, ahead of new marks.
      */
     @Query(
         """SELECT guid, originId FROM articles WHERE sourceId = :sourceId AND starredAt IS NULL AND reportedRead = 0
            AND ((state = 'DELIVERED' AND ending IN ('READ_HERE', 'HEARD_HERE'))
+                OR (state = 'DELIVERED' AND ending = 'SENT' AND (
+                    SELECT MAX(e.deliveredAt) FROM edition_articles ea JOIN editions e ON e.id = ea.editionId JOIN articles a ON a.id = ea.articleId
+                    WHERE e.status = 'DELIVERED' AND (a.id = articles.id OR (a.url != '' AND a.url = articles.url))) BETWEEN :since AND :settled)
                 OR (state = 'SKIPPED' AND (:skippedToo OR ending IS NULL OR ending IN (:reached))))
            AND $ASKABLE ORDER BY id LIMIT :limit""",
     )
-    suspend fun unreportedRead(sourceId: Long, limit: Int, skippedToo: Boolean, reached: List<String> = ArticleEnd.REACHED): List<TtrssRef>
+    suspend fun unreportedRead(sourceId: Long, limit: Int, skippedToo: Boolean, since: Instant, settled: Instant, reached: List<String> = ArticleEnd.REACHED): List<TtrssRef>
 
     /** Of [guids], the source's articles the reader skipped here. */
     @Query("SELECT guid FROM articles WHERE sourceId = :sourceId AND guid IN (:guids) AND state = 'SKIPPED' AND ending = 'SKIPPED'")

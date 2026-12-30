@@ -3,6 +3,12 @@
 For the next cycle: what each one should do differently. What was built is in
 [DEVLOG.md](DEVLOG.md). Newest first; the last ten or so.
 
+### Cycle U15 (30 Dec) — build: sent, and never reported to tt-rss
+
+See [DEVLOG.md](DEVLOG.md).
+- **A tt-rss sync has more than one way to mark an article read:** a delivered article met again among a feed's five newest unread is marked at once. A test of the `unreportedRead` route adds five newer posts first, or it passes whatever the query does.
+- **Check an audit item's cases one by one:** one of this item's three was already covered.
+
 ### Cycle U14 (30 Dec) — build: what deleting an edition's audio frees
 
 See [DEVLOG.md](DEVLOG.md).

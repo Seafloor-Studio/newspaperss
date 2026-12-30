@@ -158,7 +158,7 @@ class FeedSync(
         val articles = db.articles()
         fun ids(refs: List<TtrssRef>) = refs.mapNotNull { it.guid.removePrefix(TTRSS_GUID_PREFIX).toLongOrNull() }
         // "Read" is said to tt-rss of what reached the reader; of what she skipped or let expire only if she asked.
-        val toRead = articles.unreportedRead(source.id, limit = 500, skippedToo = source.markExpiredRead)
+        val toRead = articles.unreportedRead(source.id, limit = 500, skippedToo = source.markExpiredRead, since = now.minus(SENT_REPORTED_FOR), settled = now.minus(SENT_SETTLES))
         val toUnread = articles.toTellUnread(source.id, limit = 500, skipsRead = source.markExpiredRead)
         client.markRead(ids(toRead))
         client.markUnread(ids(toUnread))
@@ -497,6 +497,16 @@ class FeedSync(
     companion object {
         private val UNTITLED_LOOKUP_FOR: Duration = Duration.ofDays(2)
         private val LIST_FEEDS_EVERY: Duration = Duration.ofDays(1)
+
+        /**
+         * How long after an edition is delivered its sent articles are left to its own worker to
+         * report (it waits two minutes, then tries four times): long past that, and short enough
+         * that the next morning's sync picks up what the worker never told tt-rss.
+         */
+        private val SENT_SETTLES: Duration = Duration.ofHours(1)
+
+        /** How far back a sync looks for sent articles their edition never reported: the last week's editions. */
+        private val SENT_REPORTED_FOR: Duration = Duration.ofDays(7)
 
         /** How many of a source's recent articles a new post is judged beside, and how recent. */
         private const val EPISODE_CONTEXT = 30
