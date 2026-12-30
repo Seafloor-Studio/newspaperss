@@ -21,6 +21,7 @@ caught, and what got in the way. Newest first. Times are Pacific.
 ### What deleting an edition's audio frees (cycle U14)
 - **Why:** from the architecture audit (debug builds: the natural voice). Two editions with the same articles share their audio, stored once. **Delete audio · 7 MB** on either promised the whole 7 MB, though deleting one frees nothing while the other links to it.
 - **Changed:** `PodcastStore.frees(editionId)` counts only the audio no other edition links to, and the button and its dialog use it. With all of it shared, the button says **Delete audio** and the dialog "It frees no space: another edition uses the same audio."
+- **Review:** an edition made again still has a few announcements of its own, which "at least 1 MB" rounded up to **Delete audio · 1 MB**. Under 1 MB the button has no size and the dialog says "It frees under 1 MB: another edition uses most of the same audio." Left: the dialog's sentence if this edition's audio vanishes while it's open.
 
 ### One list of podcast-player sites (cycle U13)
 - **Why:** from the architecture audit. The episode detector and the article cleaner each had a list of sites whose embedded player is a podcast episode, and they'd drifted: the detector knew Spreaker, Pinecast, Player FM and Spotify for Creators, the cleaner didn't, so such a player counted as the post's episode and was then dropped from the article with no "Listen on" link.

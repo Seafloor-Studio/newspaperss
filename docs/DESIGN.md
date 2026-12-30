@@ -1541,7 +1541,8 @@ whose Kindle and KOReader answers ask for more on the same page).
     **Delete audio · 7 MB** deletes it, after asking: the edition plays
     in the phone's voice and can have its audio made again. The size is
     what deleting gives back: audio another edition shares isn't counted,
-    and with all of it shared the dialog says it frees no space.
+    and with all of it shared the dialog says it frees no space (or
+    "under 1 MB", with only an announcement or two its own).
   - **E-reader & delivery:** the e-reader in a dropdown at the top, then
     "How it gets there". They share a page because the e-reader decides
     which delivery options show: **Email it to your Kindle** (shown for a Kindle, or once

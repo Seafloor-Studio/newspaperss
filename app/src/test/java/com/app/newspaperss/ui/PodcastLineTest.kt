@@ -132,6 +132,23 @@ class PodcastLineTest {
         waitFor("It frees no space: another edition uses the same audio.")
     }
 
+    /** An announcement made for this edition alone is a few seconds of audio: not "1 MB". */
+    @Test
+    fun audioMostlySharedSaysItFreesUnderAMegabyte() {
+        store.want(8, PodcastVoice.HEART)
+        val scratch = store.scratch(8, 0, 0).apply { writeBytes(ByteArray(3_000_000)) }
+        store.keep(8, store.asked(8), 0, 0, scratch, listOf(0.0))
+        store.complete(8, 0)
+        store.want(7, PodcastVoice.HEART)
+        assertTrue(store.reuse(8, 0, 7, 0, store.asked(7)))
+        val own = store.scratch(7, 1, 0).apply { writeBytes(ByteArray(40_000)) }
+        store.keep(7, store.asked(7), 1, 0, own, listOf(0.0))
+        show()
+        waitFor("Delete audio")
+        compose.onNodeWithText("Delete audio").performClick()
+        waitFor("It frees under 1 MB: another edition uses most of the same audio.")
+    }
+
     @Test
     fun deletingAPodcastAsksFirstThenFreesItsSpace() {
         store.want(7, PodcastVoice.HEART)
