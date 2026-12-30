@@ -43,7 +43,6 @@ Five reviewers, one per area, each finding read against the code (cycle U1). Dea
 
 Worth doing first: a reader could meet these.
 - [ ] **A sent edition deleted within two minutes never tells tt-rss its articles were read** (left by U15): its worker finds no edition, and the sync's catch-up goes by the edition's rows, which the delete removes. Have the delete report first, or keep what the worker needs.
-- [ ] **"Sent articles weren't marked read in tt-rss" stays on a source after a sync has marked them** (U15's review): only the next edition's worker clears the note.
 - [ ] **A clip being made when the process ends is never made** (debug builds): its marker is only removed in a `finally`, where a line's marker is judged by how the process ended and needs two crashes. One memory kill leaves that heading in the phone's voice. Give clips the lines' rule.
 - [x] **A site brought back from its own page is fetched at once** (cycle U2, with Leave out).
 - [ ] **"What the next build takes" is spelled in five places** (the starred count no longer leaves out a moved or left-out feed's stars, cycle U2). Was: **Today's "N starred articles are waiting" leaves out stars in a moved feed** the build will take (`observeStarredWaiting` needs `paused = 0`; the builder also takes the retiring feeds). "What the next build takes" is spelled in five places; one SQL fragment.
@@ -600,6 +599,7 @@ A first step, if wanted: move `:core` to Kotlin Multiplatform, which also keeps 
 
 ## Done
 
+- [x] **A source's "weren't marked read in tt-rss" note ends once a sync has told tt-rss** *(U18)*.
 - [x] **A feed left out before its move to tt-rss stays left out** *(U17)*: editions take only its stars while it's kept, and what an unsent edition gives back to it goes.
 - [x] **A saved link's title is the one an edition prints** *(U16)*: a "| Author" ending goes, and the page is read once for its title and its length.
 - [x] **A sent tt-rss article its edition never reported is reported by a sync** *(U15)*, once the send is an hour old, for the last week's editions. A mark tapped on a source's page was already covered: it ends as read on the phone, which every sync reports.
