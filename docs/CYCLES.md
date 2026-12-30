@@ -3,6 +3,10 @@
 For the next cycle: what each one should do differently. What was built is in
 [DEVLOG.md](DEVLOG.md). Newest first; the last ten or so.
 
+### Cycle U20 (30 Dec) — build: sent, deleted, never told
+
+See [DEVLOG.md](DEVLOG.md). The week limit came straight from U15's review rather than waiting for this one to find it again.
+
 ### Cycle U19 (30 Dec) — build: the unreachable account page
 
 See [DEVLOG.md](DEVLOG.md). I first added a guard and a test for "a tt-rss article with no feed has nowhere to go", and the test failed on its setup: `EditionContent.source` already returns null there. Grep for the rule before adding it; the item's wording ("can't be reached") was right.

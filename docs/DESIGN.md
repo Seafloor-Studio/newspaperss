@@ -516,7 +516,8 @@ phone restarts.
       never told (tt-rss unreachable throughout) a sync tells, once the
       send is an hour old, for editions sent in the last week. The
       source's note that they weren't marked goes once nothing is left
-      to tell.
+      to tell. A sent edition deleted before tt-rss was told has its
+      articles told one by one.
     - The one exception: moving a feed from the phone to tt-rss marks its
       skipped links read there whatever the switch below says. They arrive
       in tt-rss unread, and would otherwise all come back into the paper.
