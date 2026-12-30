@@ -171,8 +171,8 @@ class LinkPostEditionTest {
             ),
         )
         // Only the post can go in this time.
-        sources.setPaused(other, true)
-        sources.setPaused(ttrss, true)
+        sources.setLeftOut(other, true)
+        sources.setLeftOut(ttrss, true)
 
         val built = builder.build(EditionSettings(minutes = 60)) as BuildResult.Built
         editions.markDelivered(built.editionId)

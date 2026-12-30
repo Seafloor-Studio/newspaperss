@@ -101,17 +101,21 @@ class SourceDetailViewModel(
         }
     }
 
-    fun togglePaused() {
-        val source = detail.value?.source ?: return
-        viewModelScope.launch { repository.setPaused(source.id, !source.paused) }
+    /** Leaves a phone source out of the paper; a tt-rss feed is left out by [setInPaper]. */
+    fun leaveOut() {
+        if (isFeed) return
+        viewModelScope.launch { repository.setLeftOut(id, true) }
     }
 
     /**
-     * Unpauses the source, or on a tt-rss feed's page its account. Not a toggle: a second tap
-     * before the button goes would pause it again.
+     * Brings the source back, or on a tt-rss feed's page its account, and fetches it. Not a
+     * toggle: a second tap before the button goes would leave it out again.
      */
-    fun startAgain() {
-        viewModelScope.launch { repository.setPaused(id, false) }
+    fun bringBackSource() {
+        viewModelScope.launch {
+            repository.setLeftOut(id, false)
+            onSourceChanged()
+        }
     }
 
     fun setSkipPaidPosts(skip: Boolean) {

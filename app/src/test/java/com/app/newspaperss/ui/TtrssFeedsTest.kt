@@ -391,7 +391,7 @@ class TtrssFeedsTest {
         val row = hasContentDescription("This account's settings", substring = true)
         compose.idleUntil { compose.onAllNodes(row).fetchSemanticsNodes().isNotEmpty() }
         compose.onNode(row).performClick()
-        compose.idleUntil { visible("Pause this") }
+        compose.idleUntil { visible("Leave out of my paper") }
         assertFalse(visible("Skip posts with nothing free"))
     }
 

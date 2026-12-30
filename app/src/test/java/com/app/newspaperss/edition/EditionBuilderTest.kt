@@ -384,9 +384,9 @@ class EditionBuilderTest {
         // Paused so it fetches nothing more; its star is still the reader asking for that article.
         val moved = source("a", "a1")
         db.articles().setStarred(idOf("a1"), true, clock.instant())
-        sources.setPaused(moved, true)
+        sources.setLeftOut(moved, true)
         val stillPaused = source("b", "b1")
-        sources.setPaused(stillPaused, true)
+        sources.setLeftOut(stillPaused, true)
         val withMoved = EditionBuilder(db, content, tmp.root, clock, { ZoneOffset.UTC }, retiring = { setOf(moved) })
 
         val built = withMoved.build(EditionSettings()) as BuildResult.Built
@@ -534,7 +534,7 @@ class EditionBuilderTest {
     @Test
     fun pausedSourcesAreLeftOut() = runTest {
         val id = source("a", "a1")
-        sources.setPaused(id, true)
+        sources.setLeftOut(id, true)
         assertEquals(BuildResult.NothingNew, builder.build(EditionSettings()))
     }
 
@@ -720,7 +720,7 @@ class EditionBuilderTest {
         source("b", "b1")
         editions.setStarred(idOf("a1"), true)
         assertEquals(1, editions.observeStarredWaiting().first())
-        sources.setPaused(a, true)
+        sources.setLeftOut(a, true)
         assertEquals(0, editions.observeStarredWaiting().first())
 
         val built = builder.build(EditionSettings(maxPerSource = 5)) as BuildResult.Built

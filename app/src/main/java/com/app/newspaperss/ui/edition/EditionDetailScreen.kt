@@ -165,6 +165,7 @@ fun EditionDetailScreen(
         editionChoices(
             it.status, preferOpen, offerOpen, kindleReader, emailsKindle,
             kindleAppInstalled = kindleApp.value != null, hasFile = detail?.file != null, finished = detail?.finish != null,
+            released = EditionBuilder.released(it),
         )
     }
 

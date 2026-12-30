@@ -367,6 +367,7 @@ private fun LatestEdition(
     val choices = editionChoices(
         edition.status, preferOpen, offerOpen, kindleReader, emailsKindle,
         kindleAppInstalled = kindleApp.value != null, hasFile = hasFile, finished = finish != null,
+        released = EditionBuilder.released(edition),
     )
     // The card's own words change with nothing tapped on it (Listen heard the last article), and
     // it's one TalkBack stop that a live region would have read out whole.

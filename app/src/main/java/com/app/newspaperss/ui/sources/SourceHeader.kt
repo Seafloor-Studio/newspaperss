@@ -38,7 +38,9 @@ internal data class HeaderNote(val text: String, val tone: Tone = Tone.MUTED) {
 
 /** The one thing the reader can do from the page to undo a stopped or failing state. */
 internal sealed interface HeaderAction {
-    data object StartAgain : HeaderAction
+    /** Brings back the source itself: a phone source, or on a feed's page its tt-rss account. */
+    data object BringBackSource : HeaderAction
+    /** Brings back the tt-rss feed the page is for. */
     data object BringBack : HeaderAction
     data class TtrssSettings(val url: String) : HeaderAction
 }
@@ -56,8 +58,9 @@ internal data class HeaderStatus(
     val saysNoArticles: Boolean = false,
 )
 
-internal const val PAUSED_LINE = "Paused · nothing new comes in"
-internal const val ACCOUNT_PAUSED_LINE = "Your tt-rss is paused · nothing new comes in"
+internal const val LEFT_OUT_LINE = "Left out of your paper"
+internal const val PHONE_LEFT_OUT_NOTE = "It stays on Sources and isn't fetched. Starred articles from it still go in."
+internal const val ACCOUNT_LEFT_OUT_LINE = "Your tt-rss is left out of your paper · nothing new comes in"
 private const val UNTIL_CLEARED = "Nothing new comes from it until this clears."
 internal const val NO_ARTICLES_YET = "No articles yet"
 
@@ -74,7 +77,7 @@ internal fun phoneStatus(
 ): HeaderStatus {
     val fact = paperFact(record, now, zone, locale)
     val checked = lastCheckedLine(source.lastFetchedAt, locale, is24Hour, now, zone)
-    if (source.paused) return HeaderStatus(PAUSED_LINE, notes = listOfNotNull(fact?.let(::HeaderNote)), action = HeaderAction.StartAgain)
+    if (source.paused) return HeaderStatus(LEFT_OUT_LINE, notes = listOfNotNull(HeaderNote(PHONE_LEFT_OUT_NOTE), fact?.let(::HeaderNote)), action = HeaderAction.BringBackSource)
     if (hasProblem(source)) return failing(source, fact, checked, locale, now, zone)
     if (source.lastFetchedAt == null) return HeaderStatus("Checking…", saysNoArticles = true)
     // "Last checked today" is the app saying it's working: only worth a line when the reader may doubt it.
@@ -100,7 +103,7 @@ private fun failing(source: SourceEntity, fact: String?, checked: String?, local
 /**
  * One of a tt-rss account's feeds, on its own page. Left out comes first, being the feed's own
  * choice and meaning it isn't fetched whatever the account does; then the account's own state,
- * paused or failing, which stops every feed in it.
+ * left out or failing, which stops every feed in it.
  */
 internal fun feedStatus(
     publication: PublicationEntity?,
@@ -117,14 +120,14 @@ internal fun feedStatus(
     // Not a fetch error for a feed left out: it isn't fetched for the paper, so its fetching doesn't matter here.
     return when {
         publication?.leftOut == true -> HeaderStatus(
-            "Left out of your paper",
+            LEFT_OUT_LINE,
             notes = listOf(HeaderNote("It stays in your tt-rss and isn't fetched. Starred articles from it still go in.")),
             action = HeaderAction.BringBack,
         )
         account?.paused == true -> HeaderStatus(
-            ACCOUNT_PAUSED_LINE,
+            ACCOUNT_LEFT_OUT_LINE,
             notes = listOfNotNull(paperFact(record, now, zone, locale)?.let(::HeaderNote)),
-            action = HeaderAction.StartAgain,
+            action = HeaderAction.BringBackSource,
         )
         account?.lastError != null ->
             failing(account, paperFact(record, now, zone, locale), lastCheckedLine(account.lastFetchedAt, locale, is24Hour, now, zone), locale, now, zone)
@@ -270,8 +273,7 @@ internal fun SourceHeader(site: String?, status: HeaderStatus, onCopied: (String
         }
         when (val action = status.action) {
             null -> {}
-            HeaderAction.StartAgain -> OutlinedButton(onClick = { onAction(action) }, modifier = Modifier.padding(top = 8.dp)) { Text("Start again") }
-            HeaderAction.BringBack -> OutlinedButton(onClick = { onAction(action) }, modifier = Modifier.padding(top = 8.dp)) { Text("Bring back") }
+            HeaderAction.BringBackSource, HeaderAction.BringBack -> OutlinedButton(onClick = { onAction(action) }, modifier = Modifier.padding(top = 8.dp)) { Text("Bring back") }
             is HeaderAction.TtrssSettings ->
                 AddressLink(action.url, "Its settings in tt-rss", MaterialTheme.typography.bodyMedium, onCopied, Modifier.padding(top = 8.dp), words = true)
         }

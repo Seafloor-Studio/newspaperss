@@ -19,20 +19,18 @@ import java.util.Locale
 /**
  * The few words under an article's title saying what has happened to it: waiting (and for how
  * long more, if it [expires]), in the next edition, in an unsent edition, or how it ended
- * ([endingLine]). [history] names the day it went out or the edition holding it, where known. A
- * star on a [paused] source's article waits, since editions leave paused sources out.
+ * ([endingLine]). [history] names the day it went out or the edition holding it, where known.
  */
 fun historyLine(
     article: ArticleEntity,
     history: ArticleHistory?,
     expires: Boolean,
-    paused: Boolean = false,
     now: Instant = Instant.now(),
     zone: ZoneId = ZoneId.systemDefault(),
     locale: Locale = Locale.getDefault(),
 ): String {
     if (article.starredAt != null && article.state != ArticleState.IN_EDITION) {
-        return if (paused) "Starred, source paused" else "In your next edition"
+        return "In your next edition"
     }
     return when (article.state) {
         ArticleState.NEW -> if (expires) "Waiting, ${timeLeft(article.discoveredAt, now)}" else "Waiting"

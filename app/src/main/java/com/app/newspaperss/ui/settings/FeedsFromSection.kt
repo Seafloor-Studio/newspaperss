@@ -116,8 +116,8 @@ internal fun FeedsFromSection(vm: FeedsFromViewModel) {
     Account(source, s.ttrss)
     PhoneFeedsHere(vm)
     if (source.paused) {
-        Text("Paused: nothing comes from your tt-rss until you resume it.", modifier = Modifier.padding(bottom = 4.dp))
-        OutlinedButton(onClick = vm::resume, modifier = Modifier.padding(vertical = 4.dp)) { Text("Resume") }
+        Text("Left out of your paper: nothing comes from your tt-rss until you bring it back.", modifier = Modifier.padding(bottom = 4.dp))
+        OutlinedButton(onClick = vm::resume, modifier = Modifier.padding(vertical = 4.dp)) { Text("Bring back") }
     }
     OutlinedButton(onClick = vm::openSignIn, modifier = Modifier.padding(vertical = 4.dp)) { Text("Sign in again") }
     TtrssOptions(source, vm::openCategories, vm::setMarkRead, vm::setMarkExpiredRead, vm::setReadThereIsSkipped, vm::setTakeStars)
@@ -189,7 +189,7 @@ private fun LeaveDialog(onConfirm: () -> Unit, onDismiss: () -> Unit) {
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
                 Text(
-                    "Your feeds come along as this phone's feeds, with their settings. Ones you left out come paused.",
+                    "Your feeds come along as this phone's feeds, with their settings. Ones you left out stay left out.",
                 )
                 Text(
                     "NewspapeRSS signs out and deletes its tt-rss articles and stars. " +

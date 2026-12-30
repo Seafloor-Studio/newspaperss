@@ -175,7 +175,7 @@ class FeedSyncTest {
     @Test
     fun pausedSourcesAreNotFetched() = runTest {
         val id = repo.addFeed(url, "Blog")
-        repo.setPaused(id, true)
+        repo.setLeftOut(id, true)
         http.page(url, rss("Blog", "1" to "One"))
         assertEquals(0, sync.syncAll().newArticles)
     }
@@ -200,7 +200,7 @@ class FeedSyncTest {
         val id = repo.addFeed(url, "Blog")
         val source = db.sources().byId(id)!!
         http.page(url, rss("Blog", "1" to "One"))
-        http.beforeResponse = { repo.setPaused(id, true) }
+        http.beforeResponse = { repo.setLeftOut(id, true) }
 
         sync.sync(source)
 
@@ -287,7 +287,7 @@ class FeedSyncTest {
         ))
         val sentToday = db.articles().allForSource(id).single { it.guid == "sent-today" }.id
         db.articles().rememberDelivered(listOf(sentToday), now)
-        repo.setPaused(id, true)
+        repo.setLeftOut(id, true)
 
         sync.syncAll()
 

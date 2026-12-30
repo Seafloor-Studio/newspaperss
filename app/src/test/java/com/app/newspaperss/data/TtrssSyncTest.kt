@@ -1700,7 +1700,7 @@ class TtrssSyncTest {
         ttrss.setMarkExpiredRead(source.id, true)
         server.add(10, "Never picked", feedId = 1, feedTitle = "Example News", updated = fresh)
         sync.syncAll()
-        sources.setPaused(source.id, true)
+        sources.setLeftOut(source.id, true)
         FeedSync(db, http, Clock.fixed(now.plus(Duration.ofDays(8)), ZoneOffset.UTC), Duration.ofDays(7), accounts).syncAll()
 
         assertEquals(ArticleState.EXPIRED, db.articles().allForSource(source.id).single().state)

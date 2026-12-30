@@ -1635,7 +1635,7 @@ class ScreenshotTest {
     fun sourceDetailPaused() {
         val vm = letter { repo, id ->
             repo.setMaxArticles(id, PublicationEntity.OWN, 2)
-            repo.setPaused(id, true)
+            repo.setLeftOut(id, true)
         }
         shoot("06i-source-detail-paused", ready = { vm.detail.value?.source?.paused == true && vm.detail.value?.text?.maxArticles == 2 }) { SourceDetailScreen(vm, onBack = {}) }
     }
