@@ -95,6 +95,20 @@ class PodcastMaker(
                 it.join()
             }
             store.dropScratch()
+            // Left behind by an app that died between an edition's book going and its audio. One
+            // still to make is dropped as the run reaches it; a finished or stopped one never is.
+            // Best effort: left for the next run, the space is all that's lost.
+            try {
+                for (id in store.editions()) {
+                    if (editions.byId(id)?.let(editions::fileOf) != null) continue
+                    store.delete(id)
+                    log.add("Edition $id's audio removed: its book is gone")
+                }
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                log.add("Couldn't look for audio whose book is gone: ${e.javaClass.simpleName}")
+            }
             // Best effort: without it, a made page whose key is missing is only made again.
             try {
                 noteMissingKeys()

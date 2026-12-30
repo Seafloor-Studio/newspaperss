@@ -3,6 +3,14 @@
 For the next cycle: what each one should do differently. What was built is in
 [DEVLOG.md](DEVLOG.md). Newest first; the last ten or so.
 
+### Cycle U32 (30 Dec) — build: orphaned audio, and the run's close
+
+See [DEVLOG.md](DEVLOG.md). The last cycle of this run; the scheduled task is off.
+
+- **For the next run:** what's left of the architecture audit is structure with no reader-facing symptom. Each larger item wants a fresh-eyes review and probably a cycle of its own; don't batch them.
+- **Print only the failures' count when a break is meant to fail everything.** A "sweeps all" falsification printed 83 failures into the session; `| head -3` would have said the same.
+- **Machine:** no worktrees or background work left (`git worktree list` shows one tree); the scratchpad holds only this session's logs and screenshots.
+
 ### Cycle U31 (30 Dec) — build: the sentence the list missed
 
 See [DEVLOG.md](DEVLOG.md).
