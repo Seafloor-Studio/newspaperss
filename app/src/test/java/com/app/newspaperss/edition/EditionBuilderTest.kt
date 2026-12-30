@@ -570,6 +570,24 @@ class EditionBuilderTest {
         assertEquals(ArticleState.NEW, db.articles().byId(idOf("b1"))!!.state)
     }
 
+    /** One feed of a tt-rss account left out since: only its articles go, not the account's other feeds'. */
+    @Test
+    fun deletingAnUnsentEditionExpiresWhatBelongsToATtrssFeedLeftOutSince() = runTest {
+        val account = sources.addTtrss("https://rss.example/api/")
+        db.articles().insertNew(
+            listOf("news", "essays").map { feed ->
+                ArticleEntity(sourceId = account, guid = "ttrss:$feed", url = "https://$feed.example/1", title = "$feed 1", originId = feed, originTitle = feed)
+            },
+        )
+        val built = builder.build(EditionSettings()) as BuildResult.Built
+        sources.setFeedInPaper(account, FeedChoice("news", "news", inPaper = true), inPaper = false)
+
+        assertTrue(editions.delete(built.editionId))
+
+        assertEquals(ArticleState.EXPIRED, db.articles().byId(idOf("ttrss:news"))!!.state)
+        assertEquals(ArticleState.NEW, db.articles().byId(idOf("ttrss:essays"))!!.state)
+    }
+
     @Test
     fun pausedSourcesAreLeftOut() = runTest {
         val id = source("a", "a1")
