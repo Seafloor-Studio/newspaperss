@@ -255,11 +255,15 @@ class SettingsScreenTest {
         runBlocking { store.update { it.copy(device = Device.KINDLE) } }
         show(SettingsPage.DELIVERY)
         waitFor("Email it to your Kindle")
+        waitFor("Tap Send on each edition")
         compose.onNode(hasText("Your e-reader") and hasClickAction()).performClick()
         compose.onNodeWithText("Boox or another Android e-reader").performClick()
 
         compose.idleUntil { runBlocking { store.current().device } == Device.BOOX }
         waitFor("Boox or another Android e-reader")
+        // Its button is Read, so nothing tells it to tap Send.
+        waitFor("Tap Read on each edition")
+        compose.idleUntil { compose.onAllNodes(hasText("Tap Send on each edition", substring = true)).fetchSemanticsNodes().isEmpty() }
         // A Boox reader isn't offered Kindle email.
         compose.idleUntil { compose.onAllNodes(hasText("Email it to your Kindle")).fetchSemanticsNodes().isEmpty() }
     }
@@ -379,7 +383,7 @@ class SettingsScreenTest {
         installApp(ApplicationProvider.getApplicationContext())
         runBlocking { store.update { it.copy(device = Device.KINDLE) } }
         waitFor("Email it to your Kindle")
-        compose.onNodeWithText("Arrives on your Kindle by itself.").assertExists()
+        compose.onNodeWithText("Tap Send, then Send in your mail app; Amazon delivers it.").assertExists()
         compose.onNodeWithText("Kindle's email address").assertDoesNotExist()
 
         compose.onNodeWithText("Email it to your Kindle").performScrollTo().assertHeightIsAtLeast(48.dp).performClick()

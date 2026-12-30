@@ -18,7 +18,7 @@ fun MarkNotSentDialog(title: String, onDismiss: () -> Unit, onConfirm: () -> Uni
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("Mark “$title” as not sent?") },
-        text = { Text("It goes back to ready to send, so you can send it again. If you don't, its articles go into your next edition.") },
+        text = { Text("It no longer counts as sent, so you can send it again. If you don't, the articles in it you haven't read or skipped go into your next edition.") },
         confirmButton = { TextButton(onClick = { onDismiss(); onConfirm() }) { Text("Mark as not sent") } },
         dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
     )

@@ -214,7 +214,9 @@ fun EditionDetailScreen(
                     when (edition.status) {
                         EditionStatus.READY -> if (detail?.finish != null) "It hasn't been sent, and nothing in it is left for your next edition."
                         else "It hasn't been sent, so its articles go into your next edition."
-                        EditionStatus.DELIVERED -> "Its articles won't come back. The copy on your e-reader stays."
+                        // Read on this device, the copy is the app's own file: deleting takes the book away.
+                        EditionStatus.DELIVERED -> if (preferOpen) "Its articles won't come back. This removes the book from this device."
+                        else "Its articles won't come back. The copy on your e-reader stays."
                         else -> "The file on this phone is deleted too."
                     },
                 )

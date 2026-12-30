@@ -20,7 +20,7 @@ open with its cover and contents intact?
 
 | Route | Do this | It worked if | Last checked |
 |---|---|---|---|
-| **Kindle, by email** | Send → your mail app opens, addressed to `…@kindle.com` with the EPUB attached | It arrives on the Kindle by itself within ~20 minutes, and the app's note ("can take a few minutes") goes away | Oct 2026 |
+| **Kindle, by email** | Send → your mail app opens, addressed to `…@kindle.com` with the EPUB attached | After Send in the mail app, it arrives on the Kindle within ~20 minutes, and the app's note ("can take a few minutes") goes away | Oct 2026 |
 | **Kindle app** | Share → Kindle, from the ready notification | It reaches the cloud library, or the device directly with "Add to your library" off | Oct 2026 |
 | **Kobo** | Share → Dropbox, into `Apps/Rakuten Kobo` | The file is in that folder, under its own name, and appears on the Kobo after a sync | Not yet |
 | **PocketBook** | Share → a mail app, to your `@pbsync.com` address | It arrives on the device | Not yet |

@@ -321,6 +321,23 @@ class EditionDetailScreenTest {
         assertEquals(ArticleState.DELIVERED, runBlocking { db.articles().byId(articles[0]) }?.state)
     }
 
+    /** Read on this device, the only copy is the app's file: the delete dialog doesn't promise one stays. */
+    @Test
+    fun deletingASentEditionSaysWhetherTheBookStays() {
+        val (id, _) = edition(EditionStatus.DELIVERED, listOf("A story"))
+        val vm = viewModels.add(EditionDetailViewModel(repo, id) {})
+        var here by mutableStateOf(true)
+        compose.setContent { EditionDetailScreen(vm, onBack = {}, preferOpen = here) }
+        compose.idleUntil { vm.detail.value?.contents?.isNotEmpty() == true }
+        compose.onNodeWithContentDescription("More options").performClick()
+        compose.onNodeWithText("Delete edition").performClick()
+        waitFor("This removes the book from this device.")
+        compose.onNodeWithText("stays", substring = true).assertDoesNotExist()
+
+        here = false
+        waitFor("The copy on your e-reader stays.")
+    }
+
     @Test
     fun sayingItWasSentUsesUpTheArticles() {
         val (id, articles) = edition(EditionStatus.READY, listOf("A story"))
@@ -793,6 +810,9 @@ class EditionDetailScreenTest {
     private fun markNotSent(options: String) {
         compose.onNodeWithContentDescription(options).performClick()
         compose.onNodeWithText(MARK_NOT_SENT).performClick()
+        // True of one finished on the phone too, which goes back to Read or Skipped, not to ready.
+        compose.onNodeWithText("It no longer counts as sent", substring = true).assertExists()
+        compose.onNodeWithText("ready to send", substring = true).assertDoesNotExist()
         compose.onNode(hasText("Mark as not sent") and hasAnyAncestor(isDialog())).performClick()
     }
 
