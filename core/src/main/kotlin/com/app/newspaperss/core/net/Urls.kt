@@ -1,8 +1,10 @@
 package com.app.newspaperss.core.net
 
+import java.net.IDN
 import java.net.URI
 import java.net.URISyntaxException
 import java.net.URLDecoder
+import java.util.Locale
 
 /**
  * The site part of [url] for showing to the reader: "example.com" for
@@ -119,3 +121,88 @@ private val SECOND_LEVEL = setOf("co", "com", "org", "net", "ac", "gov", "edu", 
 private val CLICK_IDS = setOf("fbclid", "gclid", "dclid", "msclkid", "mc_cid", "mc_eid")
 private val REFERRAL_KEYS = setOf("src", "ref", "source", "via", "ref_src")
 private val CREDIT_KEYS = REFERRAL_KEYS + "utm_source"
+
+/**
+ * Makes [url] absolute against [baseUrl] and percent-encodes characters
+ * URLs can't contain (spaces, braces, a second '#'), which EPUB checkers
+ * and Send to Kindle reject. Returns null for anything that isn't an
+ * absolute URL with one of [schemes], including mangled markup.
+ */
+fun absoluteUrl(url: String, baseUrl: String, schemes: Set<String> = WEB_SCHEMES): String? {
+    val reference = encodeUrl(url) ?: return null
+    return try {
+        val base = encodeUrl(baseUrl)?.let { URI(it) }?.takeIf { it.isAbsolute }
+        val resolved = when {
+            base == null -> URI(reference)
+            // URI.resolve against "https://host" (no path) would glue the reference onto the host name.
+            base.rawPath.isNullOrEmpty() && !base.isOpaque -> base.resolve("/").resolve(reference)
+            else -> base.resolve(reference)
+        }
+        val scheme = resolved.scheme?.lowercase() ?: return null
+        if (scheme !in schemes) return null
+        // A host with an underscore parses as an authority without a host, and is still a site.
+        if (scheme != "mailto" && resolved.host.isNullOrEmpty() && resolved.rawAuthority?.matches(HOST_NAME) != true) return null
+        resolved.toString()
+    } catch (_: URISyntaxException) {
+        null
+    } catch (_: IllegalArgumentException) {
+        null
+    }
+}
+
+private fun encodeUrl(raw: String): String? {
+    val url = asciiHost(raw.trim())
+    if (url.isEmpty() || MANGLED_URL.containsMatchIn(url)) return null
+    val hash = url.indexOf('#')
+    if (hash < 0) return percentEncode(url)
+    return percentEncode(url.substring(0, hash)) + "#" + percentEncode(url.substring(hash + 1).replace("#", "%23"))
+}
+
+private fun percentEncode(s: String): String {
+    val out = StringBuilder()
+    var i = 0
+    while (i < s.length) {
+        val c = s[i]
+        when {
+            c == '%' && isHex(s.getOrNull(i + 1)) && isHex(s.getOrNull(i + 2)) -> out.append(c)
+            c.code < 128 && c in URL_SAFE -> out.append(c)
+            else -> {
+                val end = if (Character.isHighSurrogate(c) && i + 1 < s.length) i + 2 else i + 1
+                for (b in s.substring(i, end).toByteArray(Charsets.UTF_8)) {
+                    out.append('%').append("%02X".format(Locale.ROOT, b.toInt() and 0xFF))
+                }
+                i = end
+                continue
+            }
+        }
+        i++
+    }
+    return out.toString()
+}
+
+/**
+ * [url] with an international host name (bücher.de) in its ASCII form (xn--bcher-kva.de):
+ * percent-encoded, as the rest of the URL is, the host would no longer be one.
+ */
+private fun asciiHost(url: String): String {
+    val m = HOST.find(url) ?: return url
+    val host = m.groupValues[2]
+    if (host.all { it.code < 128 }) return url
+    val ascii = try {
+        IDN.toASCII(host, IDN.ALLOW_UNASSIGNED)
+    } catch (_: IllegalArgumentException) {
+        return url
+    }
+    return url.replaceRange(m.groups[2]!!.range, ascii)
+}
+
+private fun isHex(c: Char?) = c != null && (c in '0'..'9' || c in 'a'..'f' || c in 'A'..'F')
+
+private val MANGLED_URL = Regex("[\"\\\\<>]")
+private val URL_SAFE = ("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789" + "-._~:/?@!$&'()*+,;=").toSet()
+val LINK_SCHEMES = setOf("http", "https", "mailto")
+// A host name java.net.URI won't call one (an underscore in it), but nothing else: not an
+// encoded international name it couldn't convert, nor a user with no host.
+private val HOST_NAME = Regex("[A-Za-z0-9._-]+(:\\d+)?")
+// scheme://[user@]host
+private val HOST = Regex("""^([A-Za-z][A-Za-z0-9+.-]*://(?:[^/?#@]*@)?)([^/?#:\[\]]+)""")

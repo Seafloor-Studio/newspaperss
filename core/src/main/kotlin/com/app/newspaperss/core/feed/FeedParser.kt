@@ -1,5 +1,7 @@
 package com.app.newspaperss.core.feed
 
+import com.app.newspaperss.core.net.LINK_SCHEMES
+import com.app.newspaperss.core.net.absoluteUrl
 import com.app.newspaperss.core.epub.esc
 import com.app.newspaperss.core.extract.HtmlCleaner
 import kotlinx.serialization.json.Json
@@ -30,6 +32,8 @@ object FeedParser {
     private val FEED_NAMESPACES = setOf("", RSS1_NS, ATOM_NS)
     // A reference to another entity (&name;), not a character reference (&#160;).
     private val ENTITY_REF = Regex("&[A-Za-z_:]")
+    private val FEED_ROOT = Regex("<(rss|feed|rdf:RDF)[\\s>]", RegexOption.IGNORE_CASE)
+    private val SPACES = Regex("\\s+")
     private const val MAX_DEPTH = 512
     // A sync stores every item a feed lists, so a 10 MB feed of tiny ones would be hundreds of
     // thousands of rows (321,114 in one measured). Real feeds list tens; full-history ones hundreds.
@@ -70,7 +74,7 @@ object FeedParser {
     fun looksLikeFeed(body: String): Boolean {
         val head = body.trimStart('﻿', ' ', '\t', '\r', '\n').take(2048)
         if (head.startsWith("{")) return head.contains("jsonfeed.org")
-        return Regex("<(rss|feed|rdf:RDF)[\\s>]", RegexOption.IGNORE_CASE).containsMatchIn(head)
+        return FEED_ROOT.containsMatchIn(head)
     }
 
     private fun parseXml(text: String, feedUrl: String, truncated: Boolean): Feed {
@@ -444,7 +448,7 @@ object FeedParser {
     internal fun cleanTitle(raw: String?): String {
         val t = raw?.trim() ?: return ""
         val plain = if (t.contains('<') || t.contains('&')) Jsoup.parse(t).text() else t
-        return plain.replace(Regex("\\s+"), " ").trim()
+        return plain.replace(SPACES, " ").trim()
     }
 
 }
@@ -463,5 +467,5 @@ internal fun resolveUrl(base: String, url: String): String = try {
     val from = if (baseUri.rawPath.isNullOrEmpty() && !baseUri.isOpaque) baseUri.resolve("/") else baseUri
     from.resolve(url.trim().replace(" ", "%20")).toString()
 } catch (_: Exception) {
-    HtmlCleaner.absoluteUrl(url, base, HtmlCleaner.LINK_SCHEMES) ?: url.trim()
+    absoluteUrl(url, base, LINK_SCHEMES) ?: url.trim()
 }

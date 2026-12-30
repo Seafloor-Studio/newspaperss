@@ -44,12 +44,8 @@ Structure, larger:
 - [ ] **The article route is the only large screen without a ViewModel** (`MainActivity`): it reads the edition's contents twice and the edition three ways, and reading-place rules sit in four files. "Mark finished, then forget the place" is written twice (`MainActivity`, `AppContainer`).
 - [ ] **`PodcastStore` and `RecordingStore` carry the same file plumbing** (hash, link-or-copy, bytes by inode, safe read and write), drifted: only one survives its folder being deleted mid-write.
 - [ ] **Onboarding counts the reader's sites three ways** through two view models, and has two OPML imports that word their results differently.
-- [ ] **The cleaner and `ArticleBody` both level headings and tidy ids;** `HtmlCleaner.normalizeHeadings` changes nothing the book keeps but one six-level case. Its URL helpers belong in `net/Urls.kt`, and `clean()`'s pass order deserves a comment.
 
 Small, when next in the file:
-- [ ] Substack Notes and galleries are two near-identical loops in `HtmlCleaner`; the "read also" phrases are spelled in three regexes; regexes compiled per element in `EpisodeDetector` (204, 381), `FeedFinder` (232), `FeedParser` (447); `FeedFinder` parses one page three times.
-- [ ] Content-mode wording in five places and device short names in two (Today lacks Boox and KOReader); the per-source stepper and the short date each written twice; `LeftOut` screens borrow a whole `SourceDetailViewModel`; the share path repeats Add's category rule.
-- [ ] Pairs of DAO queries differ by one clause; `observeReadyMarks` duplicates `observeAllWithFinished`.
 
 ### From the 16 Oct audit *(audit)*
 Architecture and test health, cycle 6 of the 16 Oct run. Most severe first; "checked" means read against the code, not yet reproduced.
@@ -579,6 +575,10 @@ A first step, if wanted: move `:core` to Kotlin Multiplatform, which also keeps 
 
 ## Done
 
+- [x] **The cleaner's URL helpers are in `net/Urls.kt`, and `clean()` says why its passes run in that order** *(U38)*. Its heading pass stays: taking it out left an h1 in the cleaned text, which a corpus check and a cleaner test read; the book's own levelling is the one that counts, and the comment now says so.
+- [x] **One label for the reader's own choice of article text** *(U37)*: "Feed's text" and "Full page" were written in three places. Checked and left from the same item: Today's device name is a noun in a sentence ("put it on your Kobo"), where "your KOReader" would be wrong, so it stays apart from Settings' short names; the short date is written once now; the Left out screens' borrowed view model and the share path's category rule work and would each need a new class to part.
+- [x] **DAO queries that differ by one clause, checked and left** *(U37)*: `observeReadyMarks` serves the notifier (ready editions only) and `observeAllWithMarks` Today (those let go too); one query for both would have each wake for the other's rows.
+- [x] **Core tidy** *(U36)*: regexes built once in `EpisodeDetector`, `FeedFinder` and `FeedParser`; `FeedFinder` parses a page once; Substack's quotes and galleries share one placement. Left: the "read also" phrases stay in their three patterns, which match in different places (a heading, a block of links, the start of a line) and don't list the same phrases.
 - [x] **"The natural voice is in use" for making audio is `KokoroInstall.inUse`, and `PodcastStore.reuse` calls `keep` and `complete`** *(U35)*. Playing made audio needs only the choice, the scheduler goes by the measured pace and Settings by the download's state: those three stay their own.
 - [x] **"Released as not sent" is a `released` column** *(U34)*, filled by a migration from the four sentences, which stay only as the note the reader sees.
 - [x] **One `markSent` and one `markDelivered`** *(U33)*: `markSentByHand` is gone, the flags are one private function, and `undoMark` checks for a build inside its transaction.

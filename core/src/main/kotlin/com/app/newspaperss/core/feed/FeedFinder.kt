@@ -6,6 +6,7 @@ import com.app.newspaperss.core.net.ErrorAnswers
 import com.app.newspaperss.core.net.HttpClient
 import com.app.newspaperss.core.net.HttpResponse
 import org.jsoup.Jsoup
+import org.jsoup.nodes.Document
 import java.io.IOException
 import java.net.URI
 
@@ -52,12 +53,14 @@ class FeedFinder(private val http: HttpClient) {
         if (response.truncated) return FindResult.NotFound("$url is too large to be a web page or a feed.")
 
         val page = response.finalUrl.takeIf { articleLike(url, it, response.contentType) }
-        val advertised = advertisedFeeds(response.body, response.finalUrl)
+        // Read once for the three looks at it below; a page can be megabytes.
+        val doc = Jsoup.parse(response.body, response.finalUrl)
+        val advertised = advertisedFeeds(doc)
         if (advertised.isNotEmpty()) return FindResult.Found(advertised, page)
 
         // Some sites only link their feed from the page (a webcomic's "RSS" button), with no
         // <link rel="alternate"> in the head.
-        for (candidate in linkedFeeds(response.body, response.finalUrl).take(MAX_LINKED_TRIES)) {
+        for (candidate in linkedFeeds(doc, response.finalUrl).take(MAX_LINKED_TRIES)) {
             val r = try { http.getFeed(candidate) } catch (_: IOException) { continue }
             if (r.isSuccessful && FeedParser.looksLikeFeed(r.body)) {
                 feedAt(r, page)?.let { return it }
@@ -74,7 +77,7 @@ class FeedFinder(private val http: HttpClient) {
 
         // Some sites advertise their feed only on their blog's own page (HubSpot's /news/rss.xml
         // in /news's head): from a front page, look there too.
-        mainSection(response.body, response.finalUrl)?.let { section ->
+        mainSection(doc, response.finalUrl)?.let { section ->
             val r = try { http.get(section) } catch (_: IOException) { null }
             // On this site still: a section can redirect to someone else's (a blog on Substack).
             val sameSite = r != null && runCatching { siteHost(URI(r.finalUrl)) == siteHost(URI(response.finalUrl)) }.getOrDefault(false)
@@ -118,6 +121,9 @@ class FeedFinder(private val http: HttpClient) {
         private val FORMAT_WORDS = setOf("rss", "atom", "json", "rdf", "xml", "feed", "flux")
         private val GENERIC_WORDS = FORMAT_WORDS + setOf("main", "site", "website", "default")
         private val VERSION = Regex("""v?\d+(?:\.\d+)*""")
+        private val NOT_IN_A_WORD = Regex("""[^\p{L}\p{N}.]+""")
+        private val SCHEME = Regex("^[a-zA-Z][a-zA-Z0-9+.-]*://")
+        private val SPACES = Regex("\\s+")
 
         /**
          * Whether a feed link's title only says what format it is ("Atom 1.0", "RSS-Feed", "Flux RSS",
@@ -125,7 +131,7 @@ class FeedFinder(private val http: HttpClient) {
          * its host until its first sync names it from the feed itself.
          */
         internal fun namesOnlyAFormat(title: String): Boolean {
-            val words = title.lowercase().split(Regex("""[^\p{L}\p{N}.]+""")).map { it.trim('.') }.filter { it.isNotEmpty() }
+            val words = title.lowercase().split(NOT_IN_A_WORD).map { it.trim('.') }.filter { it.isNotEmpty() }
             return words.any { it in FORMAT_WORDS } && words.all { it in GENERIC_WORDS || VERSION.matches(it) }
         }
 
@@ -150,12 +156,14 @@ class FeedFinder(private val http: HttpClient) {
          * a magazine's links point), as an address; null on any other page, or with no clear one.
          * Not a year (date-style addresses) or a language ("/fr"), which aren't sections.
          */
-        internal fun mainSection(html: String, pageUrl: String): String? {
+        internal fun mainSection(html: String, pageUrl: String): String? = mainSection(Jsoup.parse(html, pageUrl), pageUrl)
+
+        private fun mainSection(doc: Document, pageUrl: String): String? {
             val page = runCatching { URI(pageUrl) }.getOrNull() ?: return null
             if (!page.path.isNullOrEmpty() && page.path != "/") return null
             val host = siteHost(page) ?: return null
             // As written, to fetch: a server can tell "/News" from "/news", and "%3F" from "?".
-            val segments = Jsoup.parse(html, pageUrl).select("a[href]").mapNotNull { a ->
+            val segments = doc.select("a[href]").mapNotNull { a ->
                 val link = runCatching { URI(a.absUrl("href")) }.getOrNull() ?: return@mapNotNull null
                 if (siteHost(link) != host) return@mapNotNull null
                 link.rawPath.orEmpty().split('/').getOrNull(1)?.takeIf { it.isNotEmpty() }
@@ -176,9 +184,11 @@ class FeedFinder(private val http: HttpClient) {
          * "/series/rss?title_no=1"), on the page's own site. Shortest path first, so the site's
          * feed comes before a tag's or a category's; comment feeds are left out.
          */
-        internal fun linkedFeeds(html: String, pageUrl: String): List<String> {
+        internal fun linkedFeeds(html: String, pageUrl: String): List<String> = linkedFeeds(Jsoup.parse(html, pageUrl), pageUrl)
+
+        private fun linkedFeeds(doc: Document, pageUrl: String): List<String> {
             val host = runCatching { siteHost(URI(pageUrl)) }.getOrNull() ?: return emptyList()
-            return Jsoup.parse(html, pageUrl).select("a[href]").map { it.absUrl("href") }
+            return doc.select("a[href]").map { it.absUrl("href") }
                 .filter { href ->
                     val uri = runCatching { URI(href) }.getOrNull() ?: return@filter false
                     val last = uri.path.orEmpty().trimEnd('/').substringAfterLast('/').lowercase()
@@ -216,7 +226,7 @@ class FeedFinder(private val http: HttpClient) {
         internal fun normalize(input: String): String? {
             val t = input.trim()
             if (t.isEmpty() || t.contains(' ')) return null
-            val withScheme = if (Regex("^[a-zA-Z][a-zA-Z0-9+.-]*://").containsMatchIn(t)) t else "https://$t"
+            val withScheme = if (SCHEME.containsMatchIn(t)) t else "https://$t"
             if (!withScheme.startsWith("http://") && !withScheme.startsWith("https://")) return null
             val host = withScheme.substringAfter("://").substringBefore('/').substringBefore('?')
             return if (host.contains('.') || host.startsWith("localhost")) withScheme else null
@@ -226,10 +236,12 @@ class FeedFinder(private val http: HttpClient) {
          * The feeds a page's `<link>`s name: rel="alternate" with a feed's type, or HTML's
          * rel="feed", whose type is often left out (tt-rss reads both).
          */
-        internal fun advertisedFeeds(html: String, pageUrl: String): List<FoundFeed> =
-            Jsoup.parse(html, pageUrl).select("link[href]")
+        internal fun advertisedFeeds(html: String, pageUrl: String): List<FoundFeed> = advertisedFeeds(Jsoup.parse(html, pageUrl))
+
+        private fun advertisedFeeds(doc: Document): List<FoundFeed> =
+            doc.select("link[href]")
                 .filter { link ->
-                    val rel = link.attr("rel").lowercase().split(Regex("\\s+"))
+                    val rel = link.attr("rel").lowercase().split(SPACES)
                     "feed" in rel || "alternate" in rel && link.attr("type").lowercase().substringBefore(';').trim() in FEED_TYPES
                 }
                 // Comment feeds are rarely what someone subscribing to a site wants, and WordPress's
