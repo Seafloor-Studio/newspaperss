@@ -21,6 +21,7 @@ caught, and what got in the way. Newest first. Times are Pacific.
 ### Left out, then moved (cycle U17)
 - **Why:** from U11's review. A phone feed moved to tt-rss is paused and kept until its stars are delivered, and editions still take from it. That held for every moved feed, one left out before its move included. Its waiting articles go at the move, so the case was narrow: an article of its in an unsent edition, given back when that edition was made again or deleted, went into the next paper.
 - **Changed:** `FeedMoves.retiringIds()`, which the builder and an edition's delete ask, gives only the feeds the paper was taking before the move. The store already kept which those were.
+- **Review:** no bug. Left: whether it was left out is noted when the move subscribes it, so a feed brought back in the moment before the move finishes, or brought back in tt-rss afterwards, still counts as left out on the phone's copy. Only an unstarred article an unsent edition held is affected, and tt-rss's own copy of the post can still arrive.
 
 ### A saved link's title (cycle U16)
 - **Why:** from the architecture audit. A link saved without a title gets the page's, looked up in the background. That lookup read the page twice, once for its length and once for its title, and the title reading didn't know the author, so "The Long Road Home | Jane Doe" kept its ending when the page names its author only in its byline or JSON-LD. The edition prints the stored title, so it printed the ending too.
