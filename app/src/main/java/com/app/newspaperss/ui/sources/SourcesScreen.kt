@@ -108,7 +108,7 @@ fun SourcesScreen(
     onOpenReadingList: () -> Unit = {},
     onOpenSource: (Long) -> Unit = {},
     onOpenFeed: (sourceId: Long, key: String) -> Unit = { _, _ -> },
-    onOpenLeftOut: (sourceId: Long) -> Unit = {},
+    onOpenLeftOut: () -> Unit = {},
     onOpenNotInPaper: (sourceId: Long) -> Unit = {},
     /** Opens Settings › Where your feeds live: the tt-rss account, and signing in to it. */
     onOpenAccount: () -> Unit = {},
@@ -241,10 +241,10 @@ private fun SourceList(
     onOpenReadingList: () -> Unit,
     onOpenSource: (Long) -> Unit,
     onOpenFeed: (sourceId: Long, key: String) -> Unit,
-    onOpenLeftOut: (sourceId: Long) -> Unit,
+    onOpenLeftOut: () -> Unit,
     onOpenNotInPaper: (sourceId: Long) -> Unit,
 ) {
-    val list = shown.rows
+    val list = shown.inPaper
     val srv = shown.server
     val account = srv?.account
     val folded = viewModel.folded.collectAsStateWithLifecycle().value ?: return
@@ -259,6 +259,7 @@ private fun SourceList(
                 SourceItem(row, onOpen = { onOpenSource(row.source.id) })
                 if (i == list.lastIndex) GroupEnd()
             }
+            outsidePaper(shown, onOpenLeftOut, onOpenNotInPaper)
             return@LazyColumn
         }
         val (feeds, lists) = list.partition { it.source.kind == SourceKind.FEED }
@@ -285,7 +286,7 @@ private fun SourceList(
                 if (i == lists.lastIndex) GroupEnd()
             }
         }
-        if (account != null) outsidePaper(account.id, srv, onOpenLeftOut, onOpenNotInPaper)
+        outsidePaper(shown, onOpenLeftOut, onOpenNotInPaper)
     }
 }
 
@@ -404,25 +405,32 @@ private fun LazyListScope.serverCategories(
     }
 }
 
-/** The account's feeds that aren't in the paper: outside its category, and left out. */
+/** What isn't in the paper: the account's feeds outside its category, and everything left out, on the phone or in the account. */
 @OptIn(ExperimentalFoundationApi::class)
-private fun LazyListScope.outsidePaper(accountId: Long, server: ServerSources, onOpenLeftOut: (Long) -> Unit, onOpenNotInPaper: (Long) -> Unit) {
-    if (server.outside.isNotEmpty() || server.leftOut > 0) stickyHeader(key = "outside-heading") { SectionHeading("Not in your paper") }
-    if (server.outside.isNotEmpty()) {
+private fun LazyListScope.outsidePaper(shown: SourcesList, onOpenLeftOut: () -> Unit, onOpenNotInPaper: (Long) -> Unit) {
+    val account = shown.server?.account
+    val outside = shown.server?.outside.orEmpty().takeIf { account != null }.orEmpty()
+    val leftOut = shown.leftOut
+    if (outside.isNotEmpty() || leftOut > 0) stickyHeader(key = "outside-heading") { SectionHeading("Not in your paper") }
+    if (account != null && outside.isNotEmpty()) {
         item(key = "not-in-paper") {
-            val title = server.account?.ttrssCategoryTitle?.let { "Outside $it" } ?: "Outside your category"
-            LinkRow(title, plural(server.outside.sumOf { it.feeds.size }, "feed")) { onOpenNotInPaper(accountId) }
-            if (server.leftOut == 0) GroupEnd()
+            val title = account.ttrssCategoryTitle?.let { "Outside $it" } ?: "Outside your category"
+            LinkRow(title, plural(outside.sumOf { it.feeds.size }, "feed")) { onOpenNotInPaper(account.id) }
+            if (leftOut == 0) GroupEnd()
         }
     }
-    if (server.leftOut > 0) {
+    if (leftOut > 0) {
         item(key = "left-out") {
-            if (server.outside.isNotEmpty()) RowDivider()
-            LinkRow("Left out", plural(server.leftOut, "feed")) { onOpenLeftOut(accountId) }
+            if (outside.isNotEmpty()) RowDivider()
+            LinkRow("Left out", leftOutCount(shown), onOpenLeftOut)
             GroupEnd()
         }
     }
 }
+
+/** "2 feeds", or "3 sources" once a curated list is among them. */
+internal fun leftOutCount(shown: SourcesList): String =
+    plural(shown.leftOut, if (shown.leftOutRows.any { it.source.kind != SourceKind.FEED }) "source" else "feed")
 
 /**
  * The heading every group on the page shares, categories included. Black, as rust is for what

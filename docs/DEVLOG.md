@@ -18,6 +18,12 @@ caught, and what got in the way. Newest first. Times are Pacific.
 
 ## Wed 30 Dec
 
+### Left-out phone sources move to the Left out page (cycle U3)
+- **Why:** madCode asked: a left-out tt-rss feed left the main list and a left-out phone feed didn't, so "the same for every source" stopped at Sources.
+- **Changed:** Sources lists only what goes in the paper. A phone feed or curated list left out is on **Not in your paper › Left out**, with the account's left-out feeds, in the phone setup too; its row opens its page, where Bring back is. The page has its own view of Sources' list rather than borrowing a source page's view model.
+- **Decided today, in BACKLOG.md:** the seven calls from the two audits (onboarding's promise, "Couldn't be made", a failed folder save on the card, "Change what goes in your paper", the top bar stays, Today's gap closes, October's upgrade code goes).
+- **Cycles:** a fresh session per cycle has no access to the repository, so the cycles run in one session, back to back, with an hourly task as a safety net.
+
 ### Leave out replaces Pause; a screen audit
 - **Why:** asked for a screen audit after the code audit. It and the code audit agreed on one thing: stopping a source had three verbs (Pause, Leave out, and Resume/Start again/Bring back), two behaviours, and a pause that a tt-rss feed couldn't have. madCode chose one word, Leave out.
 - **How (audit):** three read-only reviewers walked every screen from the screenshots and the code. About 30 findings; what wasn't built here is in BACKLOG.md.

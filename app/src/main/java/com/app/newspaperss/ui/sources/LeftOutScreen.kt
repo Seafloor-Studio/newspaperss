@@ -17,6 +17,8 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import com.app.newspaperss.core.plural
+import com.app.newspaperss.data.SourceKind
+import com.app.newspaperss.data.SourceRepository
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -24,15 +26,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 
-/** A tt-rss account's left-out feeds, each opening its page to bring it back. */
+/**
+ * Everything left out of the paper, each opening its page to bring it back: the phone's feeds
+ * and curated lists, then the tt-rss account's feeds.
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun LeftOutScreen(viewModel: SourceDetailViewModel, onBack: () -> Unit, onOpenFeed: (key: String) -> Unit) {
-    val feeds by viewModel.feeds.collectAsStateWithLifecycle()
-    val detail by viewModel.detail.collectAsStateWithLifecycle()
-    // The account was removed, here or elsewhere.
-    LaunchedEffect(detail) { if (detail != null && detail?.source == null) onBack() }
-    val leftOut = feeds.filter { !it.inPaper }
+fun LeftOutScreen(viewModel: SourcesViewModel, onBack: () -> Unit, onOpenSource: (Long) -> Unit, onOpenFeed: (sourceId: Long, key: String) -> Unit) {
+    val shown = viewModel.screen.collectAsStateWithLifecycle().value
+    val phone = shown?.leftOutRows.orEmpty()
+    val account = shown?.server?.account
+    val leftOut = shown?.server?.leftOutFeeds.orEmpty().takeIf { account != null }.orEmpty()
     Scaffold(
         topBar = {
             TopAppBar(
@@ -44,17 +48,31 @@ fun LeftOutScreen(viewModel: SourceDetailViewModel, onBack: () -> Unit, onOpenFe
         LazyColumn(Modifier.padding(padding)) {
             item {
                 Text(
-                    if (leftOut.isEmpty()) "Every feed goes in your paper." else "These stay in your tt-rss. Open one to bring it back.",
+                    when {
+                        shown == null -> ""
+                        phone.isEmpty() && leftOut.isEmpty() -> "Nothing is left out of your paper."
+                        phone.isEmpty() -> "These stay in your tt-rss. Open one to bring it back."
+                        else -> "These aren't fetched. Open one to bring it back."
+                    },
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(16.dp),
                 )
             }
-            items(leftOut, key = { it.originId }) { feed ->
+            items(phone, key = { "source/${it.source.id}" }) { row ->
+                val s = row.source
+                ListItem(
+                    headlineContent = { Text(s.title) },
+                    supportingContent = { Text(if (s.kind == SourceKind.FEED) SourceRepository.hostOf(s.url) else "Curated list") },
+                    modifier = Modifier.clickable(onClickLabel = "Open ${s.title}") { onOpenSource(s.id) },
+                )
+                HorizontalDivider()
+            }
+            items(leftOut, key = { "feed/${it.originId}" }) { feed ->
                 ListItem(
                     headlineContent = { Text(feed.title) },
                     supportingContent = feed.publication?.category?.let { { Text(it) } },
-                    modifier = Modifier.clickable(onClickLabel = "Open ${feed.title}") { onOpenFeed(feed.originId) },
+                    modifier = Modifier.clickable(onClickLabel = "Open ${feed.title}") { account?.let { a -> onOpenFeed(a.id, feed.originId) } },
                 )
                 HorizontalDivider()
             }

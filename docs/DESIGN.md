@@ -1227,8 +1227,11 @@ whose Kindle and KOReader answers ask for more on the same page).
     - **Not in your paper**, a heading, when either of these is there:
       **Outside News** ("43 feeds") when the paper takes from one category,
       whose page lists the other categories with their feeds and points to
-      Articles from in Settings; and **Left out** ("2 feeds"), whose page
-      lists the left-out feeds, each opening its page to bring it back.
+      Articles from in Settings; and **Left out** ("2 feeds", or "3
+      sources" with a curated list among them), in the phone setup too.
+      Its page lists everything left out, the phone's feeds and curated
+      lists and then the account's feeds, each opening its page to bring
+      it back. What's left out isn't in the lists above.
     - Every group (the reading list, Still on this phone, each category,
       Curated lists, Not in your paper) has the same heading, semibold
       serif in black like Settings' own (rust is for what you tap), and
@@ -1277,9 +1280,8 @@ whose Kindle and KOReader answers ask for more on the same page).
     Sources, or in your tt-rss) and isn't fetched, and its waiting
     articles go, except starred ones, which still go in your paper. Left
     out, its page says "Left out of your paper" and offers only **Bring
-    back**, which fetches it at once. On Sources a phone source left out
-    stays in its list, marked "Left out"; a tt-rss feed moves to the Left
-    out list, whatever its category.
+    back**, which fetches it at once. On Sources it moves to the Left out
+    page, whichever kind it is and whatever its category.
   - **The action**: **Bring back** on a source or feed left out, **Its settings in tt-rss ↗** when tt-rss can't or
     never fetched it.
   - **The settings row** is a tune icon, the rule in force, and ›: "1
