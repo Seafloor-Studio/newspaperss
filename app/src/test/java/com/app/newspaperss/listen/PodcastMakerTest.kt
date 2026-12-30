@@ -1541,6 +1541,24 @@ class PodcastMakerTest {
         assertTrue(log.read().toString(), log.read().last().endsWith("Stopped: Kokoro turned off or removed"))
     }
 
+    /** Chosen in Settings but with a file missing (a download stopped, storage cleared), there's nothing to make audio with. */
+    @Test
+    fun withKokorosFilesNotAllHereNothingIsAskedForOrMade() {
+        inUse()
+        val waiting = edition("Wednesday", knots)
+        request(waiting)
+        assertTrue(install.file("tokens.txt").delete())
+
+        val id = edition("Thursday", lagos)
+        request(id)
+        assertEquals("not asked for", listOf(waiting), store.editions())
+
+        // One asked for while it was whole isn't made: the run stops as if Kokoro were turned off.
+        make()
+        assertEquals(emptyList<String>(), said.toList())
+        assertTrue(log.read().toString(), log.read().last().endsWith("Stopped: Kokoro turned off or removed"))
+    }
+
     @Test
     fun anEditionDeletedWhileItsPodcastIsMadeLeavesNothingBehind() {
         inUse()
