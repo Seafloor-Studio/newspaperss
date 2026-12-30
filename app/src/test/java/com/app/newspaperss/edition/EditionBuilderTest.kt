@@ -531,6 +531,76 @@ class EditionBuilderTest {
         assertEquals(1, editions.observeArticles(built.editionId).first().size)
     }
 
+    /**
+     * A source left out while its articles sat in an unsent edition: when that edition is let go,
+     * for a newer one or by deleting it, they don't come back to wait where no edition will take
+     * them. A starred one stays, and the other source's articles go back as before.
+     */
+    @Test
+    fun anEditionLetGoExpiresWhatBelongsToASourceLeftOutSince() = runTest {
+        val a = source("a", "a1", "a2")
+        source("b", "b1")
+        // Starred before the edition: one in an unsent edition can't be starred.
+        db.articles().setStarred(idOf("a2"), true, clock.instant())
+        val first = builder.build(EditionSettings()) as BuildResult.Built
+        sources.setLeftOut(a, true)
+        assertEquals("held by the edition, so leaving out didn't reach it", ArticleState.IN_EDITION, db.articles().byId(idOf("a1"))!!.state)
+        source("c", "c1")
+
+        val second = builder.build(EditionSettings()) as BuildResult.Built
+
+        assertEquals(ArticleState.EXPIRED, db.articles().byId(idOf("a1"))!!.state)
+        val taken = editions.observeArticles(second.editionId).first().map { it.title }.toSet()
+        assertEquals("the other source's article and the star go in the next edition", setOf("a a2", "b b1", "c c1"), taken)
+        assertTrue(first.editionId != second.editionId)
+    }
+
+    @Test
+    fun deletingAnUnsentEditionExpiresWhatBelongsToASourceLeftOutSince() = runTest {
+        val a = source("a", "a1", "a2")
+        source("b", "b1")
+        db.articles().setStarred(idOf("a2"), true, clock.instant())
+        val built = builder.build(EditionSettings()) as BuildResult.Built
+        sources.setLeftOut(a, true)
+
+        assertTrue(editions.delete(built.editionId))
+
+        assertEquals(ArticleState.EXPIRED, db.articles().byId(idOf("a1"))!!.state)
+        assertEquals("a starred one is the reader's, and still goes in the paper", ArticleState.NEW, db.articles().byId(idOf("a2"))!!.state)
+        assertEquals(ArticleState.NEW, db.articles().byId(idOf("b1"))!!.state)
+    }
+
+    /** One feed of a tt-rss account left out since: only its articles go, not the account's other feeds'. */
+    @Test
+    fun deletingAnUnsentEditionExpiresWhatBelongsToATtrssFeedLeftOutSince() = runTest {
+        val account = sources.addTtrss("https://rss.example/api/")
+        db.articles().insertNew(
+            listOf("news", "essays").map { feed ->
+                ArticleEntity(sourceId = account, guid = "ttrss:$feed", url = "https://$feed.example/1", title = "$feed 1", originId = feed, originTitle = feed)
+            },
+        )
+        val built = builder.build(EditionSettings()) as BuildResult.Built
+        sources.setFeedInPaper(account, FeedChoice("news", "news", inPaper = true), inPaper = false)
+
+        assertTrue(editions.delete(built.editionId))
+
+        assertEquals(ArticleState.EXPIRED, db.articles().byId(idOf("ttrss:news"))!!.state)
+        assertEquals(ArticleState.NEW, db.articles().byId(idOf("ttrss:essays"))!!.state)
+    }
+
+    /** A phone feed moved to tt-rss is paused but still in the paper: what an edition gives back to it waits. */
+    @Test
+    fun anEditionLetGoKeepsWhatBelongsToAFeedMovedToTtrss() = runTest {
+        val a = source("a", "a1")
+        val moved = EditionRepository(db, tmp.root, clock, retiring = { setOf(a) })
+        val built = builder.build(EditionSettings()) as BuildResult.Built
+        db.sources().setPaused(a, true)
+
+        assertTrue(moved.delete(built.editionId))
+
+        assertEquals(ArticleState.NEW, db.articles().byId(idOf("a1"))!!.state)
+    }
+
     @Test
     fun pausedSourcesAreLeftOut() = runTest {
         val id = source("a", "a1")

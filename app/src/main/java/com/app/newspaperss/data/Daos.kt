@@ -815,6 +815,21 @@ interface ArticleDao {
     @Query("UPDATE articles SET state = 'EXPIRED', ending = 'EXPIRED' WHERE sourceId = :sourceId AND originId = :originId AND state = 'NEW' AND starredAt IS NULL")
     suspend fun expireWaitingFromFeed(sourceId: Long, originId: String)
 
+    /**
+     * After [release]: what [editionId] gave back to a source or feed left out of the paper since
+     * it was made is expired, as leaving it out did to what was waiting then. Left waiting, no
+     * edition would take it, and its page would say "left out" over articles waiting. Starred
+     * ones stay. [moving] are phone feeds moved to tt-rss, paused but still in the paper.
+     */
+    @Query(
+        """UPDATE articles SET state = 'EXPIRED', ending = 'EXPIRED' WHERE state = 'NEW' AND starredAt IS NULL
+           AND id IN (SELECT articleId FROM edition_articles WHERE editionId = :editionId)
+           AND (sourceId IN (SELECT id FROM sources WHERE paused = 1 AND id NOT IN (:moving))
+                OR EXISTS (SELECT 1 FROM publications p WHERE p.sourceId = articles.sourceId
+                           AND p.`key` = COALESCE(articles.originId, '') AND p.leftOut = 1))""",
+    )
+    suspend fun expireReleasedFromLeftOut(editionId: Long, moving: Set<Long>)
+
     /** Expires a source's unpicked articles; starred ones are the reader's and stay. */
     @Query("UPDATE articles SET state = 'EXPIRED', ending = 'EXPIRED' WHERE sourceId = :sourceId AND state = 'NEW' AND starredAt IS NULL")
     suspend fun expireWaiting(sourceId: Long)
