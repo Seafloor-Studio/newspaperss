@@ -25,7 +25,6 @@ Grouped by part of the app. The tag says where each item came from: *device* (yo
 Three reviewers walked every screen from the screenshots and the code, for what a screen offers or says against what the app does (cycle U2). Each item says what's wrong, why it matters to a reader, and the fix. **Your call** marks one a cycle leaves alone until madCode has chosen.
 
 The app says something it doesn't do. Fix the words (no decision needed):
-- [ ] **DESIGN contradicts itself or the code** in four places (Sources "Nothing on it folds" against folding categories; "sending makes every article Sent" in §9 against "one already ✓ keeps Read" in §6, which the code follows; "the newest 14 keep theirs" against Keep 7/14/30; the Feeds page list omits three switches). *Fix:* make each say what the code does.
 
 Decided by madCode on 30 Dec (each is approved to build):
 - [x] **Decided 30 Dec, leave it: the article view's bar title is cut to a few letters at 200% text.** The full title is just below in large type.
@@ -604,6 +603,7 @@ A first step, if wanted: move `:core` to Kotlin Multiplatform, which also keeps 
 
 ## Done
 
+- [x] **DESIGN's four contradictions** *(U12)*: Sources folding, what sending marks, how many editions keep their downloads, and the tt-rss settings the Where your feeds live page lists.
 - [x] **An unsent edition let go expires what belongs to a source or feed left out since** *(U11)*, stars excepted: it no longer comes back to wait under a left-out source.
 - [x] **The "ready" notification's Send goes the way set when it's tapped** *(U10)*: shared or emailed, it opens through `SendEditionActivity`, which reads the settings then. And **a stuck phone voice points to Settings › Listening**, where the phone's voice is.
 - [x] **A failed save to the folder shows on the edition's card** *(U9)*: the edition keeps the reason (`folderError`, database version 22); the card and the edition's page show it in the error colour with **Save to folder again**, above Send.
