@@ -124,11 +124,6 @@ object EpisodeDetector {
     /** A timestamp as a list of them gives it: opening a line, or in brackets. A clock time in a sentence isn't one. */
     private val LISTED = Regex("^\\W{0,3}${TIMESTAMP.pattern}|[\\[(]${TIMESTAMP.pattern}[\\])]")
     private val TRANSCRIPT = Regex("\\btranscripts?\\b|\\btranscription\\b", RegexOption.IGNORE_CASE)
-    private val PLAYERS = listOf(
-        "anchor.fm", "podcasters.spotify.com", "creators.spotify.com", "embed.podcasts.apple.com", "art19.com",
-        "megaphone.fm", "simplecast.com", "buzzsprout.com", "transistor.fm", "libsyn.com", "omny.fm", "captivate.fm",
-        "podbean.com", "acast.com", "pinecast.com", "player.fm", "audioboom.com", "spreaker.com",
-    )
     /** Podcast hosts and the trackers in front of them, as they appear in an audio file's address. */
     private val HOSTS = listOf(
         "substack.com/feed/podcast", UPLOAD, "libsyn.com", "art19.com", "megaphone.fm", "simplecast", "podtrac.com", "buzzsprout.com",
@@ -170,7 +165,7 @@ object EpisodeDetector {
         val upload = body.selectFirst("[data-component-name=AudioPlaceholder]")?.attr("data-attrs")
             ?.let { Regex("\"mediaUploadId\":\"([^\"]+)\"").find(it)?.groupValues?.get(1) }?.let { "$UPLOAD$it" }
         val player = iframes.firstOrNull { src -> AUDIO_FILE.containsMatchIn(src) } ?: upload
-        val embed = iframes.firstOrNull { src -> PLAYERS.any { it in src } || ("spotify.com" in src && ("/episode/" in src || "/show/" in src)) }
+        val embed = iframes.firstOrNull { src -> PodcastPlayers.nameOf(src) != null || ("spotify.com" in src && ("/episode/" in src || "/show/" in src)) }
         val headings = body.select("h1, h2, h3, h4, h5, h6, strong, b, p").mapNotNull { shortText(it, 30) }
         val turns = turns(body)
         return Signals(

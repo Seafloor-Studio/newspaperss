@@ -2,6 +2,7 @@ package com.app.newspaperss.core.extract
 
 import java.util.Locale
 import com.app.newspaperss.core.ReadingTime
+import com.app.newspaperss.core.episodes.PodcastPlayers
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
@@ -1214,13 +1215,9 @@ object HtmlCleaner {
     // Where a player's line can go as a paragraph of its own.
     private val LINE_PARENTS = setOf("body", "div", "li", "blockquote", "figure", "td", "th", "dd", "section", "article", "main", "header")
     // Sites whose iframes are players, by host: (name, whether it's audio).
-    private val PLAYERS = mapOf(
+    private val PLAYERS = PodcastPlayers.NAMES.mapValues { (_, name) -> name to true } + mapOf(
         "open.spotify.com" to ("Spotify" to true), "soundcloud.com" to ("SoundCloud" to true),
-        "podcasts.apple.com" to ("Apple Podcasts" to true), "bandcamp.com" to ("Bandcamp" to true), "pca.st" to ("Pocket Casts" to true),
-        "omny.fm" to ("Omny" to true), "art19.com" to ("ART19" to true), "libsyn.com" to ("Libsyn" to true), "audioboom.com" to ("Audioboom" to true),
-        "captivate.fm" to ("Captivate" to true), "anchor.fm" to ("Spotify" to true), "podcasters.spotify.com" to ("Spotify" to true),
-        "simplecast.com" to ("Simplecast" to true), "acast.com" to ("Acast" to true), "transistor.fm" to ("Transistor" to true),
-        "buzzsprout.com" to ("Buzzsprout" to true), "megaphone.fm" to ("Megaphone" to true), "podbean.com" to ("Podbean" to true),
+        "bandcamp.com" to ("Bandcamp" to true), "pca.st" to ("Pocket Casts" to true),
         "dailymotion.com" to ("Dailymotion" to false), "player.twitch.tv" to ("Twitch" to false), "embed.ted.com" to ("TED" to false),
         "rumble.com" to ("Rumble" to false), "streamable.com" to ("Streamable" to false),
     )
