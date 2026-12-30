@@ -48,6 +48,8 @@ class EditionRepository(
     private val onTtrssArticleChanged: (articleId: Long) -> Unit = {},
     /** An edition's book was deleted (the edition, or only its file when old): Listen lets it go. */
     private val onFileGone: (editionId: Long) -> Unit = {},
+    /** Phone feeds moved to tt-rss: paused, but still in the paper (see [FeedMoves]). */
+    private val retiring: suspend () -> Set<Long> = { emptySet() },
 ) {
     fun observeAll(): Flow<List<EditionEntity>> = db.editions().observeAll()
 
@@ -362,10 +364,14 @@ class EditionRepository(
      * @return false if there was nothing to delete.
      */
     suspend fun delete(id: Long): Boolean {
+        val moving = retiring()
         val deleted = db.withTransaction {
             val edition = db.editions().byId(id)
                 ?.takeIf { it.status != EditionStatus.BUILDING && it.status != EditionStatus.DELETED } ?: return@withTransaction null
-            if (edition.status == EditionStatus.READY) db.articles().release(id)
+            if (edition.status == EditionStatus.READY) {
+                db.articles().release(id)
+                db.articles().expireReleasedFromLeftOut(id, moving)
+            }
             db.editions().deleteArticles(id)
             // A released one keeps its note, which keeps its title taken: it could be sent while
             // its file was here and the app might not record it (a share while a build runs).

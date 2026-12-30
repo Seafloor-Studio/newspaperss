@@ -267,11 +267,12 @@ class EditionBuilder(
         }
         if (writeError != null) return fail(editionId, UNEXPECTED)
 
+        val moving = retiring()
         val letGo = db.withTransaction {
             // Only now is there a newer edition to take a finished one's place. Before this one's
             // articles are marked as in it: a starred article of the finished one may be among
             // them, and would make that one look as if it still had something to send.
-            val letGo = db.editions().withStatus(EditionStatus.READY).map { it.id }.filter { release(it, keepFinished = false) }
+            val letGo = db.editions().withStatus(EditionStatus.READY).map { it.id }.filter { release(it, keepFinished = false, moving) }
             // The articles were read at the start, minutes ago: one removed since (its source, a
             // saved link, the tt-rss account) is in the book all the same, and listed as a removed
             // source's past articles are, by title, with no link to an article that's gone.
@@ -310,8 +311,9 @@ class EditionBuilder(
      * [fill]). A build that finds nothing new, or fails, leaves it alone.
      */
     private suspend fun releaseUnsent() {
+        val moving = retiring()
         for (listed in db.editions().withStatus(EditionStatus.READY)) {
-            if (db.withTransaction { release(listed.id, keepFinished = true) }) onReleased(listed.id)
+            if (db.withTransaction { release(listed.id, keepFinished = true, moving) }) onReleased(listed.id)
         }
     }
 
@@ -323,7 +325,7 @@ class EditionBuilder(
      *
      * @return false if it isn't ready any more (sent since it was listed), or is finished and to be kept.
      */
-    private suspend fun release(id: Long, keepFinished: Boolean): Boolean {
+    private suspend fun release(id: Long, keepFinished: Boolean, moving: Set<Long>): Boolean {
         val editions = db.editions()
         val edition = editions.byId(id)?.takeIf { it.status == EditionStatus.READY } ?: return false
         val marks = editions.readyMarks(id)
@@ -331,6 +333,7 @@ class EditionBuilder(
         // Before its articles go back. Rows whose article is gone can't go back either.
         val finish = finishOf(marks, goneCounts = false)
         db.articles().release(id)
+        db.articles().expireReleasedFromLeftOut(id, moving)
         editions.update(edition.copy(status = EditionStatus.FAILED, error = releaseNote(finish)))
         return true
     }

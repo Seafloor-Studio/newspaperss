@@ -157,7 +157,7 @@ class AppContainer(
     val notifier = Notifier(context)
     val kindleSends = KindleSends()
     // A sent edition's Ready notification comes down: its Send would offer an edition already sent.
-    val editions = EditionRepository(db, editionsDir, onDelivered = notifier::dismissFor, onTtrssChanged = markTtrssRead, onTtrssArticleChanged = markTtrssArticleRead, kindleSends = kindleSends,
+    val editions = EditionRepository(db, editionsDir, retiring = { feedMoves.retiringIds() }, onDelivered = notifier::dismissFor, onTtrssChanged = markTtrssRead, onTtrssArticleChanged = markTtrssArticleRead, kindleSends = kindleSends,
         // Only if Listen has started: it isn't made just to be told.
         onFileGone = { id ->
             if (listenMade.isInitialized()) appScope.launch { listen.forget(id) }
