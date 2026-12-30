@@ -678,6 +678,23 @@ class ListenAppTest {
         }
     }
 
+    /** Heard to the end, the player rests on the last page, not playing: nothing there is "paused". */
+    @Test
+    fun anEditionHeardToTheEndDoesntCallItsLastRecordingPaused() {
+        val id = edition("Short", knots.copy(bodyHtml = "<p>One line.</p>", images = emptyList()))
+        startAndWait(id)
+        val now = kotlinx.coroutines.flow.MutableStateFlow<ReadingSpeaker.Now?>(null)
+        compose.setContent(playing(id, reading = now))
+        while (!player.state.value.finished) {
+            compose.idleUntil { speaker.queue.isNotEmpty() || player.state.value.finished }
+            if (speaker.queue.isNotEmpty()) speaker.sayNext()
+        }
+        compose.idleUntil { compose.onAllNodesWithText("You've heard the whole edition.").fetchSemanticsNodes().isNotEmpty() }
+        now.value = ReadingSpeaker.Now(id, player.state.value.at.page, Reading("https://cdn.example/r.mp3", 130, own = false, bodyLine = 3, starts = listOf(0.0)), voiceInstead = false)
+        compose.waitForIdle()
+        assertEquals(0, shown("recorded reading", substring = true))
+    }
+
     /** Paused, the recording's note and its switch stay: the choice is as much use before Play is pressed again. */
     @Test
     fun pausedARecordingsNoteAndItsSwitchStay() {

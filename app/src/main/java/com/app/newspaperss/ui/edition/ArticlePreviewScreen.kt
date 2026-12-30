@@ -408,7 +408,8 @@ fun ArticlePreviewScreen(
                 val above: @Composable () -> Unit = {
                     listening?.let { state ->
                         // Paused too: the switch to the voice is as much use before pressing Play again.
-                        val now = recording?.takeIf { here && !state.between && it.editionId == state.editionId && it.page == state.at.page }
+                        // Not once the edition is heard: the player rests on its last page with nothing paused.
+                        val now = recording?.takeIf { here && !state.between && !state.finished && it.editionId == state.editionId && it.page == state.at.page }
                         ListenNotes(
                             state.missingLanguage,
                             voiceNote(why).takeIf { here && playing && (now == null || now.voiceInstead) },

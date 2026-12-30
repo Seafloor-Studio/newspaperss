@@ -263,7 +263,8 @@ class AppContainer(
         val state = listen.state.value
         val editionId = state.editionId ?: return
         readingSpeaker.setVoiceInstead(editionId, state.at.page, instead, state.at.line)
-        listen.seek(state.at)
+        // Paused, the choice waits for Play, which asks the speaker afresh: a seek would start it.
+        if (state.playing) listen.seek(state.at)
         // After the seek, and off this thread: the voice reads on at once, and asking for the page's
         // audio waits for the store, which the maker can hold for as long as a file takes to copy.
         if (instead) appScope.launch { runCatching { podcasts.voiceChosen(editionId, state.at.page) } }
