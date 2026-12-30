@@ -208,7 +208,7 @@ private fun DeliveryOption(selected: Boolean, title: String, detail: String, pro
 
 /**
  * Without notifications a timed edition is made but nobody hears about it: a shared or emailed
- * one's Send is in its notification, and a folder delivery that fails says so only there.
+ * one's Send is in its notification, and a folder delivery that fails is told there (its card says so too, once the app is opened).
  */
 @Composable
 internal fun NotificationsOffWarning(delivery: DeliveryMethod) {

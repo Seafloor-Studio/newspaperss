@@ -31,7 +31,6 @@ The app says something it doesn't do. Fix the words (no decision needed):
 - [ ] **DESIGN contradicts itself or the code** in four places (Sources "Nothing on it folds" against folding categories; "sending makes every article Sent" in §9 against "one already ✓ keeps Read" in §6, which the code follows; "the newest 14 keep theirs" against Keep 7/14/30; the Feeds page list omits three switches). *Fix:* make each say what the code does.
 
 Decided by madCode on 30 Dec (each is approved to build):
-- [ ] **Decided 30 Dec: a failed save to the folder shows on the edition's card.** Today it's only in a notification: dismiss it and the card says nothing and can't retry, so the book never reaches the e-reader and the app can't say why. *Fix:* the edition remembers its copy failed (a column, with a migration); the card and the edition's page show the reason in the error colour with **Save to folder again**, as a failed build shows Try again; the status stays "ready" until the save works. No retry by itself. Update DESIGN's "only reported there".
 - [x] **Decided 30 Dec, leave it: the article view's bar title is cut to a few letters at 200% text.** The full title is just below in large type.
 
 Debug builds only (the natural voice and recordings; no decision needed):
@@ -607,6 +606,7 @@ A first step, if wanted: move `:core` to Kotlin Multiplatform, which also keeps 
 
 ## Done
 
+- [x] **A failed save to the folder shows on the edition's card** *(U9)*: the edition keeps the reason (`folderError`, database version 22); the card and the edition's page show it in the error colour with **Save to folder again**, above Send.
 - [x] **October's one-shot upgrade code is removed** *(U8)*: `dropChargingConstraint` and the podcast log's single-file fold are gone. The key back-fill stays as `noteMissingKeys`/`unkeyed`, for a page too large to read when its key was due.
 - [x] **The blank band on Today is closed** *(U7)*: the build status above a sent edition's card takes no room while it has nothing to say; it was an empty line with its padding, there so TalkBack hears it change.
 - [x] **"Change what goes in your paper"** *(U6)*: the link on Not in your paper says what it does, and the page of a feed outside the paper's category says "Not in your paper · outside the category your paper comes from" with the same link and no settings.

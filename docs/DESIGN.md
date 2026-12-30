@@ -309,6 +309,13 @@ Folders use Android's folder picker. Google Drive and Dropbox don't offer
 whole folders to other apps that way, so cloud delivery goes through a
 share.
 
+**A save to your folder that fails** (the folder's access is gone, the
+cloud folder can't be reached) leaves the edition ready and says why in a
+notification, on the edition's card on Today and on its page, with **Save
+to folder again**. Nothing tries again by itself, and Send is still there
+to send it by hand. The reason goes once the edition is sent, and isn't
+shown once editions no longer go to a folder.
+
 **When is an edition delivered?** Saving it to your folder; choosing an app
 in the share sheet (Android reports the choice back, from the notification
 too); opening the mail app to email it to a Kindle; or **Read** on a Boox. **Mark as sent** covers any other route, and
@@ -1453,7 +1460,8 @@ whose Kindle and KOReader answers ask for more on the same page).
     doesn't ask. Choosing more brings nothing back: it holds from then on.
   - **Schedule:** on or off, the time and the days. With notifications off, a warning for every delivery:
     a shared or emailed edition's Send is in its notification, and a
-    folder save that fails is only reported there.
+    folder save that fails is told there (the edition's card says so too,
+    once the app is opened).
   - **Article text size** (its row names the size): how big articles are
     in the app's preview, on top of Android's font size. A sample line
     drawn at that size, then Small, Default, Large, Larger and Largest
