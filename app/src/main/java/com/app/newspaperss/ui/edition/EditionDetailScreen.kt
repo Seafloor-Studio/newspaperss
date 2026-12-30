@@ -417,7 +417,7 @@ private fun Header(
             // Let go as not sent and done since, its stored note is no longer the whole story.
             val note = if (EditionBuilder.finishedWhenReleased(edition) == null) EditionBuilder.DONE_SINCE_NOTE else edition.error.orEmpty()
             if (finish != null) Text(note, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            else Text(edition.error ?: "This edition couldn't be made.", color = failureColor(edition.error))
+            else Text(edition.error ?: "This edition couldn't be made.", color = failureColor(edition))
         }
         if (edition.articleCount > 0) {
             Text(articlesAndMinutes(edition.articleCount, edition.minutes), style = MaterialTheme.typography.bodyMedium)

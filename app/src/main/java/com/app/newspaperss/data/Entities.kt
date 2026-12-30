@@ -408,6 +408,18 @@ data class DeliveredUrlEntity(
 )
 data class TtrssStarEntity(val sourceId: Long, val articleId: Long)
 
+/** How an edition stood when a newer one was made and it was let go unsent. */
+enum class Released {
+    /** With articles to give back for the next edition. */
+    GAVE_BACK,
+
+    /** Finished on the phone, something in it read or heard: nothing went back. */
+    READ,
+
+    /** Finished on the phone with everything skipped. */
+    SKIPPED,
+}
+
 enum class EditionStatus {
     BUILDING, READY, DELIVERED, FAILED,
 
@@ -475,6 +487,12 @@ data class EditionEntity(
      * only while it's [EditionStatus.READY]: it's cleared when the edition is delivered.
      */
     val folderError: String? = null,
+    /**
+     * Let go unsent when a newer edition was made, and how it stood then; null for any other
+     * edition. Set with [EditionStatus.FAILED], whose [error] is then its note for the reader,
+     * and cleared if it's sent after all. Deleted, it keeps both, and means nothing.
+     */
+    val released: Released? = null,
 )
 
 @Entity(

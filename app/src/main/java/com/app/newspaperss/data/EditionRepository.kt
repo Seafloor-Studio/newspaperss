@@ -66,7 +66,7 @@ class EditionRepository(
      * how its own ready editions have finished, never with the answer for the list before or
      * after it. It reads articles, as [observeFinished] does, and speaks only on a change.
      */
-    fun observeAllWithFinished(): Flow<EditionsNow> = db.editions().observeAllWithMarks(EditionBuilder.NOT_SENT_NOTES).map { rows ->
+    fun observeAllWithFinished(): Flow<EditionsNow> = db.editions().observeAllWithMarks().map { rows ->
         val byEdition = rows.groupBy { it.edition }
         EditionsNow(
             editions = byEdition.keys.toList(),
@@ -288,7 +288,7 @@ class EditionRepository(
             // One instant for both: marking it as not sent finds the links it remembered by it.
             val now = clock.instant()
             db.sendOut(articleIds, now)
-            db.editions().update(edition.copy(status = EditionStatus.DELIVERED, deliveredAt = now, error = null, folderError = null))
+            db.editions().update(edition.copy(status = EditionStatus.DELIVERED, deliveredAt = now, error = null, folderError = null, released = null))
             edition.deliveredAt == null
         } ?: return
         if (firstTime) {

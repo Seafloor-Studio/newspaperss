@@ -664,8 +664,9 @@ returns to the state saved in `edition_articles.stateBefore`, ended as
 An edition's `status` is `BUILDING`, then `READY` or `FAILED` (with
 nothing new, the row is deleted instead); `READY`
 becomes `DELIVERED` (or `FAILED` when a newer build releases it, its
-note saying whether anything went back: `EditionBuilder.NOT_SENT`, or
-`READ_NOTE` / `SKIPPED_NOTE` for one that had finished on the phone; a
+`released` column saying how it stood: `GAVE_BACK`, or `READ` / `SKIPPED`
+for one that had finished on the phone, with the note for the reader in
+`error`; a
 build releases an unfinished one as it starts, and a finished one only in
 the transaction that makes its own edition `READY`), and
 `DELIVERED` goes back to `READY` when marked not sent. A deleted edition

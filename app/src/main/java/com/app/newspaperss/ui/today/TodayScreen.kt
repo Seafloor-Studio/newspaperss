@@ -475,7 +475,7 @@ private fun LatestEdition(
                 EditionStatus.FAILED -> if (finish == null) {
                     val error = edition.error ?: "This edition couldn't be made."
                     // Its own stop too, so it's read just before the button that answers it.
-                    if (error != saidAbove) Text(error, color = failureColor(edition.error), modifier = Modifier.padding(top = 8.dp).semantics(mergeDescendants = true) {})
+                    if (error != saidAbove) Text(error, color = failureColor(edition), modifier = Modifier.padding(top = 8.dp).semantics(mergeDescendants = true) {})
                     // Released as not sent, it offers what its page does while its book is here. Not
                     // greyed out while one is made: the card is then the edition being made.
                     if (EditionBuilder.released(edition)) {
@@ -588,8 +588,8 @@ internal fun summary(edition: EditionEntity, finish: EditionFinish? = null): Str
 
 /** Red for a failure; an edition that simply wasn't sent in time isn't one. */
 @Composable
-internal fun failureColor(error: String?) =
-    if (EditionBuilder.releasedNote(error)) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error
+internal fun failureColor(edition: EditionEntity) =
+    if (EditionBuilder.released(edition)) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.error
 
 private fun timeOf(epochMillis: Long, zone: java.time.ZoneId): String =
     java.time.Instant.ofEpochMilli(epochMillis).atZone(zone).toLocalTime()

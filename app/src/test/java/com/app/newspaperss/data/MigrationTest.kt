@@ -104,7 +104,7 @@ class MigrationTest {
 
         helper.runMigrationsAndValidate(DB, 3, true, AppDatabase.MIGRATION_2_3).close()
         val room = Room.databaseBuilder(ApplicationProvider.getApplicationContext(), AppDatabase::class.java, DB)
-            .addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3, AppDatabase.MIGRATION_3_4, AppDatabase.MIGRATION_4_5, AppDatabase.MIGRATION_5_6, AppDatabase.MIGRATION_6_7, AppDatabase.MIGRATION_7_8, AppDatabase.MIGRATION_8_9, AppDatabase.MIGRATION_9_10, AppDatabase.MIGRATION_10_11, AppDatabase.MIGRATION_11_12, AppDatabase.MIGRATION_12_13, AppDatabase.MIGRATION_13_14, AppDatabase.MIGRATION_14_15, AppDatabase.MIGRATION_15_16, AppDatabase.MIGRATION_16_17, AppDatabase.MIGRATION_17_18, AppDatabase.MIGRATION_18_19, AppDatabase.MIGRATION_19_20, AppDatabase.MIGRATION_20_21, AppDatabase.MIGRATION_21_22).allowMainThreadQueries().build()
+            .addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3, AppDatabase.MIGRATION_3_4, AppDatabase.MIGRATION_4_5, AppDatabase.MIGRATION_5_6, AppDatabase.MIGRATION_6_7, AppDatabase.MIGRATION_7_8, AppDatabase.MIGRATION_8_9, AppDatabase.MIGRATION_9_10, AppDatabase.MIGRATION_10_11, AppDatabase.MIGRATION_11_12, AppDatabase.MIGRATION_12_13, AppDatabase.MIGRATION_13_14, AppDatabase.MIGRATION_14_15, AppDatabase.MIGRATION_15_16, AppDatabase.MIGRATION_16_17, AppDatabase.MIGRATION_17_18, AppDatabase.MIGRATION_18_19, AppDatabase.MIGRATION_19_20, AppDatabase.MIGRATION_20_21, AppDatabase.MIGRATION_21_22, AppDatabase.MIGRATION_22_23).allowMainThreadQueries().build()
         try {
             runBlocking {
                 assertEquals(7000L, room.articles().byId(4)!!.starredAt?.toEpochMilli())
@@ -577,6 +577,36 @@ class MigrationTest {
             db.query("SELECT status, error, folderError FROM editions ORDER BY id").use { c ->
                 val rows = generateSequence { if (c.moveToNext()) listOf(c.getString(0), c.getString(1), c.getString(2)) else null }.toList()
                 assertEquals(listOf(listOf("READY", null, null), listOf("FAILED", "no network", null)), rows)
+            }
+        }
+    }
+
+    /**
+     * Version 23 says in a column what four sentences in `error` said: that an edition was let go
+     * unsent, and how it stood. Those from before get it from their sentence, in either wording
+     * of "not sent"; a build that failed, and anything else, has none.
+     */
+    @Test
+    fun version23ReadsHowAnEditionWasLetGoFromItsNote() {
+        val notes = listOf(
+            "This one wasn't marked as sent, so its articles went back for your next edition." to "GAVE_BACK",
+            "Not sent; its articles went back for the next edition." to "GAVE_BACK",
+            "Everything in this one was read or skipped, so nothing went back for your next edition." to "READ",
+            "Everything in this one was skipped, so nothing went back for your next edition." to "SKIPPED",
+            "Something went wrong making this edition. Your articles are safe and will be in the next one." to null,
+        )
+        helper.createDatabase(DB, 22).use { db ->
+            notes.forEachIndexed { i, (note, _) ->
+                db.execSQL("INSERT INTO editions (id, title, createdAt, status, articleCount, minutes, error) VALUES (?, 'E', 0, 'FAILED', 1, 3.0, ?)", arrayOf<Any>(i + 1, note))
+            }
+            db.execSQL("INSERT INTO editions (id, title, createdAt, status, articleCount, minutes, error) VALUES (10, 'Ready', 0, 'READY', 1, 3.0, NULL)")
+            // Deleted, it keeps its note: its title stays taken.
+            db.execSQL("INSERT INTO editions (id, title, createdAt, status, articleCount, minutes, error) VALUES (11, 'Gone', 0, 'DELETED', 0, 0.0, ?)", arrayOf<Any>(notes[0].first))
+        }
+        helper.runMigrationsAndValidate(DB, 23, true, AppDatabase.MIGRATION_22_23).use { db ->
+            db.query("SELECT id, released, error FROM editions ORDER BY id").use { c ->
+                val rows = generateSequence { if (c.moveToNext()) Triple(c.getInt(0), c.getString(1), c.getString(2)) else null }.toList()
+                assertEquals(notes.mapIndexed { i, (note, released) -> Triple(i + 1, released, note) } + Triple(10, null, null) + Triple(11, "GAVE_BACK", notes[0].first), rows)
             }
         }
     }

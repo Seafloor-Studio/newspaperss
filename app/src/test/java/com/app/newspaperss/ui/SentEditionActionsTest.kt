@@ -79,7 +79,7 @@ class SentEditionActionsTest {
         val state = if (status == EditionStatus.DELIVERED) ArticleState.DELIVERED else ArticleState.IN_EDITION
         val article = db.articles().insertIgnoring(ArticleEntity(sourceId = source, guid = "a", url = "https://example.com/a", title = "A story", state = state))
         editionsDir.resolve("e.epub").writeText("epub")
-        val id = db.editions().insert(EditionEntity(title = "Tuesday Morning Edition", status = status, fileName = "e.epub", articleCount = 1, minutes = 4.0, error = error))
+        val id = db.editions().insert(EditionEntity(title = "Tuesday Morning Edition", status = status, fileName = "e.epub", articleCount = 1, minutes = 4.0, error = error, released = com.app.newspaperss.data.releasedBy(error)))
         db.editions().insertArticles(listOf(EditionArticleEntity(editionId = id, articleId = article, position = 0, title = "A story", sourceTitle = "Example News", minutes = 4.0)))
         id
     }
@@ -256,7 +256,7 @@ class SentEditionActionsTest {
 
     @Test
     fun aReleasedEditionsCardWithoutItsBookSaysSo() {
-        edition(EditionStatus.FAILED, error = EditionBuilder.OLD_NOT_SENT)
+        edition(EditionStatus.FAILED, error = EditionBuilder.NOT_SENT)
         editionsDir.resolve("e.epub").delete()
         today(Device.KINDLE)
         compose.onNodeWithText("has been deleted", substring = true).assertExists()
