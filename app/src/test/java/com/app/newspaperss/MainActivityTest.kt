@@ -93,6 +93,26 @@ class MainActivityTest {
         compose.onAllNodes(hasText("Listening · Rail Talk")).fetchSemanticsNodes().let { assertEquals(0, it.size) }
     }
 
+    /** Chosen while paused, the voice or the recording waits for Play: the choice doesn't start the sound. */
+    @Test
+    fun choosingTheVoiceForAnArticleWhilePausedStaysPaused() {
+        launchWith(onboarded = true)
+        val id = listenedEdition()
+        app.container.listen.start(id)
+        compose.idleUntil { app.container.listen.state.value.playing }
+        app.container.listen.pause()
+        compose.idleUntil { !app.container.listen.state.value.playing }
+        val at = app.container.listen.state.value.at
+        app.container.useVoiceInstead(true)
+        compose.waitForIdle()
+        assertEquals(false, app.container.listen.state.value.playing)
+        assertEquals(at, app.container.listen.state.value.at)
+        app.container.listen.play()
+        compose.idleUntil { app.container.listen.state.value.playing }
+        app.container.useVoiceInstead(false)
+        compose.idleUntil { app.container.listen.state.value.playing }
+    }
+
     /** Play pressed anywhere binds Listen's service, not only the bar's: it may have gone while paused. */
     @Test
     fun playingFromThePlayerItselfBindsTheService() {

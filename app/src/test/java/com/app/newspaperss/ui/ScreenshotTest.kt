@@ -837,6 +837,10 @@ class ScreenshotTest {
     @Test
     fun listenPlayingRecording() = shootListening("11e-listen-recording", voice = null, recording = true)
 
+    /** Paused, the recording's note says so and keeps its switch to the voice. */
+    @Test
+    fun listenRecordingPaused() = shootListening("11e2-listen-recording-paused", voice = null, recording = true, paused = true)
+
     /** A transcript playing its episode in its place. */
     @Test
     fun listenPlayingEpisode() = shootListening("11f-listen-episode", voice = null, recording = true, episode = true)
@@ -891,7 +895,7 @@ class ScreenshotTest {
         }
     }
 
-    private fun shootListening(name: String, voice: PodcastVoice?, instead: PodcastSpeaker.Instead? = null, textSize: PreviewTextSize = PreviewTextSize.DEFAULT, recording: Boolean = false, episode: Boolean = false, scrolled: Boolean = false) {
+    private fun shootListening(name: String, voice: PodcastVoice?, instead: PodcastSpeaker.Instead? = null, textSize: PreviewTextSize = PreviewTextSize.DEFAULT, recording: Boolean = false, episode: Boolean = false, scrolled: Boolean = false, paused: Boolean = false) {
         val files = tmp.newFolder()
         val picture = Bitmap.createBitmap(600, 300, Bitmap.Config.ARGB_8888).apply {
             val canvas = Canvas(this)
@@ -926,6 +930,7 @@ class ScreenshotTest {
         player.start(id, ListenPosition(1, 6))
         compose.idleUntil { player.state.value.script != null }
         speaker.startNext()
+        if (paused) player.pause()
         val now = ReadingSpeaker.Now(id, 1, Reading("https://example.com/knots.mp3", if (episode) 5_220 else 540, own = episode, bodyLine = 3, starts = listOf(0.0), episode = episode), voiceInstead = false).takeIf { recording }
         val listen = Listening(player, StoredListenProgress(ApplicationProvider.getApplicationContext()), EditionRepository(db, tmp.newFolder(), clock), podcastVoice = MutableStateFlow(voice), instead = MutableStateFlow(instead), reading = MutableStateFlow(now)) {}
         shoot(name, ready = { player.state.value.at.line == 6 && compose.onAllNodes(hasText("Opening…")).fetchSemanticsNodes().isEmpty() }, act = {

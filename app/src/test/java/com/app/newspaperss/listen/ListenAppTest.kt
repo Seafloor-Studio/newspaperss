@@ -678,6 +678,41 @@ class ListenAppTest {
         }
     }
 
+    /** Heard to the end, the player rests on the last page, not playing: nothing there is "paused". */
+    @Test
+    fun anEditionHeardToTheEndDoesntCallItsLastRecordingPaused() {
+        val id = edition("Short", knots.copy(bodyHtml = "<p>One line.</p>", images = emptyList()))
+        startAndWait(id)
+        val now = kotlinx.coroutines.flow.MutableStateFlow<ReadingSpeaker.Now?>(null)
+        compose.setContent(playing(id, reading = now))
+        while (!player.state.value.finished) {
+            compose.idleUntil { speaker.queue.isNotEmpty() || player.state.value.finished }
+            if (speaker.queue.isNotEmpty()) speaker.sayNext()
+        }
+        compose.idleUntil { compose.onAllNodesWithText("You've heard the whole edition.").fetchSemanticsNodes().isNotEmpty() }
+        now.value = ReadingSpeaker.Now(id, player.state.value.at.page, Reading("https://cdn.example/r.mp3", 130, own = false, bodyLine = 3, starts = listOf(0.0)), voiceInstead = false)
+        compose.waitForIdle()
+        assertEquals(0, shown("recorded reading", substring = true))
+    }
+
+    /** Paused, the recording's note and its switch stay: the choice is as much use before Play is pressed again. */
+    @Test
+    fun pausedARecordingsNoteAndItsSwitchStay() {
+        val id = edition()
+        startAndWait(id)
+        val now = kotlinx.coroutines.flow.MutableStateFlow<ReadingSpeaker.Now?>(
+            ReadingSpeaker.Now(id, 0, Reading("https://cdn.example/r.mp3", 130, own = false, bodyLine = 3, starts = listOf(0.0)), voiceInstead = false),
+        )
+        val asked = mutableListOf<Boolean>()
+        compose.setContent(playing(id, reading = now, onVoiceInstead = { asked += it }))
+        compose.idleUntil { compose.onAllNodesWithText("Playing its recorded reading · 2 min.").fetchSemanticsNodes().isNotEmpty() }
+
+        player.pause()
+        compose.idleUntil { compose.onAllNodesWithText("Paused in its recorded reading · 2 min.").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Have the voice read it instead").performClick()
+        assertEquals(listOf(true), asked)
+    }
+
     @Test
     fun anArticlePlayingItsRecordingSaysSoAndOffersTheVoiceInstead() {
         val id = edition()
@@ -1332,22 +1367,6 @@ class ListenAppTest {
         compose.idleUntil { !player.state.value.playing }
         compose.waitForIdle()
         assertEquals(0, compose.onAllNodesWithContentDescription(name).fetchSemanticsNodes().size)
-    }
-
-    /** A recording's note is for while it plays: paused, it goes. */
-    @Test
-    fun aRecordingsNoteGoesWhenPaused() {
-        val id = edition()
-        startAndWait(id)
-        val now = kotlinx.coroutines.flow.MutableStateFlow<ReadingSpeaker.Now?>(
-            ReadingSpeaker.Now(id, 0, Reading("https://cdn.example/r.mp3", 130, own = false, bodyLine = 3, starts = listOf(0.0)), voiceInstead = false),
-        )
-        compose.setContent(playing(id, reading = now))
-        compose.idleUntil { shown("Playing its recorded reading · 2 min.") > 0 }
-        player.pause()
-        compose.idleUntil { !player.state.value.playing }
-        compose.waitForIdle()
-        assertEquals(0, shown("recorded reading", substring = true))
     }
 
     /**
