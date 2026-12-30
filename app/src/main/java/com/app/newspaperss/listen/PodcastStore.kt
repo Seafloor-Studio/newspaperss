@@ -112,6 +112,16 @@ class PodcastStore(val dir: File) {
     /** The space [editionId]'s podcast's audio takes, in bytes: none until a piece is kept. */
     fun bytes(editionId: Long): Long = audioBytes(folder(editionId))
 
+    /**
+     * The space deleting [editionId]'s podcast gives back, in bytes: not the audio another edition
+     * links to as well, which stays on the phone until that one goes too.
+     */
+    fun frees(editionId: Long): Long {
+        val elsewhere = mutableSetOf<Any>()
+        editions().filter { it != editionId }.forEach { audioBytes(folder(it), elsewhere) }
+        return audioBytes(folder(editionId), elsewhere)
+    }
+
     /** The space every podcast's audio takes, in bytes: audio one edition reused from another counted once. */
     fun bytes(): Long = audioBytes(dir, mutableSetOf())
 

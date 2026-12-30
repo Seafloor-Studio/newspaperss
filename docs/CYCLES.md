@@ -3,6 +3,11 @@
 For the next cycle: what each one should do differently. What was built is in
 [DEVLOG.md](DEVLOG.md). Newest first; the last ten or so.
 
+### Cycle U14 (30 Dec) — build: what deleting an edition's audio frees
+
+See [DEVLOG.md](DEVLOG.md).
+- **`PodcastStore.reuse` needs the source page `complete`d** as well as kept: a test that shares audio between two editions calls `keep`, `complete`, then `reuse`.
+
 ### Cycle U13 (30 Dec) — build: one list of podcast-player sites
 
 See [DEVLOG.md](DEVLOG.md). `:core` only, so its tests take a minute, not twelve.

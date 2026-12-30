@@ -45,7 +45,6 @@ Worth doing first: a reader could meet these.
 - [ ] **A phone feed left out, then moved to tt-rss, counts as in the paper** (U11's review). `FeedMoves.retiring` keeps whether it was left out, but the builder's `sourcesLeftOut` and the release expiry treat every moved feed as in the paper, so what it still holds goes in the next edition. Use only the ones not left out before the move.
 - [ ] **A sent tt-rss article that tt-rss never heard was read has nobody to report it.** `unreportedRead` leaves `SENT` articles to their edition's worker, which is gone if the edition is deleted in its first two minutes, if the worker gives up after four tries, or if the mark was tapped on a source's page (`SourceRepository.toggleDone` doesn't tell tt-rss as `EditionRepository.toggle` does). Only the next sync's newest five per feed catch it. Fix: `unreportedRead` also takes `SENT` articles with no delivered edition still waiting to report.
 - [ ] **A clip being made when the process ends is never made** (debug builds): its marker is only removed in a `finally`, where a line's marker is judged by how the process ended and needs two crashes. One memory kill leaves that heading in the phone's voice. Give clips the lines' rule.
-- [ ] **"It frees N MB" counts audio another edition still links to** (`PodcastStore.bytes(editionId)`); the all-editions total already counts each file once.
 - [x] **A site brought back from its own page is fetched at once** (cycle U2, with Leave out).
 - [ ] **"What the next build takes" is spelled in five places** (the starred count no longer leaves out a moved or left-out feed's stars, cycle U2). Was: **Today's "N starred articles are waiting" leaves out stars in a moved feed** the build will take (`observeStarredWaiting` needs `paused = 0`; the builder also takes the retiring feeds). "What the next build takes" is spelled in five places; one SQL fragment.
 - [ ] **A saved link's title can keep a "| Author" ending an edition would cut:** `PageTitle.of` parses the page a second time and passes no author or publisher name to the cleaner. One function returning title and words from one `extract`.
@@ -602,6 +601,7 @@ A first step, if wanted: move `:core` to Kotlin Multiplatform, which also keeps 
 
 ## Done
 
+- [x] **"It frees N MB" for one edition's audio counts only what deleting it gives back** *(U14)*: audio another edition links to isn't promised, and when it's all shared the dialog says it frees no space.
 - [x] **One list of podcast-player sites** *(U13)*: a Spreaker, Pinecast, Player FM or Spotify for Creators player leaves its "Listen on" link in the article, where it was dropped with nothing.
 - [x] **DESIGN's four contradictions** *(U12)*: Sources folding, what sending marks, how many editions keep their downloads, and the tt-rss settings the Where your feeds live page lists.
 - [x] **An unsent edition let go expires what belongs to a source or feed left out since** *(U11)*, stars excepted: it no longer comes back to wait under a left-out source.

@@ -102,13 +102,21 @@ fun PodcastLine(podcasts: Podcasts, editionId: Long, minutes: List<Double>, modi
                 }
                 else -> TextButton(onClick = { scope.launch(Dispatchers.IO) { podcasts.stop(editionId) } }) { Text("Stop making") }
             }
-            if (p.bytes > 0) TextButton(onClick = { deleting = true }) { Text("Delete audio · ${megabytes(p.bytes)}") }
+            if (p.bytes > 0) TextButton(onClick = { deleting = true }) { Text(if (p.frees >= SHOWN_FROM) "Delete audio · ${megabytes(p.frees)}" else "Delete audio") }
         }
         if (deleting) {
             AlertDialog(
                 onDismissRequest = { deleting = false },
                 title = { Text("Delete this edition's audio?") },
-                text = { Text("It frees ${megabytes(p.bytes)}. The edition plays in your phone's voice, and you can make the audio again.") },
+                text = {
+                    val frees = when {
+                        p.frees >= SHOWN_FROM -> "It frees ${megabytes(p.frees)}."
+                        // What's left is an announcement or two made for this edition alone.
+                        p.frees > 0 -> "It frees under 1 MB: another edition uses most of the same audio."
+                        else -> "It frees no space: another edition uses the same audio."
+                    }
+                    Text("$frees The edition plays in your phone's voice, and you can make the audio again.")
+                },
                 confirmButton = {
                     TextButton(onClick = {
                         deleting = false
@@ -120,6 +128,9 @@ fun PodcastLine(podcasts: Podcasts, editionId: Long, minutes: List<Double>, modi
         }
     }
 }
+
+/** Below this, [megabytes] would round a few seconds of audio up to "1 MB". */
+private const val SHOWN_FROM = 1_000_000L
 
 /** Whole megabytes, at least 1: a podcast is a few MB, and "0 MB" would say there's nothing to free. */
 internal fun megabytes(bytes: Long): String = "${(bytes / 1_000_000).coerceAtLeast(1)} MB"

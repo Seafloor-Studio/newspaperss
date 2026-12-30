@@ -1197,6 +1197,11 @@ class PodcastMakerTest {
         // Linked, not copied: the total is what it was, though each edition holds it all.
         assertEquals(space, store.bytes())
         assertEquals(store.bytes(wednesday), store.bytes(again))
+        // So deleting one of the two gives nothing back, and the last one gives it all.
+        assertEquals(0L, store.frees(wednesday))
+        assertEquals(0L, store.frees(again))
+        store.delete(wednesday)
+        assertEquals(space, store.frees(again))
     }
 
     /**
