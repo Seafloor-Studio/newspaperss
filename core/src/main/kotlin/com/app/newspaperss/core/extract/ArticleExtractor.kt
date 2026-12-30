@@ -1,5 +1,6 @@
 package com.app.newspaperss.core.extract
 
+import com.app.newspaperss.core.net.absoluteUrl
 import com.app.newspaperss.core.feed.LinkPosts
 import com.app.newspaperss.core.net.ErrorAnswers
 import com.app.newspaperss.core.net.TooLargeException
@@ -303,7 +304,7 @@ class ArticleExtractor(private val http: HttpClient) {
     }
 
     private fun failed(input: ExtractInput, reason: String, blocked: Boolean = false, failure: PageFailure? = null): ExtractedArticle {
-        val link = HtmlCleaner.absoluteUrl(input.url, "")
+        val link = absoluteUrl(input.url, "")
         val html = if (link != null) {
             "<p>Couldn't fetch this article ($reason). <a href=\"${Entities.escape(link)}\">Read it on the web</a>.</p>"
         } else {

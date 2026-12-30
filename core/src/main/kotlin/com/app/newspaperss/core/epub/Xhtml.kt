@@ -1,5 +1,7 @@
 package com.app.newspaperss.core.epub
 
+import com.app.newspaperss.core.net.LINK_SCHEMES
+import com.app.newspaperss.core.net.absoluteUrl
 import com.app.newspaperss.core.extract.HtmlCleaner
 import com.app.newspaperss.core.extract.LanguageDetector
 import java.net.IDN
@@ -49,9 +51,9 @@ private fun isXmlChar(cp: Int): Boolean =
  * [url] as an href an EPUB can carry, or null: absolute, http(s) or mailto, and a valid URI.
  * Send to Kindle and EPUB validators reject hrefs that aren't (spaces, a second `#`), and a
  * relative link would point at a file the book doesn't have. The same rules as links in an
- * article's text ([HtmlCleaner.absoluteUrl]).
+ * article's text ([absoluteUrl]).
  */
-internal fun externalHref(url: String): String? = HtmlCleaner.absoluteUrl(url, "", HtmlCleaner.LINK_SCHEMES)
+internal fun externalHref(url: String): String? = absoluteUrl(url, "", LINK_SCHEMES)
 
 /** The site's name in [href] for the reader: without "www.", an international name in its own letters. */
 internal fun siteName(href: String): String? {

@@ -1,5 +1,7 @@
 package com.app.newspaperss.core.extract
 
+import com.app.newspaperss.core.net.LINK_SCHEMES
+import com.app.newspaperss.core.net.absoluteUrl
 import com.app.newspaperss.core.net.HttpResponse
 import org.jsoup.Jsoup
 
@@ -60,7 +62,7 @@ object BlockedAnswer {
      * An article's address as the book links to it ("Read the original at …"), which is what Send
      * for a look has: an international name in punycode, a path percent-encoded.
      */
-    fun key(url: String): String = HtmlCleaner.absoluteUrl(url, "", HtmlCleaner.LINK_SCHEMES) ?: url
+    fun key(url: String): String = absoluteUrl(url, "", LINK_SCHEMES) ?: url
 
     private fun redacted(text: String) = text.replace(IPV4, "[address]")
         .replace(HEX_RUN) { run -> if (run.value.count { it == ':' } >= 2 && run.value.any { it != ':' }) "[address]" else run.value }

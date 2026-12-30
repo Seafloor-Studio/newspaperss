@@ -1,5 +1,6 @@
 package com.app.newspaperss.core.extract
 
+import com.app.newspaperss.core.net.absoluteUrl
 import org.jsoup.Jsoup
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -748,9 +749,9 @@ class HtmlCleanerTest {
 
     @Test
     fun aHostWithAnUnderscoreIsASiteButAnAuthorityWithNoHostIsnt() {
-        assertEquals("https://my_site.example/x", HtmlCleaner.absoluteUrl("https://my_site.example/x", ""))
-        assertEquals(null, HtmlCleaner.absoluteUrl("http://user@/x", ""))
-        assertEquals("https://xn--bcher-kva.example/x", HtmlCleaner.absoluteUrl("https://bücher.example/x", ""))
+        assertEquals("https://my_site.example/x", absoluteUrl("https://my_site.example/x", ""))
+        assertEquals(null, absoluteUrl("http://user@/x", ""))
+        assertEquals("https://xn--bcher-kva.example/x", absoluteUrl("https://bücher.example/x", ""))
     }
 
     @Test

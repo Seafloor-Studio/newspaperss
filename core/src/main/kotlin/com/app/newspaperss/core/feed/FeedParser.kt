@@ -1,5 +1,7 @@
 package com.app.newspaperss.core.feed
 
+import com.app.newspaperss.core.net.LINK_SCHEMES
+import com.app.newspaperss.core.net.absoluteUrl
 import com.app.newspaperss.core.epub.esc
 import com.app.newspaperss.core.extract.HtmlCleaner
 import kotlinx.serialization.json.Json
@@ -465,5 +467,5 @@ internal fun resolveUrl(base: String, url: String): String = try {
     val from = if (baseUri.rawPath.isNullOrEmpty() && !baseUri.isOpaque) baseUri.resolve("/") else baseUri
     from.resolve(url.trim().replace(" ", "%20")).toString()
 } catch (_: Exception) {
-    HtmlCleaner.absoluteUrl(url, base, HtmlCleaner.LINK_SCHEMES) ?: url.trim()
+    absoluteUrl(url, base, LINK_SCHEMES) ?: url.trim()
 }

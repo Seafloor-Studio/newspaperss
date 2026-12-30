@@ -1,5 +1,7 @@
 package com.app.newspaperss.core.extract
 
+import com.app.newspaperss.core.net.LINK_SCHEMES
+import com.app.newspaperss.core.net.absoluteUrl
 import java.util.Locale
 import com.app.newspaperss.core.ReadingTime
 import com.app.newspaperss.core.episodes.PodcastPlayers
@@ -18,9 +20,7 @@ import org.jsoup.nodes.TextNode
 import org.jsoup.select.NodeFilter
 import org.jsoup.select.NodeTraversor
 import org.jsoup.select.NodeVisitor
-import java.net.IDN
 import java.net.URI
-import java.net.URISyntaxException
 import java.net.URLEncoder
 import java.util.Collections
 import java.util.IdentityHashMap
@@ -57,6 +57,10 @@ object HtmlCleaner {
         if (html.isBlank()) return CleanResult("", 0, emptyList())
         val source = if (HTML_TAG.containsMatchIn(html)) html else textToHtml(html)
 
+        // The order matters. What goes by a site's markup (hidden things, players, footnotes,
+        // Substack's embeds, junk and boilerplate by class) runs before stripTagsAndAttributes
+        // takes the classes and attributes away; links, the title and "read more" are settled on
+        // what's left; emptiness and captions are judged last, once nothing more will be removed.
         val doc = Jsoup.parse(source, baseUrl)
         val body = doc.body()
         removeComments(body)
@@ -136,82 +140,6 @@ object HtmlCleaner {
         // Past 2x the image is far bigger than any e-reader needs.
         return (candidates.filter { it.value <= 2 }.maxByOrNull { it.value } ?: candidates.first()).url
     }
-
-    /**
-     * Makes [url] absolute against [baseUrl] and percent-encodes characters
-     * URLs can't contain (spaces, braces, a second '#'), which EPUB checkers
-     * and Send to Kindle reject. Returns null for anything that isn't an
-     * absolute URL with one of [schemes], including mangled markup.
-     */
-    internal fun absoluteUrl(url: String, baseUrl: String, schemes: Set<String> = WEB_SCHEMES): String? {
-        val reference = encodeUrl(url) ?: return null
-        return try {
-            val base = encodeUrl(baseUrl)?.let { URI(it) }?.takeIf { it.isAbsolute }
-            val resolved = when {
-                base == null -> URI(reference)
-                // URI.resolve against "https://host" (no path) would glue the reference onto the host name.
-                base.rawPath.isNullOrEmpty() && !base.isOpaque -> base.resolve("/").resolve(reference)
-                else -> base.resolve(reference)
-            }
-            val scheme = resolved.scheme?.lowercase() ?: return null
-            if (scheme !in schemes) return null
-            // A host with an underscore parses as an authority without a host, and is still a site.
-            if (scheme != "mailto" && resolved.host.isNullOrEmpty() && resolved.rawAuthority?.matches(HOST_NAME) != true) return null
-            resolved.toString()
-        } catch (_: URISyntaxException) {
-            null
-        } catch (_: IllegalArgumentException) {
-            null
-        }
-    }
-
-    private fun encodeUrl(raw: String): String? {
-        val url = asciiHost(raw.trim())
-        if (url.isEmpty() || MANGLED_URL.containsMatchIn(url)) return null
-        val hash = url.indexOf('#')
-        if (hash < 0) return percentEncode(url)
-        return percentEncode(url.substring(0, hash)) + "#" + percentEncode(url.substring(hash + 1).replace("#", "%23"))
-    }
-
-    private fun percentEncode(s: String): String {
-        val out = StringBuilder()
-        var i = 0
-        while (i < s.length) {
-            val c = s[i]
-            when {
-                c == '%' && isHex(s.getOrNull(i + 1)) && isHex(s.getOrNull(i + 2)) -> out.append(c)
-                c.code < 128 && c in URL_SAFE -> out.append(c)
-                else -> {
-                    val end = if (Character.isHighSurrogate(c) && i + 1 < s.length) i + 2 else i + 1
-                    for (b in s.substring(i, end).toByteArray(Charsets.UTF_8)) {
-                        out.append('%').append("%02X".format(Locale.ROOT, b.toInt() and 0xFF))
-                    }
-                    i = end
-                    continue
-                }
-            }
-            i++
-        }
-        return out.toString()
-    }
-
-    /**
-     * [url] with an international host name (bücher.de) in its ASCII form (xn--bcher-kva.de):
-     * percent-encoded, as the rest of the URL is, the host would no longer be one.
-     */
-    private fun asciiHost(url: String): String {
-        val m = HOST.find(url) ?: return url
-        val host = m.groupValues[2]
-        if (host.all { it.code < 128 }) return url
-        val ascii = try {
-            IDN.toASCII(host, IDN.ALLOW_UNASSIGNED)
-        } catch (_: IllegalArgumentException) {
-            return url
-        }
-        return url.replaceRange(m.groups[2]!!.range, ascii)
-    }
-
-    private fun isHex(c: Char?) = c != null && (c in '0'..'9' || c in 'a'..'f' || c in 'A'..'F')
 
     private fun removeComments(root: Element) {
         val comments = mutableListOf<Node>()
@@ -976,7 +904,12 @@ object HtmlCleaner {
         return parts.size == 2 && normalizedText(parts[1]) == h && ' ' in h
     }
 
-    /** The article title is the chapter's only h1, so content headings shift down to start at h2. */
+    /**
+     * The article title is the chapter's only h1, so content headings shift down to start at h2.
+     * The book levels them again, one step at a time ([com.app.newspaperss.core.epub.ArticleBody]);
+     * this keeps the cleaned text itself, which the corpus checks read for a post's sections,
+     * free of a second h1.
+     */
     private fun normalizeHeadings(body: Element) {
         val headings = body.select("h1, h2, h3, h4, h5, h6")
         val top = headings.minOfOrNull { it.tagName()[1].digitToInt() } ?: return
@@ -1239,13 +1172,4 @@ object HtmlCleaner {
     // inside URLs, and tt-rss joins the candidates it passes on with bare commas.
     private val SRCSET_SEPARATOR = Regex(",\\s+|(?<=\\s\\d{1,6}[wx]),|(?<=\\s\\d{1,3}\\.\\d{1,3}x),")
     private val DESCRIPTOR = Regex("([\\d.]+)([wx])")
-    private val MANGLED_URL = Regex("[\"\\\\<>]")
-    private val URL_SAFE = ("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789" + "-._~:/?@!$&'()*+,;=").toSet()
-    private val WEB_SCHEMES = setOf("http", "https")
-    internal val LINK_SCHEMES = setOf("http", "https", "mailto")
-    // A host name java.net.URI won't call one (an underscore in it), but nothing else: not an
-    // encoded international name it couldn't convert, nor a user with no host.
-    private val HOST_NAME = Regex("[A-Za-z0-9._-]+(:\\d+)?")
-    // scheme://[user@]host
-    private val HOST = Regex("""^([A-Za-z][A-Za-z0-9+.-]*://(?:[^/?#@]*@)?)([^/?#:\[\]]+)""")
 }

@@ -3,6 +3,13 @@
 For the next cycle: what each one should do differently. What was built is in
 [DEVLOG.md](DEVLOG.md). Newest first; the last ten or so.
 
+### Cycle U38 (30 Dec) — build: URL helpers to `net/Urls.kt`
+
+See [DEVLOG.md](DEVLOG.md).
+
+- **Try the audit's deletion, then believe the tests.** Dropping `normalizeHeadings` looked free; three core tests said the cleaned text has readers of its own. A red test is a claim to check: here it was right.
+- **A scripted move needs its regex checked on the real lines.** The first run of the move died on an assert (good) because the pattern for a constant's leading comment was wrong; nothing was written.
+
 ### Cycle U37 (30 Dec) — build: one label for the reader's text choice
 
 See [DEVLOG.md](DEVLOG.md). The audit's small list is finished; five structure items remain, each a cycle of its own with a review.
