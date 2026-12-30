@@ -1544,6 +1544,19 @@ class ScreenshotTest {
         shoot("08r-sources-server-feed-quiet", ready = { vm.screen.value?.server != null && vm.folded.value != null }) { SourcesScreen(vm) }
     }
 
+    /** A feed outside the category the paper comes from, opened from an old edition's article. */
+    @Test
+    fun ttrssFeedPageOutsideTheCategory() {
+        val vm = feedPage("5")
+        runBlocking {
+            val account = db.sources().ofKind(com.app.newspaperss.data.SourceKind.TTRSS).single().id
+            db.sources().savePublication(db.sources().publication(account, "5")!!.copy(listed = false, outsideCategory = true))
+            db.sources().setTtrssCategory(account, 99, "News")
+            db.sources().setFeedsListed(account, clock.instant())
+        }
+        shoot("08s-ttrss-feed-outside-category", ready = { vm.detail.value?.text?.outsideCategory == true }) { SourceDetailScreen(vm, onBack = {}) }
+    }
+
     @Test
     fun ttrssFeedPageLeftOut() {
         val vm = feedPage("7")

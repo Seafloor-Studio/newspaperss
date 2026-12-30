@@ -1229,8 +1229,12 @@ whose Kindle and KOReader answers ask for more on the same page).
       reading list stay on the phone in both setups, and are never moved.
     - **Not in your paper**, a heading, when either of these is there:
       **Outside News** ("43 feeds") when the paper takes from one category,
-      whose page lists the other categories with their feeds and points to
-      Articles from in Settings; and **Left out** ("2 feeds", or "3
+      whose page lists the other categories with their feeds, with
+      **Change what goes in your paper** (the setting, in Settings › Where
+      your feeds live). A row there doesn't open: such a feed has nothing
+      to set. Its page, reached from an old edition's article, says "Not in
+      your paper · outside the category your paper comes from" with the
+      same link, and no settings; and **Left out** ("2 feeds", or "3
       sources" with a curated list among them), in the phone setup too.
       Its page lists everything left out, the phone's feeds and curated
       lists and then the account's feeds (under **On this phone** and **In

@@ -119,7 +119,7 @@ fun NotInPaperScreen(viewModel: SourceDetailViewModel, onBack: () -> Unit, onOpe
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp),
                 )
-                TextButton(onClick = onOpenAccount, modifier = Modifier.padding(horizontal = 4.dp)) { Text("Change Articles from in Settings") }
+                TextButton(onClick = onOpenAccount, modifier = Modifier.padding(horizontal = 4.dp)) { Text(CHANGE_WHAT_GOES_IN) }
                 HorizontalDivider()
             }
             items(outside, key = { it.name?.let { n -> "category/$n" } ?: "uncategorized" }) { category ->

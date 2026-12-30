@@ -420,7 +420,10 @@ private fun App(
                 val vm = viewModel {
                     sourceDetail(container, id, key) { SyncWorker.syncNow(context) }
                 }
-                SourceDetailScreen(vm, onBack = { nav.navigateUp() }, onGone = { nav.popBackStack(FEED, inclusive = true) })
+                SourceDetailScreen(
+                    vm, onBack = { nav.navigateUp() }, onGone = { nav.popBackStack(FEED, inclusive = true) },
+                    onChangeWhatGoesIn = { nav.navigate(FEEDS_FROM) { launchSingleTop = true } },
+                )
             }
             composable(LEFT_OUT) {
                 val context = LocalContext.current.applicationContext

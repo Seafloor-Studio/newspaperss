@@ -294,9 +294,11 @@ class SourcePageHeaderTest {
         account
     }
 
+    private var changing = 0
+
     private fun showFeed(account: Long, until: String) {
         val vm = viewModels.add(SourceDetailViewModel(repo, account, flowOf(1), key = "5"))
-        compose.setContent { atClock { SourceDetailScreen(vm, onBack = {}) } }
+        compose.setContent { atClock { SourceDetailScreen(vm, onBack = {}, onChangeWhatGoesIn = { changing++ }) } }
         compose.idleUntil { visible(until) }
     }
 
@@ -332,6 +334,47 @@ class SourcePageHeaderTest {
         }
         showFeed(account, until = "Left out of your paper")
         assertFalse(visible("Your tt-rss is left out"))
+    }
+
+    /**
+     * A feed outside the category the paper comes from, reached from an old edition's article: its
+     * page says why it isn't in the paper and where to change that, and offers nothing that
+     * wouldn't reach the paper.
+     */
+    @Test
+    fun aFeedOutsideThePapersCategorySaysSoAndOffersOnlyTheWayBack() {
+        val account = ttrssFeed {
+            db.sources().savePublication(db.sources().publication(it, "5")!!.copy(listed = false, outsideCategory = true))
+            db.sources().setTtrssCategory(it, 3, "News")
+            db.sources().setFeedsListed(it, clock.instant())
+        }
+        showFeed(account, until = "Not in your paper · outside the category your paper comes from")
+        fun settingsRow() = compose.onAllNodes(hasContentDescription("settings: ", substring = true)).fetchSemanticsNodes().size
+        assertEquals("no settings row: nothing set here reaches the paper", 0, settingsRow())
+        assertFalse(visible("Leave out"))
+        compose.onNodeWithText("Change what goes in your paper").performClick()
+        assertEquals(1, changing)
+
+        // The category changed and the feeds not listed again yet: the feed's flag is from the old
+        // category, so the page doesn't go by it, however long the next check takes.
+        runBlocking { db.sources().setTtrssCategory(account, null, null) }
+        compose.idleUntil { !visible("Not in your paper") }
+        compose.idleUntil { settingsRow() == 1 }
+    }
+
+    /** Left out and outside the category: Bring back alone won't put it in the paper, so the note says what will. */
+    @Test
+    fun aLeftOutFeedOutsideTheCategorySaysWhatElseItNeeds() {
+        val account = ttrssFeed {
+            db.sources().savePublication(db.sources().publication(it, "5")!!.copy(listed = false, outsideCategory = true, leftOut = true))
+            db.sources().setTtrssCategory(it, 3, "News")
+            db.sources().setFeedsListed(it, clock.instant())
+        }
+        showFeed(account, until = "bring it back, then change what goes in your paper")
+        assertTrue(visible("Bring back"))
+
+        runBlocking { db.sources().setTtrssCategory(account, null, null) }
+        compose.idleUntil { visible("It stays in your tt-rss and isn't fetched.") }
     }
 
     /** The legend sits under the last row and says why an article ends up "Not picked", which depends on the kind of source. */

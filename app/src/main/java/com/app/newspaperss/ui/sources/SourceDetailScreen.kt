@@ -102,8 +102,9 @@ import kotlinx.coroutines.launch
 /**
  * @param onGone leaves the screen once the source is removed, from here or elsewhere. It runs
  *   after the removal finishes, when the reader may already have left, so it mustn't just go up.
+ * @param onChangeWhatGoesIn opens the setting that says which tt-rss feeds the paper takes from.
  */
-fun SourceDetailScreen(viewModel: SourceDetailViewModel, onBack: () -> Unit, onGone: () -> Unit = onBack) {
+fun SourceDetailScreen(viewModel: SourceDetailViewModel, onBack: () -> Unit, onGone: () -> Unit = onBack, onChangeWhatGoesIn: () -> Unit = {}) {
     val detail by viewModel.detail.collectAsStateWithLifecycle()
     val source = detail?.source
     val locale = LocalConfiguration.current.locales[0]
@@ -158,6 +159,9 @@ fun SourceDetailScreen(viewModel: SourceDetailViewModel, onBack: () -> Unit, onG
     val articles = detail?.articles.orEmpty()
     val publication = detail?.text
     val offered = offeredSettings(viewModel, source, publication, detail?.paidOnly, articles)
+    val outside = viewModel.isFeed && outsideThePaper(publication, source)
+    // A sheet or dialog open when a check finds the feed outside the category closes: its row is gone too.
+    LaunchedEffect(outside) { if (outside) { settingsOpen = false; choosingMode = false; leavingOut = false } }
     val knownTitle = publication?.title ?: articles.firstNotNullOfOrNull { it.originTitle }
     val feedTitle = knownTitle ?: "A feed"
     val scope = rememberCoroutineScope()
@@ -233,12 +237,14 @@ fun SourceDetailScreen(viewModel: SourceDetailViewModel, onBack: () -> Unit, onG
                         when (action) {
                             HeaderAction.BringBackSource -> viewModel.bringBackSource()
                             HeaderAction.BringBack -> viewModel.setInPaper(knownTitle, true)
+                            HeaderAction.ChangeWhatGoesIn -> onChangeWhatGoesIn()
                             // A link: it opens itself.
                             is HeaderAction.TtrssSettings -> {}
                         }
                     }
-                    // Left out, its sheet would hold only Bring back, which is the button above.
-                    if (!(if (viewModel.isFeed) publication?.leftOut == true else source.paused)) {
+                    // Left out, its sheet would hold only Bring back, which is the button above. Outside the
+                    // paper's category, nothing set here would reach the paper.
+                    if (!(if (viewModel.isFeed) publication?.leftOut == true || outside else source.paused)) {
                         SettingsRow(settingsSummary(offered, publication, detail?.defaultMax ?: 1, nounFor(source, viewModel.isFeed)), onClick = { settingsOpen = true })
                     }
                     // One visible rule: above it the source, below it its articles.
