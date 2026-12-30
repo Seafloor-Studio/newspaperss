@@ -2025,7 +2025,7 @@ class TtrssSyncTest {
         editions.markDelivered(editionId)
 
         assertTrue(editions.delete(editionId))
-        assertNull("gone from the list", db.editions().byId(editionId))
+        assertEquals(EditionStatus.DELETED, db.editions().byId(editionId)?.status)
     }
 
     /** Read sync turned on since: deleting an old sent edition mustn't mark its articles read in tt-rss now. */

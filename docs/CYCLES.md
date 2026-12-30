@@ -7,6 +7,8 @@ For the next cycle: what each one should do differently. What was built is in
 
 See [DEVLOG.md](DEVLOG.md). The week limit came straight from U15's review rather than waiting for this one to find it again.
 
+I committed and pushed a review fix whose new test was red: the commit and the falsification were chained in one command after the test run, so the red result scrolled past as if it were the break's. Read the green result before the commit, in its own step.
+
 ### Cycle U19 (30 Dec) — build: the unreachable account page
 
 See [DEVLOG.md](DEVLOG.md). I first added a guard and a test for "a tt-rss article with no feed has nowhere to go", and the test failed on its setup: `EditionContent.source` already returns null there. Grep for the rule before adding it; the item's wording ("can't be reached") was right.
