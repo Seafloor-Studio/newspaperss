@@ -682,8 +682,9 @@ phone restarts.
    offers to save the page to the reading list instead; TalkBack hears
    "Checking…", then what was found or why nothing was); import an OPML
    file (its folders are ignored: the paper has no sections; it's the
-   import step's import, so a file that can't be read or adds nothing says
-   so here too, and one that adds sites shows as the count); or import
+   import step's import: a file that can't be read or adds nothing says
+   so above the count of what's added, and the button and Next wait while
+   a file is read); or import
    saved links from Pocket or Instapaper, which alone are enough to start.
 6. **With a server, sign in**, then see what's there: the address,
    username and password on the step itself, one message per cause when it

@@ -21,6 +21,7 @@ caught, and what got in the way. Newest first. Times are Pacific.
 ### One OPML import in onboarding (cycle U40)
 - **Why:** from the architecture audit. Setting up, the app counted the sites you'd added in three places and imported an OPML file through two different pieces of code, each with its own words for what happened.
 - **Changed for you:** importing a list from Sources now says how many sites were there already ("Added 3 sites. The other 2 were added already."), as setup does; "No new sites in that file" became "All the sites in that file are added already." On setup's sources step, an import now survives the app being closed in the file picker, and says "Reading the file…" while it works.
+- **The review found** that sharing one import between two steps carried a failed file's message on to the next step, and let a second failure hide the count of what the first added. Fixed: a file you skip past says nothing further, both lines show, and the button and Next wait while a file is read.
 - **Found on the way:** two tests and two screenshots drew the sources step without "Already use a feed reader?", which the app always shows. They draw it now.
 
 ### The audio stores share their file handling (cycle U39)
