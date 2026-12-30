@@ -3,6 +3,13 @@
 For the next cycle: what each one should do differently. What was built is in
 [DEVLOG.md](DEVLOG.md). Newest first; the last ten or so.
 
+### Cycle U29 (30 Dec) — build: RadioRow and SwitchRow
+
+See [DEVLOG.md](DEVLOG.md).
+
+- **A refactor of screens is proved by comparing every screenshot's pixels** with a copy kept from before (`ImageChops.difference(...).getbbox()` over `app/build/screenshots`), and by checking the files were re-rendered: an unchanged file compares equal too.
+- **A mechanical change over 20 places suits a subagent** given the exact sites, the rule for "no visual change" and that check to run. It took 6 minutes; this session opened the pull requests for U27 and U28 meanwhile, and then ran the comparison again itself.
+
 ### Cycle U28 (30 Dec) — build: one banner writer
 
 See [DEVLOG.md](DEVLOG.md).

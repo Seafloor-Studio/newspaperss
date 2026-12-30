@@ -1,5 +1,6 @@
 package com.app.newspaperss.ui.settings
 
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.getValue
 import android.content.ActivityNotFoundException
@@ -9,11 +10,8 @@ import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuAnchorType
@@ -22,15 +20,14 @@ import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -43,6 +40,7 @@ import com.app.newspaperss.settings.Settings as AppSettings
 import com.app.newspaperss.ui.components.FOLDER_GRANT
 import com.app.newspaperss.ui.components.KindleEmailFields
 import com.app.newspaperss.ui.components.keepFolderAccess
+import com.app.newspaperss.ui.components.RadioRow
 import com.app.newspaperss.ui.onboarding.DeviceTips
 
 /** The e-reader chosen in onboarding, changeable later: it decides Send or Open, the delivery choices and the tips shown. */
@@ -197,8 +195,7 @@ private fun release(context: android.content.Context, old: String?, keep: String
 
 @Composable
 private fun DeliveryOption(selected: Boolean, title: String, detail: String, problem: Boolean = false, onClick: () -> Unit) {
-    Row(Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(selected, role = Role.RadioButton, onClick = onClick).padding(vertical = 8.dp)) {
-        RadioButton(selected = selected, onClick = null)
+    RadioRow(selected, onClick, padding = PaddingValues(vertical = 8.dp), alignment = Alignment.Top) {
         Column(Modifier.padding(start = 12.dp)) {
             Text(title, style = MaterialTheme.typography.bodyLarge)
             Text(detail, style = MaterialTheme.typography.bodySmall, color = if (problem) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant)

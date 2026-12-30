@@ -26,7 +26,6 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.BorderStroke
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
@@ -47,10 +46,8 @@ import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.ui.text.style.TextAlign
@@ -78,6 +75,8 @@ import com.app.newspaperss.settings.Device
 import com.app.newspaperss.core.plural
 import com.app.newspaperss.ui.components.CheckChip
 import com.app.newspaperss.ui.components.KindleEmailFields
+import com.app.newspaperss.ui.components.RadioRow
+import com.app.newspaperss.ui.components.SwitchRow
 import com.app.newspaperss.ui.readinglist.ReadingListViewModel
 import com.app.newspaperss.ui.sources.SourcesViewModel
 import com.app.newspaperss.core.lists.CuratedLists
@@ -169,11 +168,7 @@ private fun DeviceStep(s: OnboardingState, vm: OnboardingViewModel) {
     }
     Title("Where do you read?")
     Device.entries.forEach { device ->
-        Row(
-            Modifier.fillMaxWidth().heightIn(min = 48.dp).selectable(s.device == device, role = Role.RadioButton) { vm.chooseDevice(device) }.padding(vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            RadioButton(selected = s.device == device, onClick = null)
+        RadioRow(s.device == device, onSelect = { vm.chooseDevice(device) }, padding = PaddingValues(vertical = 10.dp)) {
             Text(device.label, Modifier.padding(start = 12.dp), style = MaterialTheme.typography.bodyLarge)
         }
     }
@@ -563,12 +558,8 @@ private fun SizeStep(s: OnboardingState, vm: OnboardingViewModel) {
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
-    Row(
-        Modifier.fillMaxWidth().padding(top = 24.dp).heightIn(min = 48.dp).toggleable(s.scheduleEnabled, role = Role.Switch) { vm.setScheduleEnabled(it) },
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+    SwitchRow(s.scheduleEnabled, vm::setScheduleEnabled, Modifier.fillMaxWidth().padding(top = 24.dp)) {
         Text("A new edition every day", Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-        Switch(checked = s.scheduleEnabled, onCheckedChange = null)
     }
     if (s.scheduleEnabled) {
         Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {

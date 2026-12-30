@@ -19,6 +19,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
+import com.app.newspaperss.ui.components.RadioRow
+import com.app.newspaperss.ui.components.SwitchRow
 import com.app.newspaperss.work.EditionScheduler
 import com.app.newspaperss.core.listen.PodcastPace
 import androidx.compose.material3.Surface
@@ -30,7 +32,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
@@ -44,13 +45,11 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
@@ -295,11 +294,7 @@ private fun EditionSection(s: AppSettings, vm: SettingsViewModel) {
             Ordering.IN_ORDER to "Source by source, in list order",
             Ordering.SHUFFLE to "Shuffle",
         ).forEach { (ordering, label) ->
-            Row(
-                Modifier.fillMaxWidth().selectable(s.edition.ordering == ordering, role = Role.RadioButton) { vm.setOrdering(ordering) }.heightIn(min = 48.dp).padding(vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                RadioButton(selected = s.edition.ordering == ordering, onClick = null)
+            RadioRow(s.edition.ordering == ordering, onSelect = { vm.setOrdering(ordering) }, padding = PaddingValues(vertical = 4.dp)) {
                 Text(label, Modifier.padding(start = 12.dp))
             }
         }
@@ -318,13 +313,13 @@ private fun KeepSection(s: AppSettings, vm: SettingsViewModel) {
     SubHeading("Keep on this phone", Modifier.padding(top = 12.dp))
     Column(Modifier.selectableGroup()) {
         KeptEditions.CHOICES.forEach { keep ->
-            Row(
-                Modifier.fillMaxWidth().selectable(s.keepEditions == keep, role = Role.RadioButton) {
+            RadioRow(
+                s.keepEditions == keep,
+                onSelect = {
                     if (keep < s.keepEditions) asking = keep else vm.setKeepEditions(keep)
-                }.heightIn(min = 48.dp).padding(vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
+                },
+                padding = PaddingValues(vertical = 4.dp),
             ) {
-                RadioButton(selected = s.keepEditions == keep, onClick = null)
                 Text("The last $keep editions", Modifier.padding(start = 12.dp))
             }
         }
@@ -363,15 +358,15 @@ private fun KeepSection(s: AppSettings, vm: SettingsViewModel) {
 private fun ScheduleSection(s: AppSettings, vm: SettingsViewModel) {
     val context = LocalContext.current
     val askNotifications = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { }
-    Row(
-        Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(s.scheduleEnabled, role = Role.Switch) { on ->
+    SwitchRow(
+        s.scheduleEnabled,
+        onChange = { on ->
             vm.setScheduleEnabled(on)
             if (on && Build.VERSION.SDK_INT >= 33) askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
-        }.heightIn(min = 48.dp).padding(vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
+        },
+        padding = PaddingValues(vertical = 4.dp),
     ) {
         Text("Make an edition automatically", Modifier.weight(1f))
-        Switch(checked = s.scheduleEnabled, onCheckedChange = null)
     }
     if (!s.scheduleEnabled) return
     NotificationsOffWarning(s.delivery)
@@ -447,11 +442,7 @@ private fun TextSizeSection(s: AppSettings, vm: SettingsViewModel) {
     )
     Column(Modifier.selectableGroup()) {
         PreviewTextSize.entries.forEach { size ->
-            Row(
-                Modifier.fillMaxWidth().selectable(s.previewTextSize == size, role = Role.RadioButton) { vm.setPreviewTextSize(size) }.heightIn(min = 48.dp).padding(vertical = 4.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                RadioButton(selected = s.previewTextSize == size, onClick = null)
+            RadioRow(s.previewTextSize == size, onSelect = { vm.setPreviewTextSize(size) }, padding = PaddingValues(vertical = 4.dp)) {
                 Text(size.label, Modifier.padding(start = 12.dp))
             }
         }
@@ -567,11 +558,7 @@ private fun DownloadsSection(s: AppSettings, vm: SettingsViewModel, deleteHere: 
         )
     }
     val downloading = played && which != DownloadRecordings.NEVER
-    Row(
-        Modifier.fillMaxWidth().toggleable(s.downloadOnMobileData, enabled = downloading, role = Role.Switch, onValueChange = vm::setDownloadOnMobileData)
-            .heightIn(min = 48.dp).padding(vertical = 4.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
+    SwitchRow(s.downloadOnMobileData, vm::setDownloadOnMobileData, enabled = downloading, padding = PaddingValues(vertical = 4.dp)) {
         Column(Modifier.weight(1f)) {
             Text("Download over mobile data", style = MaterialTheme.typography.bodyLarge, color = if (downloading) MaterialTheme.colorScheme.onSurface else MaterialTheme.colorScheme.onSurfaceVariant)
             Text(
@@ -583,7 +570,6 @@ private fun DownloadsSection(s: AppSettings, vm: SettingsViewModel, deleteHere: 
                 style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Switch(checked = s.downloadOnMobileData, onCheckedChange = null, enabled = downloading)
     }
     if (deleteHere) {
         DeleteAudio(vm)

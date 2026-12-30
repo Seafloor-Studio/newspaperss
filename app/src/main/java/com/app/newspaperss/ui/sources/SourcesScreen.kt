@@ -1,6 +1,7 @@
 package com.app.newspaperss.ui.sources
 
 import com.app.newspaperss.data.FeedSync
+import com.app.newspaperss.ui.components.RadioRow
 import java.time.Duration
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -96,9 +97,7 @@ import com.app.newspaperss.core.lists.CuratedList
 import com.app.newspaperss.data.PublicationEntity
 import com.app.newspaperss.data.SourceEntity
 import com.app.newspaperss.data.SourceKind
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.material3.RadioButton
 import androidx.compose.ui.semantics.Role
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -659,13 +658,7 @@ internal fun ContentModeDialog(current: ContentMode, onChoose: (ContentMode) -> 
             Column(Modifier.selectableGroup()) {
                 CONTENT_MODE_CHOICES.forEach { (mode, choice) ->
                     val label = if (mode == ContentMode.AUTO) automatic else choice
-                    Row(
-                        Modifier.fillMaxWidth()
-                            .heightIn(min = 48.dp).selectable(selected = mode == current, role = Role.RadioButton, onClick = { onChoose(mode) })
-                            .padding(vertical = 12.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        RadioButton(selected = mode == current, onClick = null)
+                    RadioRow(mode == current, onSelect = { onChoose(mode) }, padding = PaddingValues(vertical = 12.dp)) {
                         Text(label, modifier = Modifier.padding(start = 12.dp))
                     }
                 }
@@ -852,13 +845,7 @@ private fun SubscribeStep(state: AddState.Subscribing, onPick: () -> Unit) {
 private fun CategoryChoices(state: AddState.Subscribing, onChoose: (Int) -> Unit) {
     Column(Modifier.selectableGroup().verticalScroll(rememberScrollState())) {
         state.categories.orEmpty().forEach { category ->
-            Row(
-                Modifier.fillMaxWidth()
-                    .heightIn(min = 48.dp).selectable(selected = category.id == state.chosen, role = Role.RadioButton, onClick = { onChoose(category.id) })
-                    .padding(vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                RadioButton(selected = category.id == state.chosen, onClick = null)
+            RadioRow(category.id == state.chosen, onSelect = { onChoose(category.id) }, padding = PaddingValues(vertical = 12.dp)) {
                 Text(category.title, modifier = Modifier.padding(start = 12.dp))
             }
         }

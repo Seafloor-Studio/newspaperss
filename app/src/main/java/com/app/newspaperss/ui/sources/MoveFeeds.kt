@@ -3,11 +3,11 @@ package com.app.newspaperss.ui.sources
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
@@ -19,7 +19,6 @@ import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -46,6 +45,7 @@ import com.app.newspaperss.data.SourceKind
 import com.app.newspaperss.data.SourceRepository
 import com.app.newspaperss.data.TtrssRepository
 import com.app.newspaperss.settings.SettingsStore
+import com.app.newspaperss.ui.components.RadioRow
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
@@ -308,13 +308,7 @@ fun MoveSheetDialog(sheet: MoveSheet, mover: PhoneFeedMover) {
             if (picking) {
                 Column(Modifier.selectableGroup().verticalScroll(rememberScrollState())) {
                     sheet.categories.orEmpty().forEach { category ->
-                        Row(
-                            Modifier.fillMaxWidth()
-                                .heightIn(min = 48.dp).selectable(selected = category.id == sheet.chosen, role = Role.RadioButton, onClick = { mover.choose(category.id) })
-                                .padding(vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            RadioButton(selected = category.id == sheet.chosen, onClick = null)
+                        RadioRow(category.id == sheet.chosen, onSelect = { mover.choose(category.id) }, padding = PaddingValues(vertical = 12.dp)) {
                             Text(category.title, modifier = Modifier.padding(start = 12.dp))
                         }
                     }
