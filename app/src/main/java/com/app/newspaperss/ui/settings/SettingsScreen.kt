@@ -402,7 +402,10 @@ private fun ScheduleSection(s: AppSettings, vm: SettingsViewModel) {
 private fun PodcastStart(s: AppSettings) {
     val at = SettingsSummary.podcastStart(s, LocalConfiguration.current.locales[0]) ?: return
     val pace = s.podcastPace ?: return
-    val earlier = EditionScheduler.lead(s).minus(EditionScheduler.LEAD).toMinutes()
+    // Counted from the time the paper is ready by, the one the reader set: not from the usual
+    // start, half an hour before it, which no screen shows.
+    val lead = EditionScheduler.lead(s)
+    val before = "${SettingsSummary.span(lead)} before ${s.schedule.time.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT).withLocale(LocalConfiguration.current.locales[0]))}"
     val minutes = PodcastPace.minutesToMake(s.edition.minutes, pace.toDouble())
     val making = SettingsSummary.aboutTime(minutes)
     Surface(color = MaterialTheme.colorScheme.surfaceVariant, shape = MaterialTheme.shapes.medium, modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
@@ -411,11 +414,11 @@ private fun PodcastStart(s: AppSettings) {
             Text(
                 when {
                     minutes > PodcastPace.MOST_EARLIER ->
-                        "Making the audio takes $making on this phone, more than the 3 hours a paper can start early. " +
+                        "Making the audio takes $making on this phone, more than a paper can start early: it starts $before, the earliest it can. " +
                             "The end of it will play in your phone's voice; a shorter paper would fit."
-                    earlier >= PodcastPace.MOST_EARLIER ->
-                        "Making the audio takes $making on this phone, so the paper starts 3 hours earlier, the most it can, with little room to spare."
-                    else -> "Making the audio takes $making on this phone, so the paper starts $earlier minutes earlier, with room to spare."
+                    lead.minus(EditionScheduler.LEAD).toMinutes() >= PodcastPace.MOST_EARLIER ->
+                        "Making the audio takes $making on this phone, so the paper starts $before, the earliest it can, with little room to spare."
+                    else -> "Making the audio takes $making on this phone, so the paper starts $before, with room to spare."
                 } + " Anything published after $at goes in the next one.",
                 style = MaterialTheme.typography.bodyMedium,
             )

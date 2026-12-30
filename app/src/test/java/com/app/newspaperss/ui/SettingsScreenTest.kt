@@ -27,6 +27,12 @@ import com.app.newspaperss.testutil.stopStores
 import com.app.newspaperss.testutil.MAIL_APP
 import com.app.newspaperss.testutil.installApp
 import com.app.newspaperss.testutil.installVoice
+import com.app.newspaperss.ui.settings.SettingsSummary
+import com.app.newspaperss.work.EditionScheduler
+import java.time.Duration
+import java.time.format.DateTimeFormatter
+import java.time.format.FormatStyle
+import kotlinx.coroutines.flow.first
 import org.robolectric.Shadows.shadowOf
 import androidx.compose.ui.test.junit4.v2.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -136,11 +142,15 @@ class SettingsScreenTest {
         runBlocking { store.update { it.copy(scheduleEnabled = true, listenVoice = ListenVoice.PODCAST, podcastPace = 1.2f) } }
         show(SettingsPage.SCHEDULE)
         waitFor(", for the audio")
-        waitFor("minutes earlier, with room to spare.")
+        // Counted from the time the paper is ready by, as "Starts at" is: the two must agree.
+        val s = runBlocking { store.settings.first() }
+        val before = "${SettingsSummary.span(EditionScheduler.lead(s))} before ${s.schedule.time.format(DateTimeFormatter.ofLocalizedTime(FormatStyle.SHORT))}"
+        assertEquals(Duration.between(EditionScheduler.podcastStart(s), s.schedule.time), EditionScheduler.lead(s))
+        waitFor("so the paper starts $before, with room to spare.")
 
-        // A phone too slow for the audio to fit in the 3 hours a paper can start early.
+        // A phone too slow for the audio to fit in the time a paper can start early.
         runBlocking { store.update { it.copy(podcastPace = 20f) } }
-        waitFor("more than the 3 hours a paper can start early")
+        waitFor("more than a paper can start early: it starts 3 hours 30 minutes before")
         waitFor("The end of it will play in your phone's voice")
     }
 

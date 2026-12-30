@@ -8,6 +8,7 @@ import com.app.newspaperss.settings.Device
 import com.app.newspaperss.settings.ListenVoice
 import com.app.newspaperss.settings.PodcastVoice
 import com.app.newspaperss.settings.Settings
+import java.time.Duration
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.time.DayOfWeek.FRIDAY
@@ -95,5 +96,15 @@ class SettingsSummaryTest {
         assertEquals("about 55 minutes", SettingsSummary.aboutTime(53.6))
         assertEquals("about 2 hours", SettingsSummary.aboutTime(112.0))
         assertEquals("about 2½ hours", SettingsSummary.aboutTime(148.0))
+    }
+
+    /** How long before its time a paper starts, said exactly: it sits beside the clock time it gives. */
+    @Test
+    fun aSpanOfTimeIsSaidExactly() {
+        assertEquals("50 minutes", SettingsSummary.span(Duration.ofMinutes(50)))
+        assertEquals("1 hour 40 minutes", SettingsSummary.span(Duration.ofMinutes(100)))
+        assertEquals("3 hours 30 minutes", SettingsSummary.span(Duration.ofMinutes(210)))
+        assertEquals("2 hours", SettingsSummary.span(Duration.ofHours(2)))
+        assertEquals("1 hour 1 minute", SettingsSummary.span(Duration.ofMinutes(61)))
     }
 }
