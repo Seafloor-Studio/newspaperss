@@ -102,13 +102,16 @@ fun PodcastLine(podcasts: Podcasts, editionId: Long, minutes: List<Double>, modi
                 }
                 else -> TextButton(onClick = { scope.launch(Dispatchers.IO) { podcasts.stop(editionId) } }) { Text("Stop making") }
             }
-            if (p.bytes > 0) TextButton(onClick = { deleting = true }) { Text("Delete audio · ${megabytes(p.bytes)}") }
+            if (p.bytes > 0) TextButton(onClick = { deleting = true }) { Text(if (p.frees > 0) "Delete audio · ${megabytes(p.frees)}" else "Delete audio") }
         }
         if (deleting) {
             AlertDialog(
                 onDismissRequest = { deleting = false },
                 title = { Text("Delete this edition's audio?") },
-                text = { Text("It frees ${megabytes(p.bytes)}. The edition plays in your phone's voice, and you can make the audio again.") },
+                text = {
+                    val frees = if (p.frees > 0) "It frees ${megabytes(p.frees)}." else "It frees no space: another edition uses the same audio."
+                    Text("$frees The edition plays in your phone's voice, and you can make the audio again.")
+                },
                 confirmButton = {
                     TextButton(onClick = {
                         deleting = false

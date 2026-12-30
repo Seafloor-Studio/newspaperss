@@ -36,6 +36,8 @@ data class PodcastProgress(
     val makingOther: Boolean,
     val stopped: Boolean = false,
     val bytes: Long = 0,
+    /** What deleting it gives back: less than [bytes] when another edition links to the same audio. */
+    val frees: Long = 0,
 )
 
 /** Podcasts as the rest of the app sees them: what's made of each, asking for one, and deleting them. */
@@ -68,6 +70,7 @@ class Podcasts(
             makingOther = making != null && making != editionId,
             stopped = store.stopped(editionId),
             bytes = store.bytes(editionId),
+            frees = store.frees(editionId),
         )
     }.flowOn(Dispatchers.IO)
 

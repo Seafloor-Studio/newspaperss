@@ -117,6 +117,21 @@ class PodcastLineTest {
         assertEquals(listOf(7L), store.waiting())
     }
 
+    /** Audio another edition links to stays on the phone, so deleting this edition's doesn't promise its space. */
+    @Test
+    fun deletingAudioAnotherEditionSharesSaysItFreesNoSpace() {
+        store.want(8, PodcastVoice.HEART)
+        val scratch = store.scratch(8, 0, 0).apply { writeBytes(ByteArray(3_000_000)) }
+        store.keep(8, store.asked(8), 0, 0, scratch, listOf(0.0))
+        store.complete(8, 0)
+        store.want(7, PodcastVoice.HEART)
+        assertTrue(store.reuse(8, 0, 7, 0, store.asked(7)))
+        show()
+        waitFor("Delete audio")
+        compose.onNodeWithText("Delete audio").performClick()
+        waitFor("It frees no space: another edition uses the same audio.")
+    }
+
     @Test
     fun deletingAPodcastAsksFirstThenFreesItsSpace() {
         store.want(7, PodcastVoice.HEART)
