@@ -539,7 +539,7 @@ private fun RecordingsSection(r: Recordings, change: ((Recordings) -> Recordings
 
 /**
  * Whether the recordings Listen plays are downloaded once an edition is made, which of them, and
- * on which connections. With [deleteHere], the space they take and deleting them follow.
+ * on which connections. With [deleteHere], the space they take, deleting them and the audio log follow.
  */
 @Composable
 private fun DownloadsSection(s: AppSettings, vm: SettingsViewModel, deleteHere: Boolean) {
@@ -581,7 +581,10 @@ private fun DownloadsSection(s: AppSettings, vm: SettingsViewModel, deleteHere: 
         }
         Switch(checked = s.downloadOnMobileData, onCheckedChange = null, enabled = downloading)
     }
-    if (deleteHere) DeleteAudio(vm)
+    if (deleteHere) {
+        DeleteAudio(vm)
+        PodcastLogButton(vm, onlyWithLines = true)
+    }
 }
 
 /** One kind of post's recording, ticked or not. */

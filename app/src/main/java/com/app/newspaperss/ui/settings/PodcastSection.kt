@@ -44,6 +44,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -389,13 +390,19 @@ internal fun DeleteAudio(vm: SettingsViewModel) {
     }
 }
 
-/** What the making did, run by run, to share with whoever's fixing it. */
+/**
+ * What the making and the recordings did, run by run, to share with whoever's fixing it.
+ * [onlyWithLines] on Listening, where it stands in for the Voices and audio page: a reader who
+ * never had a recording or the natural voice has no log to be offered.
+ */
 @Composable
-private fun PodcastLogButton(vm: SettingsViewModel) {
+internal fun PodcastLogButton(vm: SettingsViewModel, onlyWithLines: Boolean = false) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var lines by remember { mutableStateOf<List<String>?>(null) }
     var open by rememberSaveable { mutableStateOf(false) }
+    val any by produceState(initialValue = !onlyWithLines) { if (onlyWithLines) value = vm.podcastLog().isNotEmpty() }
+    if (!any) return
     LaunchedEffect(open) { lines = if (open) vm.podcastLog() else null }
     TextButton(onClick = { open = true }, modifier = Modifier.padding(top = 4.dp)) { Text("Audio log") }
     if (!open) return

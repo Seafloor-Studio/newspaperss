@@ -255,6 +255,24 @@ class PodcastSettingsTest {
         assertTrue(shown, shown.indexOf("Stopped: unplugged") < shown.indexOf("Run started"))
     }
 
+    /** The log also records what recordings did, so it's on Listening when the natural voice's page isn't there, if it has anything. */
+    @Test
+    fun withoutTheNaturalVoiceTheLogIsOnListeningOnceItHasSomething() {
+        show()
+        waitFor("Download over mobile data")
+        compose.waitForIdle()
+        assertTrue("nothing logged, nothing offered", compose.onAllNodes(hasText("Audio log")).fetchSemanticsNodes().isEmpty())
+    }
+
+    @Test
+    fun withoutTheNaturalVoiceTheLogOfRecordingsCanStillBeRead() {
+        log.add("Recording downloaded: 12 MB")
+        show()
+        compose.idleUntil { compose.onAllNodes(hasText("Audio log")).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Audio log").performScrollTo().performClick()
+        waitFor("Recording downloaded: 12 MB")
+    }
+
     /** Removed from its own page, the natural voice is gone, and so is the page: back to Listening. */
     @Test
     fun removingTheNaturalVoiceGoesBackToListening() {
