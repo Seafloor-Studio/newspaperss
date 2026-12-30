@@ -424,8 +424,9 @@ private fun App(
             }
             composable(LEFT_OUT) {
                 val context = LocalContext.current.applicationContext
-                // Its own copy of Sources' list: the page can be restored without Sources under it having been drawn.
-                val vm = viewModel { sourcesViewModel(container, createSavedStateHandle()) { SyncWorker.syncNow(context) } }
+                // Its own copy of Sources' list: the page can be restored without Sources under it having been
+                // drawn. Without the mover, which would take a finished move's result before Sources could show it.
+                val vm = viewModel { sourcesViewModel(container, createSavedStateHandle(), moves = null) { SyncWorker.syncNow(context) } }
                 LeftOutScreen(
                     vm,
                     onBack = { nav.navigateUp() },
@@ -506,10 +507,10 @@ private fun sourceRoute(source: ArticleSource) = when {
 }
 
 /** Sources' list, for Sources itself and for the Left out page. */
-private fun sourcesViewModel(container: AppContainer, saved: androidx.lifecycle.SavedStateHandle, sync: () -> Unit) =
+private fun sourcesViewModel(container: AppContainer, saved: androidx.lifecycle.SavedStateHandle, moves: FeedMoves? = container.feedMoves, sync: () -> Unit) =
     SourcesViewModel(
         container.sources, container.feedFinder, container.ttrss, saveToReadingList = { container.readingList.save(it) },
-        settings = container.settings, subscriptions = container.ttrssSubscriptions, moves = container.feedMoves,
+        settings = container.settings, subscriptions = container.ttrssSubscriptions, moves = moves,
         saved = saved, onSourcesChanged = sync,
     )
 

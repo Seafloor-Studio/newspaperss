@@ -24,6 +24,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.unit.dp
 
 /**
@@ -46,11 +49,12 @@ fun LeftOutScreen(viewModel: SourcesViewModel, onBack: () -> Unit, onOpenSource:
         },
     ) { padding ->
         LazyColumn(Modifier.padding(padding)) {
-            item {
+            val both = phone.isNotEmpty() && leftOut.isNotEmpty()
+            if (shown != null) item {
                 Text(
                     when {
-                        shown == null -> ""
                         phone.isEmpty() && leftOut.isEmpty() -> "Nothing is left out of your paper."
+                        both -> "Open one to bring it back."
                         phone.isEmpty() -> "These stay in your tt-rss. Open one to bring it back."
                         else -> "These aren't fetched. Open one to bring it back."
                     },
@@ -59,15 +63,18 @@ fun LeftOutScreen(viewModel: SourcesViewModel, onBack: () -> Unit, onOpenSource:
                     modifier = Modifier.padding(16.dp),
                 )
             }
+            // Told apart only when both are there: a feed can be on the phone and in the account under one title.
+            if (both) item { GroupHeading("On this phone") }
             items(phone, key = { "source/${it.source.id}" }) { row ->
                 val s = row.source
                 ListItem(
                     headlineContent = { Text(s.title) },
-                    supportingContent = { Text(if (s.kind == SourceKind.FEED) SourceRepository.hostOf(s.url) else "Curated list") },
+                    supportingContent = { Text(if (s.kind == SourceKind.FEED) SourceRepository.hostOf(s.siteUrl ?: s.url) else "Curated list") },
                     modifier = Modifier.clickable(onClickLabel = "Open ${s.title}") { onOpenSource(s.id) },
                 )
                 HorizontalDivider()
             }
+            if (both) item { GroupHeading("In your tt-rss") }
             items(leftOut, key = { "feed/${it.originId}" }) { feed ->
                 ListItem(
                     headlineContent = { Text(feed.title) },
@@ -127,4 +134,13 @@ fun NotInPaperScreen(viewModel: SourceDetailViewModel, onBack: () -> Unit, onOpe
             }
         }
     }
+}
+
+@Composable
+private fun GroupHeading(text: String) {
+    Text(
+        text,
+        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 4.dp).semantics { heading() },
+    )
 }

@@ -243,7 +243,7 @@ class SourcePageHeaderTest {
         val id = feed(articles = 1)
         runBlocking { repo.setLeftOut(id, true) }
         show(id, until = "Left out of your paper")
-        assertTrue(visible("It stays on Sources and isn't fetched. Starred articles from it still go in."))
+        assertTrue(visible("It isn't fetched. Starred articles from it still go in."))
 
         compose.onNodeWithText("Bring back").performClick()
 

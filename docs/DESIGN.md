@@ -1159,7 +1159,9 @@ whose Kindle and KOReader answers ask for more on the same page).
       listed.", or that it's left out of your paper) with **Settings**, which opens
       Settings › Where your feeds live. Nothing when all is well.
     - **The reading list.**
-    - **Still on this phone**, a heading, only while there are phone feeds:
+    - **Still on this phone**, a heading, only while there are phone feeds
+      in the paper (one left out waits on the Left out page, and isn't
+      counted or offered for moving until it's brought back):
       a banner, "8 feeds are fetched by this phone, not your tt-rss", with
       **Move them to tt-rss** (only with a working account), then those
       feeds. Above the server's feeds, since it asks for something; it goes
@@ -1230,7 +1232,8 @@ whose Kindle and KOReader answers ask for more on the same page).
       Articles from in Settings; and **Left out** ("2 feeds", or "3
       sources" with a curated list among them), in the phone setup too.
       Its page lists everything left out, the phone's feeds and curated
-      lists and then the account's feeds, each opening its page to bring
+      lists and then the account's feeds (under **On this phone** and **In
+      your tt-rss** when there are both), each opening its page to bring
       it back. What's left out isn't in the lists above.
     - Every group (the reading list, Still on this phone, each category,
       Curated lists, Not in your paper) has the same heading, semibold
@@ -1276,8 +1279,8 @@ whose Kindle and KOReader answers ask for more on the same page).
     the line and its notes as one.
   - **Leave out of my paper** is the one way to stop a source without
     removing it, the same for a phone feed, a curated list and a tt-rss
-    feed. It asks first, saying what happens: the source stays (on
-    Sources, or in your tt-rss) and isn't fetched, and its waiting
+    feed. It asks first, saying what happens: the source stays (under
+    Left out on Sources, or in your tt-rss) and isn't fetched, and its waiting
     articles go, except starred ones, which still go in your paper. Left
     out, its page says "Left out of your paper" and offers only **Bring
     back**, which fetches it at once. On Sources it moves to the Left out

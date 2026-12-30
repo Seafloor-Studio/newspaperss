@@ -682,9 +682,8 @@ private val CONTENT_MODE_CHOICES = listOf(
     ContentMode.PAGE to "Always fetch the full page",
 )
 
-/** The one line that says how a source is doing: left out, its problem, or how recently it published. */
+/** The one line that says how a source in the paper is doing: its problem, or how recently it published. */
 internal fun statusLine(source: SourceEntity, lastNew: Instant?, now: Instant = Instant.now(), zone: ZoneId = ZoneId.systemDefault()): String = when {
-    source.paused -> "Left out"
     source.lastError != null -> source.lastError
     source.serverNote != null -> source.serverNote
     source.lastFetchedAt == null -> "Checking…"

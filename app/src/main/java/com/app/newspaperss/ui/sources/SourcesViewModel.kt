@@ -205,7 +205,9 @@ class SourcesViewModel(
     private val phoneRows: Flow<List<SourceRow>> =
         combine(repository.observe(), repository.observeActivity(), repository.observeOwnPublications(), moves?.state ?: flowOf(FeedMoves.State())) { sources, activity, texts, moving ->
             val bySource = activity.associate { it.sourceId to it.lastNew }
-            sources.filter { it.kind != SourceKind.READING_LIST && it.kind != SourceKind.TTRSS && !moving.hides(it) }.map { s -> SourceRow(s, bySource[s.id], texts[s.id]) }
+            // A feed being moved is paused a moment before it's noted as moved: not left out, so not shown as it.
+            val carrying = moving.subscribed.map { it.sourceId }.toSet()
+            sources.filter { it.kind != SourceKind.READING_LIST && it.kind != SourceKind.TTRSS && !moving.hides(it) && !(it.paused && it.id in carrying) }.map { s -> SourceRow(s, bySource[s.id], texts[s.id]) }
         }
 
     /** The phone's sources alone, for onboarding's count; Sources itself shows [screen]. */

@@ -432,6 +432,23 @@ class TtrssFeedsTest {
         compose.idleUntil { visible("Nothing is left out of your paper.") }
     }
 
+    /** With both kinds left out, each group has its heading: a feed can be on the phone and in tt-rss under one title. */
+    @Test
+    fun theLeftOutPageTellsThePhonesFromTheAccounts() {
+        account()
+        val wire = runBlocking { repo.addFeed("http://www.wire.example/rss/", "Press Office").also { repo.setLeftOut(it, true) } }
+        val vm = sources(FeedsFrom.SERVER)
+        compose.setContent { LeftOutScreen(vm, onBack = {}, onOpenSource = {}, onOpenFeed = { _, _ -> }) }
+        fun heading(text: String) = compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading) and hasText(text)).fetchSemanticsNodes().size
+        compose.idleUntil { heading("On this phone") == 1 && heading("In your tt-rss") == 1 }
+        assertEquals(2, compose.onAllNodes(hasText("Press Office")).fetchSemanticsNodes().size)
+
+        runBlocking { repo.setLeftOut(wire, false) }
+        compose.idleUntil { heading("On this phone") == 0 }
+        assertEquals("one kind needs no heading", 0, heading("In your tt-rss"))
+        assertTrue(visible("These stay in your tt-rss."))
+    }
+
     /**
      * A phone feed or curated list left out leaves Sources' own lists for the Left out page, in
      * either setup, and its row there opens its page, where Bring back is.
