@@ -1,8 +1,8 @@
 package com.app.newspaperss.data
 
 import com.app.newspaperss.core.extract.ArticleExtractor
+import com.app.newspaperss.core.extract.PageFacts
 import com.app.newspaperss.core.extract.PageTitle
-import com.app.newspaperss.core.extract.PageWords
 import com.app.newspaperss.core.net.HttpClient
 import java.io.IOException
 
@@ -38,14 +38,15 @@ class ReadingListTitles(private val db: AppDatabase, private val http: HttpClien
             if (ArticleExtractor.isBotCheck(page.body)) continue
             // One page the extractor can't handle mustn't fail the batch: the worker's failure
             // would cancel the batches queued behind it.
-            val measured = try {
-                PageWords.of(page.body, page.finalUrl)
+            val facts = try {
+                PageFacts.of(page.body, page.finalUrl)
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
                 null
             }
-            measured?.let { db.articles().setPageWords(id, it) }
-            val title = PageTitle.of(page.body, page.finalUrl) ?: continue
+            facts?.let { db.articles().setPageWords(id, it.words) }
+            // Without the article, the page's own title still.
+            val title = facts?.title ?: PageTitle.of(page.body, page.finalUrl) ?: continue
             // Checked again in the update: an edition may have taken the article while the page loaded.
             db.articles().setTitleIfUntitled(id, RowLimits.cut(title, RowLimits.MAX_TITLE))
         }

@@ -37,6 +37,21 @@ class ReadingListTitlesTest {
         assertEquals("How tides work", titleOf("https://a.example/tides"))
     }
 
+    /** The row's title is the one the edition will print: an author named only in the page's JSON-LD is cut from its end. */
+    @Test
+    fun aSavedLinksTitleLosesTheAuthorAnEditionWouldCut() = runTest {
+        val words = (1..300).joinToString(" ") { "word$it" }
+        http.page(
+            "https://a.example/road",
+            """<html><head><title>The Long Road Home | Jane Doe</title>
+            <script type="application/ld+json">{"@type":"Article","author":{"@type":"Person","name":"Jane Doe"}}</script>
+            </head><body><article><h1>The Long Road Home</h1><p>$words.</p></article></body></html>""",
+        )
+        list.save("https://a.example/road")
+        assertTrue(titles.fetch(untitled))
+        assertEquals("The Long Road Home", titleOf("https://a.example/road"))
+    }
+
     @Test
     fun aPagesHugeTitleIsCutSoTheListCanStillBeRead() = runTest {
         http.page("https://a.example/hostile", page("語".repeat(1_000_000)))
