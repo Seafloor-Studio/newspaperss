@@ -124,6 +124,9 @@ class PodcastSetup(
         return count
     }
 
+    /** The bytes of Kokoro on the phone, whatever state the setup is in. */
+    suspend fun onDisk(): Long = withContext(Dispatchers.IO) { install.onDisk }
+
     /** Stops a download, keeping what's arrived for next time. */
     fun cancel() = stop()
 

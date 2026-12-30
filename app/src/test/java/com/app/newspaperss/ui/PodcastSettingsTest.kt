@@ -273,6 +273,25 @@ class PodcastSettingsTest {
         waitFor("Recording downloaded: 12 MB")
     }
 
+    /** A cancelled download keeps what arrived for the next try; the reader can free it instead. */
+    @Test
+    fun whatACancelledDownloadLeftCanBeRemoved() {
+        val part = java.io.File(install.dir, "model.onnx.part").apply { parentFile!!.mkdirs(); writeBytes(ByteArray(3_000_000)) }
+        show()
+        waitFor("3 MB of Kokoro is on this phone. A new download carries on from it.")
+        compose.onNodeWithText("Remove what's downloaded").performScrollTo().performClick()
+        compose.idleUntil { !part.exists() }
+        compose.idleUntil { compose.onAllNodes(hasText("Remove what's downloaded")).fetchSemanticsNodes().isEmpty() }
+    }
+
+    @Test
+    fun withNothingOfKokoroOnThePhoneThereIsNothingToRemove() {
+        show()
+        waitFor("Download over mobile data")
+        compose.waitForIdle()
+        assertTrue(compose.onAllNodes(hasText("Remove what's downloaded")).fetchSemanticsNodes().isEmpty())
+    }
+
     /** Removed from its own page, the natural voice is gone, and so is the page: back to Listening. */
     @Test
     fun removingTheNaturalVoiceGoesBackToListening() {
