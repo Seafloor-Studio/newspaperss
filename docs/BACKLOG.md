@@ -48,9 +48,8 @@ Structure, larger:
 
 Small, when next in the file:
 - [ ] Substack Notes and galleries are two near-identical loops in `HtmlCleaner`; the "read also" phrases are spelled in three regexes; regexes compiled per element in `EpisodeDetector` (204, 381), `FeedFinder` (232), `FeedParser` (447); `FeedFinder` parses one page three times.
-- [ ] "The natural voice is in use" is spelled five ways, one without `install.complete`.
 - [ ] Content-mode wording in five places and device short names in two (Today lacks Boox and KOReader); the per-source stepper and the short date each written twice; `LeftOut` screens borrow a whole `SourceDetailViewModel`; the share path repeats Add's category rule.
-- [ ] `PodcastStore.reuse` repeats `keep` and `complete`; pairs of DAO queries differ by one clause; `observeReadyMarks` duplicates `observeAllWithFinished`.
+- [ ] Pairs of DAO queries differ by one clause; `observeReadyMarks` duplicates `observeAllWithFinished`.
 
 ### From the 16 Oct audit *(audit)*
 Architecture and test health, cycle 6 of the 16 Oct run. Most severe first; "checked" means read against the code, not yet reproduced.
@@ -580,6 +579,7 @@ A first step, if wanted: move `:core` to Kotlin Multiplatform, which also keeps 
 
 ## Done
 
+- [x] **"The natural voice is in use" for making audio is `KokoroInstall.inUse`, and `PodcastStore.reuse` calls `keep` and `complete`** *(U35)*. Playing made audio needs only the choice, the scheduler goes by the measured pace and Settings by the download's state: those three stay their own.
 - [x] **"Released as not sent" is a `released` column** *(U34)*, filled by a migration from the four sentences, which stay only as the note the reader sees.
 - [x] **One `markSent` and one `markDelivered`** *(U33)*: `markSentByHand` is gone, the flags are one private function, and `undoMark` checks for a build inside its transaction.
 - [x] **Listen's lookup per sentence, checked and left** *(U33)*: one indexed query and one small write every few seconds of speech. Looking the article up once per page would keep a place for an article marked done while its page plays.

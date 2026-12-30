@@ -6,21 +6,8 @@ import android.os.Process
 import com.app.newspaperss.core.listen.KokoroFile
 import com.app.newspaperss.core.listen.KokoroManifest
 import com.app.newspaperss.core.listen.KokoroText
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.async
-import kotlinx.coroutines.awaitAll
-import kotlinx.coroutines.coroutineScope
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
-import kotlinx.coroutines.CoroutineStart
-import kotlinx.coroutines.awaitCancellation
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.sync.Mutex
-import kotlinx.coroutines.sync.withLock
-import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
-import okhttp3.OkHttpClient
-import okhttp3.Request
+import com.app.newspaperss.settings.ListenVoice
+import com.app.newspaperss.settings.Settings
 import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
@@ -29,6 +16,21 @@ import java.util.concurrent.Callable
 import java.util.concurrent.ExecutionException
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicLong
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.awaitAll
+import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.Semaphore
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.sync.withPermit
+import okhttp3.OkHttpClient
+import okhttp3.Request
 
 /**
  * Where the Kokoro voice lives on this phone. A file counts once its whole content matched the
@@ -55,6 +57,12 @@ class KokoroInstall(val dir: File, manifest: () -> List<KokoroFile>) {
     }
 
     val complete: Boolean get() = verifiedPaths().containsAll(files.map { it.path })
+
+    /**
+     * The natural voice is chosen and here to make audio with. Playing what's made needs only the
+     * choice; this is for asking for audio and making it. Reads a file: not for the main thread.
+     */
+    fun inUse(settings: Settings): Boolean = settings.listenVoice == ListenVoice.PODCAST && complete
 
     /**
      * Kokoro's own bytes on the phone now, whole or part: a stopped download keeps what arrived.
