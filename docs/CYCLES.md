@@ -3,6 +3,12 @@
 For the next cycle: what each one should do differently. What was built is in
 [DEVLOG.md](DEVLOG.md). Newest first; the last ten or so.
 
+### Cycle U35 (30 Dec) — build: `KokoroInstall.inUse`, and reuse through keep and complete
+
+See [DEVLOG.md](DEVLOG.md).
+
+- **Falsify a refactor's rule even with no new test.** Dropping `complete` from the shared rule left 211 tests green: the rule had never been tested. The break found the gap; the test came after.
+
 ### Cycle U34 (30 Dec) — build: a `released` column
 
 See [DEVLOG.md](DEVLOG.md).
