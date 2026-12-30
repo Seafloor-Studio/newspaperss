@@ -3,6 +3,10 @@
 For the next cycle: what each one should do differently. What was built is in
 [DEVLOG.md](DEVLOG.md). Newest first; the last ten or so.
 
+### Cycle U24 (30 Dec) — build: Download recordings with nothing to download
+
+See [DEVLOG.md](DEVLOG.md).
+
 ### Cycle U23 (30 Dec) — build: a stopped Kokoro download's leftovers
 
 See [DEVLOG.md](DEVLOG.md).
