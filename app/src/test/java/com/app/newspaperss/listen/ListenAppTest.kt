@@ -1249,7 +1249,7 @@ class ListenAppTest {
             compose.idleUntil { speaker.queue.isNotEmpty() || player.state.value.error != null }
             if (speaker.queue.isNotEmpty()) speaker.fail()
         }
-        val error = "The phone's voice isn't working. Check Android's text-to-speech settings, then try again."
+        val error = "The phone's voice isn't working. Settings › Listening shows the voice this phone has, or offers one. Then try again."
         compose.idleUntil { shown(error) > 0 }
         compose.waitForIdle()
         assertEquals(1, shown(error))

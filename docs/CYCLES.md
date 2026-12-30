@@ -3,6 +3,12 @@
 For the next cycle: what each one should do differently. What was built is in
 [DEVLOG.md](DEVLOG.md). Newest first; the last ten or so.
 
+### Cycle U10 (30 Dec) — build: the notification's Send, a stuck voice
+
+See [DEVLOG.md](DEVLOG.md).
+- **Check what already does the job:** `SendEditionActivity` already read the settings at the tap for email; the fix was to send every Send through it, not a new trampoline.
+- **A flag that stops mattering takes its tests with it:** `byEmail` went from the notifier, and the run's test of it now tested nothing; the behaviour's test is the tap, in `KindleEmailTest`.
+
 ### Cycle U9 (30 Dec) — build: a failed folder save on the card
 
 See [DEVLOG.md](DEVLOG.md).

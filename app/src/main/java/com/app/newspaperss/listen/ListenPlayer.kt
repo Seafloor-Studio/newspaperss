@@ -480,7 +480,7 @@ class ListenPlayer(
         unsaid = true
         if (++errors >= MAX_ERRORS) {
             silence()
-            _state.update { it.copy(playing = false, error = "The phone's voice isn't working. Check Android's text-to-speech settings, then try again.") }
+            _state.update { it.copy(playing = false, error = "The phone's voice isn't working. Settings › Listening shows the voice this phone has, or offers one. Then try again.") }
             return
         }
         onDone(id)

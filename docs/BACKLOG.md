@@ -25,8 +25,6 @@ Grouped by part of the app. The tag says where each item came from: *device* (yo
 Three reviewers walked every screen from the screenshots and the code, for what a screen offers or says against what the app does (cycle U2). Each item says what's wrong, why it matters to a reader, and the fix. **Your call** marks one a cycle leaves alone until madCode has chosen.
 
 The app says something it doesn't do. Fix the words (no decision needed):
-- [ ] **The "ready" notification's Send** opens the route chosen when the notification was posted; DESIGN says it follows the settings at the tap. Change delivery in between and it sends the old way. *Fix:* resolve the route at the tap (`Notifier.kt`).
-- [ ] **Listen with no voice on the phone** says to check Android's settings, though Settings › Listening already knows there's no engine and offers one. *Fix:* send the reader there (`ArticlePreviewScreen.kt`, `ListenPlayer.kt`).
 - [ ] **Leaving a source out misses its articles held by an unsent edition.** When that edition is let go they come back as waiting under a left-out source, and sit until they expire: the page says left out and shows articles waiting. *Fix:* letting an edition go expires what belongs to a left-out source or feed, stars excepted.
 - [ ] **DESIGN contradicts itself or the code** in four places (Sources "Nothing on it folds" against folding categories; "sending makes every article Sent" in §9 against "one already ✓ keeps Read" in §6, which the code follows; "the newest 14 keep theirs" against Keep 7/14/30; the Feeds page list omits three switches). *Fix:* make each say what the code does.
 
@@ -606,6 +604,7 @@ A first step, if wanted: move `:core` to Kotlin Multiplatform, which also keeps 
 
 ## Done
 
+- [x] **The "ready" notification's Send goes the way set when it's tapped** *(U10)*: shared or emailed, it opens through `SendEditionActivity`, which reads the settings then. And **a stuck phone voice points to Settings › Listening**, which shows the voice the phone has or offers one.
 - [x] **A failed save to the folder shows on the edition's card** *(U9)*: the edition keeps the reason (`folderError`, database version 22); the card and the edition's page show it in the error colour with **Save to folder again**, above Send.
 - [x] **October's one-shot upgrade code is removed** *(U8)*: `dropChargingConstraint` and the podcast log's single-file fold are gone. The key back-fill stays as `noteMissingKeys`/`unkeyed`, for a page too large to read when its key was due.
 - [x] **The blank band on Today is closed** *(U7)*: the build status above a sent edition's card takes no room while it has nothing to say; it was an empty line with its padding, there so TalkBack hears it change.
