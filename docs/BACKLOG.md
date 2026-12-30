@@ -53,7 +53,7 @@ Small, when next in the file:
 - [ ] While Listen plays, each sentence runs the edition's contents query and rewrites the places file (`followTheVoice`); look the article up once per page. Not measured.
 - [ ] The untimed-transcript test is spelled three ways in the article view and the container; "the natural voice is in use" five ways, one without `install.complete`.
 - [ ] Content-mode wording in five places and device short names in two (Today lacks Boox and KOReader); the per-source stepper and the short date each written twice; `LeftOut` screens borrow a whole `SourceDetailViewModel`; the share path repeats Add's category rule.
-- [ ] Orphaned podcast folders aren't swept as orphaned recordings are; `PodcastStore.reuse` repeats `keep` and `complete`; pairs of DAO queries differ by one clause; `observeReadyMarks` duplicates `observeAllWithFinished`.
+- [ ] `PodcastStore.reuse` repeats `keep` and `complete`; pairs of DAO queries differ by one clause; `observeReadyMarks` duplicates `observeAllWithFinished`.
 - [ ] Test-only leftovers: `SyncResult.newArticles`, `TimerAction.Arm.at`, `ArticleDao.setDelivered`'s list form, the `TtrssSubscription.Refused` branches; `SourceEntity.addedAt` is never read.
 - [ ] ARCHITECTURE.md doesn't describe `ClipSpeaker`, `ReadingSpeaker`'s place in the speaker chain or reading places in the Listening diagram, and its delivery diagram says a send acts "only if still READY".
 
@@ -585,6 +585,7 @@ A first step, if wanted: move `:core` to Kotlin Multiplatform, which also keeps 
 
 ## Done
 
+- [x] **Audio whose edition's book is gone is cleared by the next audio run** *(U32)*, as orphaned recordings are by the next download run.
 - [x] **"The episode won't play right now." is made in the natural voice too** *(U31)*: the sentence has one name, and the list the voice makes ahead includes it. The speaker and the list are still two pieces of code; `ReadingsTest` holds the list to what's spoken.
 - [x] **One tt-rss category picker** *(U30)*: Add and Move share `CategoryField` and `CategoryChoices`, strings included. No screen changed.
 - [x] **One `RadioRow` and one `SwitchRow`** *(U29)* in `ui/components`, used at all 20 places; each keeps its own padding, so no screen changed. The four rows the audit said lacked the 48 dp minimum already had it.
