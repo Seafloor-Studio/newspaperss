@@ -3,6 +3,11 @@
 For the next cycle: what each one should do differently. What was built is in
 [DEVLOG.md](DEVLOG.md). Newest first; the last ten or so.
 
+### Cycle U12 (30 Dec) — build: DESIGN's four contradictions
+
+See [DEVLOG.md](DEVLOG.md). Docs only, on a `claude/docs-` branch in a worktree, while U11's pull request waited.
+- **An audit item that says "the page list omits three switches" names no page:** grep the code for the screen's own strings first, then find where DESIGN lists them.
+
 ### Cycle U11 (30 Dec) — build: left out, and held by an unsent edition
 
 See [DEVLOG.md](DEVLOG.md).
