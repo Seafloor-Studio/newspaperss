@@ -452,6 +452,23 @@ class HtmlCleanerTest {
     }
 
     /** A player the e-reader can't play leaves a line where it was, so a lead-in or heading isn't left over nothing. */
+    /**
+     * The episode detector takes these hosts' players as a post's episode, so the cleaner must
+     * leave a way to it: a player only the detector knew was dropped with nothing in its place.
+     */
+    @Test
+    fun everyPodcastPlayerTheDetectorKnowsLeavesAListenLine() {
+        fun line(src: String) = clean("<p>Hear it for yourself:</p><iframe src=\"$src\"></iframe><p>$longText</p>")
+        assertTrue(line("https://widget.spreaker.com/player?episode_id=12345678").contains(">Listen on Spreaker</a></p>"))
+        assertTrue(line("https://pinecast.com/player/0a1b2c3d").contains("<p><a href=\"https://pinecast.com/player/0a1b2c3d\">Listen on Pinecast</a></p>"))
+        assertTrue(line("https://creators.spotify.com/pod/show/a-show/embed/episodes/An-episode-e2abc12").contains(">Listen on Spotify</a></p>"))
+        assertTrue(line("https://player.fm/series/a-show/an-episode/embed").contains(">Listen on Player FM</a></p>"))
+        assertTrue(line("https://embed.podcasts.apple.com/us/podcast/a-show/id123456789?i=1000600000000").contains(">Listen on Apple Podcasts</a></p>"))
+        for (host in com.app.newspaperss.core.episodes.PodcastPlayers.NAMES.keys) {
+            assertTrue(host, line("https://$host/embed/1").contains(">Listen on "))
+        }
+    }
+
     @Test
     fun otherPlayersLeaveALineWhereTheyWere() {
         fun line(html: String) = clean("<p>Hear it for yourself:</p>$html<p>$longText</p>")
