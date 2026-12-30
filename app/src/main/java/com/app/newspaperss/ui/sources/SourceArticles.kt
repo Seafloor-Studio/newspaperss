@@ -1,6 +1,7 @@
 package com.app.newspaperss.ui.sources
 
 import com.app.newspaperss.data.waiting
+import com.app.newspaperss.data.starWaits
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
@@ -324,8 +325,7 @@ internal fun RecentArticle(
     )
 }
 
-/** A star counts unless the article is already in an unsent edition, where it can't change. */
-private fun isStarred(article: ArticleEntity) = article.starredAt != null && article.state != ArticleState.IN_EDITION
+private fun isStarred(article: ArticleEntity) = starWaits(article.state, article.starredAt)
 
 /** Dimmed in the list: done, however it ended, so what's still to come stands out. Not if starred: it's going out again. */
 internal fun looksRead(article: ArticleEntity): Boolean =

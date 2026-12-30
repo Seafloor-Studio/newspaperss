@@ -141,6 +141,15 @@ enum class ArticleEnd(val reachedReader: Boolean) {
     }
 }
 
+/** A star the next build acts on. One on an article already in an unsent edition can't change that edition. */
+fun starWaits(state: ArticleState, starredAt: Instant?): Boolean = starredAt != null && state != ArticleState.IN_EDITION
+
+/**
+ * What the next build may take, if it can be read ([ArticleEntity.unreadable]): a new article, or
+ * a starred one, which a star brings back even when it's done. In SQL, [WAITS_FOR_BUILD].
+ */
+fun waitsForBuild(state: ArticleState, starredAt: Instant?): Boolean = state == ArticleState.NEW || starWaits(state, starredAt)
+
 /** Still to be read: waiting for an edition, or in one that hasn't gone out. Every other state is a done one. */
 val ArticleState.waiting: Boolean get() = this == ArticleState.NEW || this == ArticleState.IN_EDITION
 
