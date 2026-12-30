@@ -3,6 +3,10 @@
 For the next cycle: what each one should do differently. What was built is in
 [DEVLOG.md](DEVLOG.md). Newest first; the last ten or so.
 
+### Cycle U36 (30 Dec) — build: core tidy
+
+See [DEVLOG.md](DEVLOG.md). No fresh-eyes review: nothing behaves differently, and the core's 1,819 tests ran green (with the shared step broken, two went red).
+
 ### Cycle U35 (30 Dec) — build: `KokoroInstall.inUse`, and reuse through keep and complete
 
 See [DEVLOG.md](DEVLOG.md).
