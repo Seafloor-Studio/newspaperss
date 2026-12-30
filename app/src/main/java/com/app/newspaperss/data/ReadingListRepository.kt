@@ -110,8 +110,7 @@ class ReadingListRepository(
     )
 
     /** A star brings a delivered link back, so it's waiting again. */
-    private fun unsent(article: ArticleEntity) =
-        article.state == ArticleState.NEW || (article.starredAt != null && article.state != ArticleState.IN_EDITION)
+    private fun unsent(article: ArticleEntity) = waitsForBuild(article.state, article.starredAt)
 
     /** [unsent] and readable, so an edition will take it ([ArticleEntity.unreadable]). */
     private fun isWaiting(article: ArticleEntity) = article.unreadable == null && unsent(article)

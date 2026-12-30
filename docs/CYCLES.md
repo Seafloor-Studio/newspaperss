@@ -3,6 +3,13 @@
 For the next cycle: what each one should do differently. What was built is in
 [DEVLOG.md](DEVLOG.md). Newest first; the last ten or so.
 
+### Cycle U27 (30 Dec) — build: one definition of what a build takes
+
+See [DEVLOG.md](DEVLOG.md).
+
+- **An audit item can be half done by the time its turn comes.** This one named a bug U2 had fixed; only the duplication was left. Grep for the idea first, as the skill says, and say in the tick what was already done.
+- **Two definitions that must agree across SQL and Kotlin get a test over every state**, not a comment asking people to keep them in step.
+
 ### Cycle U26 (30 Dec) — build: clips get the lines' rule
 
 See [DEVLOG.md](DEVLOG.md).

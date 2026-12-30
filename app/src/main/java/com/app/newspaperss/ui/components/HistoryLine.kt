@@ -1,6 +1,7 @@
 package com.app.newspaperss.ui.components
 
 import com.app.newspaperss.data.waiting
+import com.app.newspaperss.data.starWaits
 import com.app.newspaperss.data.ArticleEnd
 import com.app.newspaperss.data.ArticleEntity
 import com.app.newspaperss.data.ArticleHistory
@@ -29,7 +30,7 @@ fun historyLine(
     zone: ZoneId = ZoneId.systemDefault(),
     locale: Locale = Locale.getDefault(),
 ): String {
-    if (article.starredAt != null && article.state != ArticleState.IN_EDITION) {
+    if (starWaits(article.state, article.starredAt)) {
         return "In your next edition"
     }
     return when (article.state) {

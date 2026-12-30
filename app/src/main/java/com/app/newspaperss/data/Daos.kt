@@ -357,7 +357,7 @@ interface ArticleDao {
         """SELECT id, sourceId, guid, url, title, author, published, NULL AS feedHtml, discoveredAt, state, starredAt,
            originId, originTitle, pageWords, reportedRead, tellUnread, ending, usedUpBy, rememberedAt, viaUrl, paidOnly, paidSkipped, unreadable,
            audioUrl, audioType, audioBytes, audioSeconds, episodeKind, episodePair
-           FROM articles WHERE (state = 'NEW' OR (starredAt IS NOT NULL AND state != 'IN_EDITION')) AND unreadable IS NULL""",
+           FROM articles WHERE $WAITS_FOR_BUILD AND unreadable IS NULL""",
     )
     suspend fun buildCandidates(): List<ArticleEntity>
 
@@ -367,7 +367,7 @@ interface ArticleDao {
     /** Starred links not yet in an edition, whatever their source, left out or not; a link starred in two sources counts once. */
     @Query(
         """SELECT COUNT(DISTINCT CASE WHEN url != '' THEN url ELSE '#' || id END)
-           FROM articles WHERE starredAt IS NOT NULL AND state != 'IN_EDITION' AND unreadable IS NULL""",
+           FROM articles WHERE $STAR_WAITS AND unreadable IS NULL""",
     )
     fun observeStarredWaiting(): Flow<Int>
 
@@ -433,7 +433,7 @@ interface ArticleDao {
     /** Whether any of the source's (or feed's) articles waits for an edition, starred ones included. */
     @Query(
         """SELECT EXISTS(SELECT 1 FROM articles WHERE sourceId = :sourceId AND (:key = '' OR originId = :key)
-           AND (state = 'NEW' OR (starredAt IS NOT NULL AND state != 'IN_EDITION')))""",
+           AND $WAITS_FOR_BUILD)""",
     )
     fun observeWaiting(sourceId: Long, key: String): Flow<Boolean>
 
@@ -1000,6 +1000,12 @@ interface ArticleDao {
     )
     suspend fun ttrssSentWithLink(id: Long): List<ArticleEntity>
 }
+
+/** [starWaits], of the `articles` table. */
+private const val STAR_WAITS = """(starredAt IS NOT NULL AND state != 'IN_EDITION')"""
+
+/** [waitsForBuild], of the `articles` table. */
+private const val WAITS_FOR_BUILD = """(state = 'NEW' OR $STAR_WAITS)"""
 
 /** tt-rss accounts that mark articles read there when they expire here (see [ArticleDao.expireOlderThan]). */
 private const val MARKS_EXPIRED_READ = """SELECT id FROM sources WHERE kind = 'TTRSS' AND paused = 0 AND markReadOnServer = 1 AND markExpiredRead = 1"""

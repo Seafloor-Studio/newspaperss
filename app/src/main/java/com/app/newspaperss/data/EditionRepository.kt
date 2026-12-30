@@ -161,8 +161,7 @@ class EditionRepository(
             val article = db.articles().byId(articleId) ?: return@withTransaction SourceRepository.Toggled.UNCHANGED to null
             val toggled = if (!onlyMark) db.stepMark(articleId, clock.instant()) else {
                 val notDone = article.state.waiting
-                // What a build may be taking: a waiting one, or a skipped or expired one starred since.
-                val candidate = article.state == ArticleState.NEW || (!notDone && article.starredAt != null)
+                val candidate = waitsForBuild(article.state, article.starredAt)
                 when {
                     !notDone && reachedReader(article.state, article.ending) -> SourceRepository.Toggled.UNCHANGED
                     candidate && db.editions().buildingSince(clock.instant().minus(BUILD_HOLD)) -> SourceRepository.Toggled.HELD
