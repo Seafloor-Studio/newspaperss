@@ -21,6 +21,32 @@ Grouped by part of the app. The tag says where each item came from: *device* (yo
   - The four kinds stay as the detector's labels; only Listen loses the special case. Rewrite the rules in `docs/research/episodes-design.md` first, then the code.
 - [ ] **Images and links inside a feed don't reach the phone itself** ([#436](https://github.com/Seafloor-Studio/newspaperss/issues/436), madCode chose (a) on 2 Dec). Refuse loopback (127.x, `::1`) and link-local (169.254.x, `fe80::`) for addresses a feed supplies, checked on each redirect too. Home-network addresses stay allowed on any port, so a feed on your own server keeps its images. Sources and tt-rss addresses the reader types stay unrestricted. Not tt-rss's rule (home addresses only on ports 80 and 443): that guards a server, where the reply can reach a feed's author; on a phone it stays on the phone.
 
+### From the 30 Dec screen audit *(audit)*
+Three reviewers walked every screen from the screenshots and the code, for what a screen offers or says against what the app does (cycle U2). Every screen is reachable and every edition status can be left. Leave out replacing Pause, the left-out feed that couldn't be brought back and Send for a not-sent edition were built with it.
+
+Words that say what the app doesn't do:
+- [ ] **Deleting a sent edition says "The copy on your e-reader stays"; on a Boox the copy is the app's own file and goes** (`EditionDetailScreen.kt`, the delete dialog). Say the book is removed from this device when the reader reads here.
+- [ ] **Onboarding promises a notification when an edition is ready, "Nothing else, ever";** timed runs also say when one couldn't be made or wasn't sent (`OnboardingScreen.kt`, `EditionRun.kt`).
+- [ ] **"Email it to your Kindle: Arrives on your Kindle by itself."** The reader taps Send, then Send in the mail app (`DeliverySettings.kt`). And "Send it myself: Tap Send…" on a Boox, whose button is Read.
+- [ ] **"Mark as not sent" promises "ready to send";** an edition finished on the phone goes back to Read or Skipped (`MarkNotSent.kt`).
+- [ ] **"Not sent" names both a build that failed and an edition released unsent** (Today's earlier editions, the edition's page). "Couldn't be made" for the first.
+- [ ] **The "ready" notification's Send is fixed when posted** unless it was already by email; DESIGN says it follows the settings when tapped (`Notifier.kt`).
+- [ ] **Listen with no voice on the phone** says to check Android's settings, where Settings › Listening knows there's no engine and offers one (`ArticlePreviewScreen.kt`, `ListenPlayer.kt`).
+- [ ] **A tt-rss feed outside the paper's category has a page that doesn't say so,** reached from an old edition's article, and offers Leave out for a feed that isn't in the paper (`feedStatus`).
+
+Debug builds (the natural voice and recordings):
+- [ ] The schedule says "Starts at 4:50 AM" then "70 minutes earlier" for a paper ready by 6:30: the 70 is counted from a lead the reader never sees.
+- [ ] The audio log is only reachable while the natural voice is in use, though it records what recordings did.
+- [ ] A cancelled or failed Kokoro download can't be removed; up to a few hundred MB stays.
+- [ ] Download recordings stays live with every Recordings tick off; a recording's note and "voice instead" switch vanish while paused; Recordings doesn't say a change applies from the next edition opened.
+
+Smaller:
+- [ ] After a failed folder save the screen never says so and can't retry; only the notification does. Deliberate so far (DESIGN). A line on the card and "Save to folder again" would be larger.
+- [ ] A blank band on Today between the masthead and the card when there's no status line; the article view's title is cut to a few letters at 200% text with five actions.
+- [ ] "Your reading list" opens a screen titled "Reading list"; its ⋮ is "Import or export" to TalkBack where every other is "More options".
+- [ ] DESIGN is stale or contradicts itself: Sources "Nothing on it folds" against folding categories; "sending makes every article Sent" (§9) against "one already ✓ keeps Read" (§6, which the code follows); "the newest 14 keep theirs" against Keep 7/14/30; the Feeds page list omits three switches.
+- [ ] The source page still has code for a tt-rss account's own page and for the reading list, which nothing opens (see the architecture audit below).
+
 ### From the 30 Dec architecture audit *(audit)*
 Five reviewers, one per area, each finding read against the code (cycle U1). Dead code is nearly absent everywhere; what's here is rules written in more than one place. The small ones were fixed in the audit's PR.
 
@@ -29,15 +55,15 @@ Worth doing first: a reader could meet these.
 - [ ] **A clip being made when the process ends is never made** (debug builds): its marker is only removed in a `finally`, where a line's marker is judged by how the process ended and needs two crashes. One memory kill leaves that heading in the phone's voice. Give clips the lines' rule.
 - [ ] **"It frees N MB" counts audio another edition still links to** (`PodcastStore.bytes(editionId)`); the all-editions total already counts each file once.
 - [ ] **Two lists of podcast-player hosts have drifted** (`HtmlCleaner.PLAYERS`, `EpisodeDetector.PLAYERS`): a Spreaker or Pinecast player counts as an episode embed and is then dropped from the article with no "Listen on" line. One table both read.
-- [ ] **A site resumed from its own page isn't fetched** until the next sync; Resume in Settings fetches at once (`SourceDetailViewModel.togglePaused`/`startAgain` against `FeedsFromViewModel.resume`).
-- [ ] **Today's "N starred articles are waiting" leaves out stars in a moved feed** the build will take (`observeStarredWaiting` needs `paused = 0`; the builder also takes the retiring feeds). "What the next build takes" is spelled in five places; one SQL fragment.
+- [x] **A site brought back from its own page is fetched at once** (cycle U2, with Leave out).
+- [ ] **"What the next build takes" is spelled in five places** (the starred count no longer leaves out a moved or left-out feed's stars, cycle U2). Was: **Today's "N starred articles are waiting" leaves out stars in a moved feed** the build will take (`observeStarredWaiting` needs `paused = 0`; the builder also takes the retiring feeds). "What the next build takes" is spelled in five places; one SQL fragment.
 - [ ] **A saved link's title can keep a "| Author" ending an edition would cut:** `PageTitle.of` parses the page a second time and passes no author or publisher name to the cleaner. One function returning title and words from one `extract`.
 
 Structure, larger:
 - [ ] **"Released as not sent" is `FAILED` plus one of four sentences in `error`,** matched in SQL and parsed back in Kotlin at 12 places. A `released` column filled by a migration.
 - [ ] **`Readings` is a one-edition cache that five callers build and throw away,** opening the book each time. Make what `find` loads an immutable value the book carries.
 - [ ] **The article route is the only large screen without a ViewModel** (`MainActivity`): it reads the edition's contents twice and the edition three ways, and reading-place rules sit in four files. "Mark finished, then forget the place" is written twice (`MainActivity`, `AppContainer`).
-- [ ] **A tt-rss account's own page can't be reached, but its code, two tests and a DESIGN line remain,** and with it went the only way to pause tt-rss at all: a tt-rss feed's page offers "Leave out of my paper", not Pause. **Your call:** delete the dead page code (tt-rss can then only be left out feed by feed, or signed out), or add a Pause beside Resume in Settings › Feeds from.
+- [ ] **A tt-rss account's own page can't be reached, but its code, two tests and a DESIGN line remain.** Decided 30 Dec: no switch for a whole account; Leave out is per source, and an account an older version paused keeps Bring back in Settings. Delete the dead page code.
 - [ ] **`PodcastStore` and `RecordingStore` carry the same file plumbing** (hash, link-or-copy, bytes by inode, safe read and write), drifted: only one survives its folder being deleted mid-write.
 - [ ] **What's said around a recording is built twice** (`ReadingSpeaker` speaks it, `Readings.spokenAround` makes it) and matched by the text's hash; "The episode won't play right now." is already missing from the second.
 - [ ] **A second banner writer, `episodeNote`, survives for one failure path** with wording DESIGN doesn't have. Show `listenBanner` or nothing there, and shrink `EpisodeJudgement` to its kind.
