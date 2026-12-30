@@ -1293,7 +1293,9 @@ whose Kindle and KOReader answers ask for more on the same page).
     removing it, the same for a phone feed, a curated list and a tt-rss
     feed. It asks first, saying what happens: the source stays (under
     Left out on Sources, or in your tt-rss) and isn't fetched, and its waiting
-    articles go, except starred ones, which still go in your paper. Left
+    articles go, except starred ones, which still go in your paper. Ones
+    held by an edition not yet sent stay in it, and go too if that edition
+    is let go (deleted, or replaced by a newer one). Left
     out, its page says "Left out of your paper" and offers only **Bring
     back**, which fetches it at once. On Sources it moves to the Left out
     page, whichever kind it is and whatever its category.
