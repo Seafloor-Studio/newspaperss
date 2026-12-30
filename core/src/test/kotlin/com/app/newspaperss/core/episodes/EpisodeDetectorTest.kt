@@ -3,6 +3,7 @@ package com.app.newspaperss.core.episodes
 import com.app.newspaperss.core.feed.Enclosure
 import com.app.newspaperss.core.feed.FeedItem
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 /** Cases the corpus can't hold: hostile posts, and the few posts tt-rss sends at a time. */
@@ -39,6 +40,18 @@ class EpisodeDetectorTest {
         )
         assertEquals(EpisodeKind.NOTES, verdicts.getValue("1").kind)
         assertEquals(EpisodeKind.ARTICLE, verdicts.getValue("2").kind)
+    }
+
+    /** A podcast host's player is the post's episode by the frame's own host, not a link in its address. */
+    @Test
+    fun aPlayerIsKnownByItsHostNotByALinkInItsAddress() {
+        fun embed(src: String) = EpisodeDetector.signals(EpisodePost("1", "A post", "https://a.example/1", "<p>Words.</p><iframe src=\"$src\"></iframe>", emptyList())).embed
+        assertEquals("https://widget.spreaker.com/player?episode_id=12345678", embed("https://widget.spreaker.com/player?episode_id=12345678"))
+        assertEquals("//embed.podcasts.apple.com/us/podcast/a-show/id123456789", embed("//embed.podcasts.apple.com/us/podcast/a-show/id123456789"))
+        assertEquals("https://Player.FM/series/a-show/an-episode/embed", embed("https://Player.FM/series/a-show/an-episode/embed"))
+        assertNull("a like button for a show's page", embed("https://www.facebook.com/plugins/like.php?href=https%3A%2F%2Fpodcasts.apple.com%2Fus%2Fpodcast%2Fid1"))
+        assertNull(embed("https://example.com/?u=player.fm"))
+        assertNull(embed("https://notspreaker.com/player"))
     }
 
     @Test

@@ -451,7 +451,6 @@ class HtmlCleanerTest {
         assertFalse("other players still go", clean("""<iframe src="https://ads.example.com/x"></iframe><p>$longText</p>""").contains("iframe"))
     }
 
-    /** A player the e-reader can't play leaves a line where it was, so a lead-in or heading isn't left over nothing. */
     /**
      * The episode detector takes these hosts' players as a post's episode, so the cleaner must
      * leave a way to it: a player only the detector knew was dropped with nothing in its place.
@@ -469,6 +468,7 @@ class HtmlCleanerTest {
         }
     }
 
+    /** A player the e-reader can't play leaves a line where it was, so a lead-in or heading isn't left over nothing. */
     @Test
     fun otherPlayersLeaveALineWhereTheyWere() {
         fun line(html: String) = clean("<p>Hear it for yourself:</p>$html<p>$longText</p>")
