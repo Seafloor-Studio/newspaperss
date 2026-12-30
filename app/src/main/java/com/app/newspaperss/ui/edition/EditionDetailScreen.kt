@@ -51,6 +51,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.app.newspaperss.data.ArticleState
+import com.app.newspaperss.data.waiting
 import com.app.newspaperss.data.EditionContent
 import com.app.newspaperss.data.EditionEntity
 import com.app.newspaperss.data.EditionFinish
@@ -476,7 +477,7 @@ private fun ContentRow(
     val entry = content.entry
     val state = content.state
     // Sent, or anything else that keeps it from coming back for another edition.
-    val ended = state == ArticleState.DELIVERED || state == ArticleState.SKIPPED || state == ArticleState.EXPIRED
+    val ended = state != null && !state.waiting
     val reached = state != null && ended && reachedReader(state, content.ending)
     // In a sent edition the page already says the articles were sent; only one that wasn't says how it ended.
     val sentWithIt = editionSent && state != null && sentInEdition(state, content.ending)

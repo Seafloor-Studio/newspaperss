@@ -46,7 +46,7 @@ internal suspend fun AppDatabase.markDone(article: ArticleEntity, now: Instant, 
  * tell, before the tap is done, what it will make of the edition. Which ✓ it is doesn't matter there.
  */
 internal fun steppedMark(state: ArticleState, ending: ArticleEnd?): Pair<ArticleState, ArticleEnd?> = when {
-    state == ArticleState.NEW || state == ArticleState.IN_EDITION -> ArticleState.DELIVERED to ArticleEnd.READ_HERE
+    state.waiting -> ArticleState.DELIVERED to ArticleEnd.READ_HERE
     reachedReader(state, ending) && !sentInEdition(state, ending) -> ArticleState.SKIPPED to ArticleEnd.SKIPPED
     else -> ArticleState.IN_EDITION to null
 }
@@ -67,7 +67,7 @@ internal fun steppedMark(state: ArticleState, ending: ArticleEnd?): Pair<Article
  */
 internal suspend fun AppDatabase.stepMark(articleId: Long, now: Instant): SourceRepository.Toggled = withTransaction {
     val article = articles().byId(articleId) ?: return@withTransaction SourceRepository.Toggled.UNCHANGED
-    val notDone = article.state == ArticleState.NEW || article.state == ArticleState.IN_EDITION
+    val notDone = article.state.waiting
     // One read before its edition went keeps that ending, and went to the e-reader all the same.
     val toSkip = !notDone && reachedReader(article.state, article.ending) && !sentInEdition(article.state, article.ending) &&
         !articles().inSentEdition(articleId)

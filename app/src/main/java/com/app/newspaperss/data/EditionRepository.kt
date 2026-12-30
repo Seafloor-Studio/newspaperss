@@ -158,7 +158,7 @@ class EditionRepository(
             if (articleId !in db.editions().articleIds(editionId)) return@withTransaction SourceRepository.Toggled.UNCHANGED to null
             val article = db.articles().byId(articleId) ?: return@withTransaction SourceRepository.Toggled.UNCHANGED to null
             val toggled = if (!onlyMark) db.stepMark(articleId, clock.instant()) else {
-                val notDone = article.state == ArticleState.NEW || article.state == ArticleState.IN_EDITION
+                val notDone = article.state.waiting
                 // What a build may be taking: a waiting one, or a skipped or expired one starred since.
                 val candidate = article.state == ArticleState.NEW || (!notDone && article.starredAt != null)
                 when {
@@ -222,7 +222,7 @@ class EditionRepository(
             if (db.editions().byId(editionId)?.status != EditionStatus.READY || id !in db.editions().articleIds(editionId)) return@withTransaction false
             val article = db.articles().byId(id) ?: return@withTransaction false
             if (article.state != tap.after.state || article.ending != tap.after.ending) return@withTransaction false
-            val toNotDone = before.state == ArticleState.NEW || before.state == ArticleState.IN_EDITION
+            val toNotDone = before.state.waiting
             // What tt-rss has and is to be told: as before the tap if nothing was told since, else
             // as marking it not done ([ArticleDao.markNotDone]) or done again leaves them.
             val (reportedRead, tellUnread) = when {

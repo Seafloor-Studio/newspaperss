@@ -151,7 +151,7 @@ sealed interface AddState {
     data class NoFeed(val site: String, val page: String?, val list: CuratedList?) : AddState
 
     /** tt-rss didn't subscribe, [reason] in words. [couldntFetch]: it couldn't download or read the feed the phone found. */
-    data class Refused(val title: String, val reason: String, val couldntFetch: Boolean, val page: String?) : AddState
+    data class Refused(val reason: String, val couldntFetch: Boolean, val page: String?) : AddState
 }
 
 /**
@@ -387,7 +387,7 @@ class SourcesViewModel(
                         if (open) _add.value = known else notify(alreadyLine(known))
                     }
                     is TtrssRepository.Subscribed.Failed ->
-                        if (open) _add.value = AddState.Refused(title, answer.reason, answer.couldntFetch, request.page)
+                        if (open) _add.value = AddState.Refused(answer.reason, answer.couldntFetch, request.page)
                         else notify("tt-rss didn't add $title. ${answer.reason}")
                 }
             }
@@ -396,7 +396,7 @@ class SourcesViewModel(
                 // Added again while its Undo was running: that request couldn't start.
                 val asking = add.value as? AddState.Asking
                 if (asking?.request?.feedUrl == outcome.request.feedUrl) {
-                    _add.value = AddState.Refused(title, "It was being taken out of your tt-rss just then. Add it again now if you want it.", false, asking.request.page)
+                    _add.value = AddState.Refused("It was being taken out of your tt-rss just then. Add it again now if you want it.", false, asking.request.page)
                 }
                 notify(outcome.error?.let { "Couldn't take $title out of your tt-rss. $it" } ?: "Took $title out of your tt-rss.")
             }

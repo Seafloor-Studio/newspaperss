@@ -26,7 +26,10 @@ fun KindleNote(how: KindleSend) {
         KindleSend.EMAIL -> EMAILED
     }
     Text(
-        "$first $NOT_THERE",
+        when (how) {
+            KindleSend.APP -> KINDLE_NOTE
+            KindleSend.EMAIL -> KINDLE_EMAIL_NOTE
+        },
         style = MaterialTheme.typography.bodyMedium,
         // Its own TalkBack stop even inside Today's clickable card, which would otherwise fold it into the card.
         modifier = Modifier.padding(top = 12.dp).semantics(mergeDescendants = true) { contentDescription = "$first $NOT_THERE_SPOKEN" },

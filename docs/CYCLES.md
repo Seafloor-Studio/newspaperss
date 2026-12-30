@@ -3,6 +3,13 @@
 For the next cycle: what each one should do differently. What was built is in
 [DEVLOG.md](DEVLOG.md). Newest first; the last ten or so.
 
+### Cycle U1 (30 Dec) — audit: architecture and code cleanliness
+
+See [DEVLOG.md](DEVLOG.md). Five read-only reviewers by area; findings in BACKLOG.md.
+- **Ask each reviewer to count names, not only read.** The ones that listed every declaration and counted its uses could say "no dead code" with a basis; the same sweep found the two test-only constants.
+- **Merge main before the full run, not after.** Two PRs merged mid-cycle touched a file a cleanup had edited; the run before the merge had to be followed by another.
+- **A `state.waiting` on a nullable state doesn't compile, which is the point:** each of the 12 copies had its own answer for null, and the compiler made each one be chosen.
+
 ### Cycle T3 (31 Oct) — build: code only tests kept alive goes
 
 See [DEVLOG.md](DEVLOG.md). The last of the Tech debt cycles.
