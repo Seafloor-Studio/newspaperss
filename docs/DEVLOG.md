@@ -28,6 +28,7 @@ caught, and what got in the way. Newest first. Times are Pacific.
 ### Orphaned audio (cycle U32)
 - **Why:** from the architecture audit (debug builds, the natural voice). An edition's audio is deleted just after its book. If the app died in between, a finished edition's audio stayed for good: nothing looks at a finished one again. Recordings already had a sweep for this.
 - **Changed:** each audio run starts by clearing the audio of editions whose book is gone, and says so in the audio log.
+- **Review:** found no way for it to delete audio that should stay (books, audio and the database live in the same place, and a build never reuses an edition's id). Two things fixed: an older test had stopped reaching the code it was for, since the new clearing got there first, and a database error in the clearing would have ended the run. Left: with the natural voice off no run starts, so leftovers wait for Delete audio in Settings.
 
 ### One sentence left in the phone's voice (cycle U31)
 - **Why:** from the architecture audit (debug builds, the natural voice). What the voice says around a recording is spoken by one piece of code and listed by another, so the natural voice can make it ahead. The list had already fallen behind: "The episode won't play right now.", said when an episode after the edition can't be played, was never made, so it came in the phone's voice.
