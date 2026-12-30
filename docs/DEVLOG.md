@@ -20,7 +20,8 @@ caught, and what got in the way. Newest first. Times are Pacific.
 
 ### The log nobody could open (cycle U22)
 - **Why:** from the screen audit (debug builds). The audio log records what recordings did as well as the natural voice, but its button was only on Voices and audio, a page that exists only while the natural voice is in use.
-- **Changed:** with that page not there, Listening ends with **Audio log**, under the downloads, once the log holds a line. A reader who never had a recording or the natural voice sees nothing new.
+- **Changed:** with that page not there, Listening ends with **Audio log**, under the downloads, once the log holds a line; with an empty log nothing new shows.
+- **Review:** no bug. It confirmed recordings and playback write to the same log whether or not Kokoro is installed, and that an open dialog survives rotation. Left: the button appears a moment after the page opens, and a first line written while the page is open shows it only on the next visit.
 
 ### Schedule's two numbers (cycle U21)
 - **Why:** from the screen audit (debug builds, the natural voice). For a paper ready by 6:30, Schedule said "Starts at 4:50 AM" and then "the paper starts 70 minutes earlier". That is 100 minutes; the 70 was counted from the usual start half an hour before the ready time, which no screen shows.

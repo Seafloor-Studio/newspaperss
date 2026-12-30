@@ -7,6 +7,8 @@ For the next cycle: what each one should do differently. What was built is in
 
 See [DEVLOG.md](DEVLOG.md).
 
+- **A stacked branch carries a stale copy of the docs.** U20's branch still showed U12's backlog item unticked, because it was cut before main ticked it; "ticking" it there added a duplicate that only the rebase's diff showed. Before fixing a doc on a stacked branch, look at `origin/main`'s copy, and read `git diff origin/main -- docs/` after every rebase.
+
 ### Cycle U21 (30 Dec) — build: Schedule's two numbers
 
 See [DEVLOG.md](DEVLOG.md). Words only, so no fresh-eyes review; the screenshot is the check.

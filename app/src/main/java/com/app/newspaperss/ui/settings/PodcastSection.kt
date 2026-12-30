@@ -392,8 +392,8 @@ internal fun DeleteAudio(vm: SettingsViewModel) {
 
 /**
  * What the making and the recordings did, run by run, to share with whoever's fixing it.
- * [onlyWithLines] on Listening, where it stands in for the Voices and audio page: a reader who
- * never had a recording or the natural voice has no log to be offered.
+ * [onlyWithLines] on Listening, where it stands in for the Voices and audio page: an empty log
+ * isn't offered. Read once, so a first line written while the page is open shows on the next visit.
  */
 @Composable
 internal fun PodcastLogButton(vm: SettingsViewModel, onlyWithLines: Boolean = false) {
