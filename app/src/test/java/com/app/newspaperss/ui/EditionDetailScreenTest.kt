@@ -643,12 +643,13 @@ class EditionDetailScreenTest {
         fun card() = compose.onNodeWithText("Tuesday Morning Edition").fetchSemanticsNode().boundsInRoot.top
         fun status() = compose.onNodeWithTag(BUILD_STATUS).fetchSemanticsNode()
         val closed = card()
-        assertEquals(0f, status().boundsInRoot.height)
+        // Its size, not its bounds: an empty line has no width, so its bounds are empty whatever its height.
+        assertEquals(0, status().size.height)
 
         work.value = work(WorkInfo.State.ENQUEUED)
         compose.idleUntil { vm.state.value.build == BuildState.Syncing }
         compose.waitForIdle()
-        assertTrue("the status has its line while it speaks", status().boundsInRoot.height > 0f)
+        assertTrue("the status has its line while it speaks", status().size.height > 0)
         assertTrue(card() > closed)
     }
 
