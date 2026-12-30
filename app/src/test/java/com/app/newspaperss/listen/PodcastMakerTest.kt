@@ -787,6 +787,27 @@ class PodcastMakerTest {
         assertEquals(7, store.linesMade(id, 0))
     }
 
+    /**
+     * An edition's audio goes with its book. If the app died between the two, the audio of a
+     * finished podcast would stay for good, as nothing looks at a finished one: the next run clears it.
+     */
+    @Test
+    fun finishedAudioWhoseBookIsGoneIsClearedByTheNextRun() {
+        inUse()
+        val gone = edition("Wednesday", knots)
+        val kept = edition("Thursday", lagos)
+        request(gone)
+        request(kept)
+        make()
+        assertTrue(store.finished(gone) && store.finished(kept))
+
+        File(editionsDir, runBlocking { db.editions().byId(gone)!!.fileName!! }).delete()
+        make()
+
+        assertEquals(listOf(kept), store.editions())
+        assertTrue("the other's audio is untouched", store.finished(kept) && store.made(kept, 0))
+    }
+
     private fun inUse(voice: PodcastVoice = PodcastVoice.HEART) = runBlocking {
         settings.update { it.copy(listenVoice = ListenVoice.PODCAST, podcastVoice = voice, podcastPace = 1.2f) }
     }
