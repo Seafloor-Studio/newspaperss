@@ -23,7 +23,7 @@ class Converters {
 
 @Database(
     entities = [SourceEntity::class, ArticleEntity::class, EditionEntity::class, EditionArticleEntity::class, DeliveredUrlEntity::class, PublicationEntity::class, TtrssStarEntity::class],
-    version = 22,
+    version = 23,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -357,12 +357,29 @@ abstract class AppDatabase : RoomDatabase() {
             }
         }
 
+        // "Released as not sent" was FAILED plus one of four sentences in `error`, matched
+        // wherever it mattered. The sentences stay as the note the reader sees.
+        val MIGRATION_22_23 = object : Migration(22, 23) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE editions ADD COLUMN released TEXT")
+                db.execSQL(
+                    """UPDATE editions SET released = CASE error
+                         WHEN 'This one wasn''t marked as sent, so its articles went back for your next edition.' THEN 'GAVE_BACK'
+                         WHEN 'Not sent; its articles went back for the next edition.' THEN 'GAVE_BACK'
+                         WHEN 'Everything in this one was read or skipped, so nothing went back for your next edition.' THEN 'READ'
+                         WHEN 'Everything in this one was skipped, so nothing went back for your next edition.' THEN 'SKIPPED'
+                       END
+                       WHERE status IN ('FAILED', 'DELETED')""",
+                )
+            }
+        }
+
         // Characters per piece: at four bytes each, well inside the window.
         private const val OVERSIZED_PIECE = 200_000
         private const val OVERSIZED_UNREAD = 5_000_000
 
         fun open(context: Context): AppDatabase =
             Room.databaseBuilder(context, AppDatabase::class.java, "newspaperss.db")
-                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22).build()
+                .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10, MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16, MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19, MIGRATION_19_20, MIGRATION_20_21, MIGRATION_21_22, MIGRATION_22_23).build()
     }
 }

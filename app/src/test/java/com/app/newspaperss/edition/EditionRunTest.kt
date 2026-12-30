@@ -284,7 +284,7 @@ class EditionRunTest {
         folderErrors.clear()
         duringCopy = {
             db.articles().release(id)
-            db.editions().update(db.editions().byId(id)!!.copy(status = EditionStatus.FAILED, error = EditionBuilder.NOT_SENT))
+            db.editions().update(db.editions().byId(id)!!.copy(status = EditionStatus.FAILED, error = EditionBuilder.NOT_SENT, released = com.app.newspaperss.data.releasedBy(EditionBuilder.NOT_SENT)))
         }
 
         assertNull(run.saveToFolder(id))

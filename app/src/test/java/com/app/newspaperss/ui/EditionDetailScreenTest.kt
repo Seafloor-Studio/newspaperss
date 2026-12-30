@@ -125,7 +125,7 @@ class EditionDetailScreenTest {
         val ids = titles.map { db.articles().insertIgnoring(ArticleEntity(sourceId = source, guid = it, url = "https://example.com/$it", title = it, state = articleState)) }
         if (withFile) editionsDir.resolve("$name.epub").writeText("epub")
         val editionId = db.editions().insert(
-            EditionEntity(title = "Tuesday Morning Edition", status = status, fileName = "$name.epub", articleCount = titles.size, minutes = 12.0, error = error),
+            EditionEntity(title = "Tuesday Morning Edition", status = status, fileName = "$name.epub", articleCount = titles.size, minutes = 12.0, error = error, released = com.app.newspaperss.data.releasedBy(error)),
         )
         db.editions().insertArticles(
             titles.mapIndexed { i, title ->
@@ -355,7 +355,7 @@ class EditionDetailScreenTest {
     fun anEditionReleasedAsNotSentCanStillBeMarkedAsSent() {
         // A newer edition was made first: this one was released, its articles back to waiting.
         val (id, articles) = edition(EditionStatus.FAILED, listOf("A story"), articleState = ArticleState.NEW)
-        runBlocking { db.editions().update(db.editions().byId(id)!!.copy(error = EditionBuilder.NOT_SENT)) }
+        runBlocking { db.editions().update(db.editions().byId(id)!!.copy(error = EditionBuilder.NOT_SENT, released = com.app.newspaperss.data.releasedBy(EditionBuilder.NOT_SENT))) }
         show(id)
 
         compose.onNodeWithText("Mark as sent").performClick()
@@ -378,9 +378,7 @@ class EditionDetailScreenTest {
             Case(EditionStatus.DELIVERED, null, withFile = true, markAsSent = false, fileGone = false),
             Case(EditionStatus.DELIVERED, null, withFile = false, markAsSent = false, fileGone = true),
             Case(EditionStatus.FAILED, EditionBuilder.NOT_SENT, withFile = true, markAsSent = true, fileGone = false),
-            Case(EditionStatus.FAILED, EditionBuilder.OLD_NOT_SENT, withFile = true, markAsSent = true, fileGone = false),
             Case(EditionStatus.FAILED, EditionBuilder.NOT_SENT, withFile = false, markAsSent = false, fileGone = true),
-            Case(EditionStatus.FAILED, EditionBuilder.OLD_NOT_SENT, withFile = false, markAsSent = false, fileGone = true),
             Case(EditionStatus.FAILED, EditionBuilder.INTERRUPTED, withFile = false, markAsSent = false, fileGone = false),
             Case(EditionStatus.FAILED, EditionBuilder.STOPPED, withFile = false, markAsSent = false, fileGone = false),
             Case(EditionStatus.FAILED, EditionBuilder.UNEXPECTED, withFile = false, markAsSent = false, fileGone = false),
@@ -448,7 +446,7 @@ class EditionDetailScreenTest {
         // A newer edition lets this one go unsent: only what's still to come goes back.
         runBlocking {
             db.articles().release(id)
-            db.editions().update(db.editions().byId(id)!!.copy(status = EditionStatus.FAILED, error = EditionBuilder.NOT_SENT))
+            db.editions().update(db.editions().byId(id)!!.copy(status = EditionStatus.FAILED, error = EditionBuilder.NOT_SENT, released = com.app.newspaperss.data.releasedBy(EditionBuilder.NOT_SENT)))
         }
         assertEquals(listOf(ArticleState.DELIVERED, ArticleState.NEW), runBlocking { articles.map { db.articles().byId(it)!!.state } })
 
@@ -570,15 +568,6 @@ class EditionDetailScreenTest {
         assertEquals(SourceRepository.Toggled.HELD, runBlocking { repo.toggleDone(id, articles[0]) })
 
         assertEquals(SourceRepository.Toggled.CHANGED, runBlocking { repo.toggleDone(ready, inIt[0]) })
-    }
-
-    @Test
-    fun anEditionReleasedUnderTheOlderWordingCanBeMarkedAsSent() {
-        val (id, articles) = edition(EditionStatus.FAILED, listOf("A story"), articleState = ArticleState.NEW, error = EditionBuilder.OLD_NOT_SENT)
-        show(id)
-        compose.onNodeWithText("Mark as sent").performClick()
-        compose.idleUntil { statusOf(id) == EditionStatus.DELIVERED }
-        assertEquals(ArticleState.DELIVERED, runBlocking { db.articles().byId(articles[0]) }?.state)
     }
 
     @Test

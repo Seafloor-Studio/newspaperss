@@ -426,7 +426,6 @@ class ListenAppTest {
             Triple(EditionStatus.READY, null, true),
             Triple(EditionStatus.DELIVERED, null, true),
             Triple(EditionStatus.FAILED, EditionBuilder.NOT_SENT, true),
-            Triple(EditionStatus.FAILED, EditionBuilder.OLD_NOT_SENT, true),
             Triple(EditionStatus.FAILED, "Couldn't reach any of your sources.", false),
             Triple(EditionStatus.BUILDING, null, false),
         )
@@ -438,7 +437,7 @@ class ListenAppTest {
         }
         for ((status, error, offered) in cases) {
             val id = edition("$status $error")
-            runBlocking { db.editions().update(db.editions().byId(id)!!.copy(status = status, error = error)) }
+            runBlocking { db.editions().update(db.editions().byId(id)!!.copy(status = status, error = error, released = com.app.newspaperss.data.releasedBy(error))) }
             progress.set(id, ListenPosition(1, 0))
             show(id)
             assertEquals("$status $error", offered, compose.onAllNodesWithText("Resume · 3 min left").fetchSemanticsNodes().isNotEmpty())
@@ -512,7 +511,7 @@ class ListenAppTest {
         compose.idleUntil { player.state.value.editionId == id && player.state.value.playing }
 
         // As EditionBuilder.releaseUndelivered does when the next edition is planned.
-        runBlocking { db.editions().update(db.editions().byId(id)!!.copy(status = EditionStatus.FAILED, error = EditionBuilder.NOT_SENT)) }
+        runBlocking { db.editions().update(db.editions().byId(id)!!.copy(status = EditionStatus.FAILED, error = EditionBuilder.NOT_SENT, released = com.app.newspaperss.data.releasedBy(EditionBuilder.NOT_SENT))) }
         compose.idleUntil { compose.onAllNodesWithText(EditionBuilder.NOT_SENT).fetchSemanticsNodes().isNotEmpty() }
 
         assertTrue("Listen stays", compose.onAllNodesWithText("Listen", substring = true).fetchSemanticsNodes().isNotEmpty())
