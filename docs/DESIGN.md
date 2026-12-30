@@ -942,6 +942,8 @@ whose Kindle and KOReader answers ask for more on the same page).
   - A page with nothing to say is passed over the way the listener was going: ⏮
     goes on back past it.
   A pair's title is cut to about 45 characters, so the banner fits.
+  If those choices can't be worked out (the edition's book can't be read),
+  there's no banner: nothing is guessed from the post's kind.
   A source that posts episodes says how often, among its newest judged posts, in
   its settings sheet: "Posts episodes: 9 of the last 17 posts". Release builds
   never judge posts, so show none of this. See [episodes-design.md](research/episodes-design.md).

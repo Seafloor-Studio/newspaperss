@@ -45,13 +45,11 @@ Structure, larger:
 - [ ] **The article route is the only large screen without a ViewModel** (`MainActivity`): it reads the edition's contents twice and the edition three ways, and reading-place rules sit in four files. "Mark finished, then forget the place" is written twice (`MainActivity`, `AppContainer`).
 - [ ] **`PodcastStore` and `RecordingStore` carry the same file plumbing** (hash, link-or-copy, bytes by inode, safe read and write), drifted: only one survives its folder being deleted mid-write.
 - [ ] **What's said around a recording is built twice** (`ReadingSpeaker` speaks it, `Readings.spokenAround` makes it) and matched by the text's hash; "The episode won't play right now." is already missing from the second.
-- [ ] **A second banner writer, `episodeNote`, survives for one failure path** with wording DESIGN doesn't have. Show `listenBanner` or nothing there, and shrink `EpisodeJudgement` to its kind.
 - [ ] **The tt-rss category picker is built twice** (Add, Move), state and strings included.
 - [ ] **Radio and switch rows are hand-built at about 20 places** with paddings from 4 to 12 dp; four in Settings lack the 48 dp minimum. One `RadioRow` and `SwitchRow` in `ui/components`.
 - [ ] **Onboarding counts the reader's sites three ways** through two view models, and has two OPML imports that word their results differently.
 - [ ] **The cleaner and `ArticleBody` both level headings and tidy ids;** `HtmlCleaner.normalizeHeadings` changes nothing the book keeps but one six-level case. Its URL helpers belong in `net/Urls.kt`, and `clean()`'s pass order deserves a comment.
 - [ ] **`markDelivered`'s two flags always travel together, and `markSentByHand` is `markSent`** (13 test call sites); `undoMark` checks for a build outside its transaction.
-- [ ] **A timed build's check-then-replace is two steps:** a manual build starting between them is cancelled (`EditionWorker.buildNow`).
 
 Small, when next in the file:
 - [ ] Substack Notes and galleries are two near-identical loops in `HtmlCleaner`; the "read also" phrases are spelled in three regexes; regexes compiled per element in `EpisodeDetector` (204, 381), `FeedFinder` (232), `FeedParser` (447); `FeedFinder` parses one page three times.
@@ -590,6 +588,8 @@ A first step, if wanted: move `:core` to Kotlin Multiplatform, which also keeps 
 
 ## Done
 
+- [x] **One banner writer above an article** *(U28)*: `episodeNote` and `EpisodeJudgement` are gone; with Listen's decision missing there's no banner.
+- [x] **A timed build's check-then-replace is two steps** *(U28, checked and left)*: the gap is a few milliseconds, and the run that would be cancelled has only just started, so the timed run that replaces it makes the same paper. No atomic form exists in WorkManager; not worth a lock.
 - [x] **"What the next build takes" is said once in SQL and once in Kotlin** *(U27)*, with a test that holds the two together. The bug the item named was fixed in U2.
 - [x] **A clip in flight when Android took the app is made next time** *(U26)*: clips follow the lines' rule, two crashes running before the phone's voice has it.
 - [x] **A recording's note and its switch to the voice stay while paused** *(U25)*.

@@ -3,6 +3,13 @@
 For the next cycle: what each one should do differently. What was built is in
 [DEVLOG.md](DEVLOG.md). Newest first; the last ten or so.
 
+### Cycle U28 (30 Dec) — build: one banner writer
+
+See [DEVLOG.md](DEVLOG.md).
+
+- **Work out what a race costs before fixing it.** The timed-build item was a real two-step check, but the loser is a build a few milliseconds old and the winner makes the same paper. "Checked and left, with why" is a finished item.
+- **Tests that passed a fallback's text were testing the fallback.** Five screen tests got their "Episode notes" line from the old writer; they now pass the real banner, or wait on the article.
+
 ### Cycle U27 (30 Dec) — build: one definition of what a build takes
 
 See [DEVLOG.md](DEVLOG.md).
