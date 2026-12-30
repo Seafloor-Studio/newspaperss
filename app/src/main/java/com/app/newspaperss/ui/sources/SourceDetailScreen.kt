@@ -159,6 +159,9 @@ fun SourceDetailScreen(viewModel: SourceDetailViewModel, onBack: () -> Unit, onG
     val articles = detail?.articles.orEmpty()
     val publication = detail?.text
     val offered = offeredSettings(viewModel, source, publication, detail?.paidOnly, articles)
+    val outside = viewModel.isFeed && outsideThePaper(publication, source)
+    // A sheet or dialog open when a check finds the feed outside the category closes: its row is gone too.
+    LaunchedEffect(outside) { if (outside) { settingsOpen = false; choosingMode = false; leavingOut = false } }
     val knownTitle = publication?.title ?: articles.firstNotNullOfOrNull { it.originTitle }
     val feedTitle = knownTitle ?: "A feed"
     val scope = rememberCoroutineScope()
@@ -241,7 +244,7 @@ fun SourceDetailScreen(viewModel: SourceDetailViewModel, onBack: () -> Unit, onG
                     }
                     // Left out, its sheet would hold only Bring back, which is the button above. Outside the
                     // paper's category, nothing set here would reach the paper.
-                    if (!(if (viewModel.isFeed) publication?.leftOut == true || publication?.outsideCategory == true else source.paused)) {
+                    if (!(if (viewModel.isFeed) publication?.leftOut == true || outside else source.paused)) {
                         SettingsRow(settingsSummary(offered, publication, detail?.defaultMax ?: 1, nounFor(source, viewModel.isFeed)), onClick = { settingsOpen = true })
                     }
                     // One visible rule: above it the source, below it its articles.

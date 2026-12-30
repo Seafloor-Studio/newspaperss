@@ -1551,6 +1551,8 @@ class ScreenshotTest {
         runBlocking {
             val account = db.sources().ofKind(com.app.newspaperss.data.SourceKind.TTRSS).single().id
             db.sources().savePublication(db.sources().publication(account, "5")!!.copy(listed = false, outsideCategory = true))
+            db.sources().setTtrssCategory(account, 99, "News")
+            db.sources().setFeedsListed(account, clock.instant())
         }
         shoot("08s-ttrss-feed-outside-category", ready = { vm.detail.value?.text?.outsideCategory == true }) { SourceDetailScreen(vm, onBack = {}) }
     }

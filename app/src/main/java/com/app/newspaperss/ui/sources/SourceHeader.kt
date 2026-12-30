@@ -61,11 +61,20 @@ internal data class HeaderStatus(
 )
 
 internal /** A feed left out before the paper was narrowed to another category: bringing it back alone won't put it in. */
-const val OUTSIDE_CATEGORY_NOTE = "It's also outside the category your paper comes from, so bringing it back won't put it in your paper."
+const val OUTSIDE_CATEGORY_NOTE = "It's also outside the category your paper comes from: bring it back, then change what goes in your paper."
 
 /** The link to the setting that narrows the paper to one tt-rss category, wherever a feed outside it is shown. */
 const val CHANGE_WHAT_GOES_IN = "Change what goes in your paper"
 internal const val OUTSIDE_CATEGORY_LINE = "Not in your paper · outside the category your paper comes from"
+
+/**
+ * The feed is outside the category the paper takes from, as far as the app knows now. Its own
+ * flag is from the last time the feeds were listed, so it counts only while a category is chosen
+ * and the list has been made for it: after a change of category it says nothing until the next
+ * check, however long that takes (tt-rss unreachable, the account left out).
+ */
+internal fun outsideThePaper(publication: PublicationEntity?, account: SourceEntity?) =
+    publication?.outsideCategory == true && account?.ttrssCategoryId != null && account.feedsListedAt != null
 const val LEFT_OUT_LINE = "Left out of your paper"
 internal const val PHONE_LEFT_OUT_NOTE = "It isn't fetched. Starred articles from it still go in."
 internal const val ACCOUNT_LEFT_OUT_LINE = "Your tt-rss is left out of your paper · nothing new comes in"
@@ -131,18 +140,15 @@ internal fun feedStatus(
             LEFT_OUT_LINE,
             notes = listOf(
                 HeaderNote(
-                    if (publication.outsideCategory) OUTSIDE_CATEGORY_NOTE
+                    if (outsideThePaper(publication, account)) OUTSIDE_CATEGORY_NOTE
                     else "It stays in your tt-rss and isn't fetched. Starred articles from it still go in.",
                 ),
             ),
             action = HeaderAction.BringBack,
         )
         // Reached from an old edition's article: nothing of the feed is set here while the paper doesn't take from it.
-        publication?.outsideCategory == true -> HeaderStatus(
-            OUTSIDE_CATEGORY_LINE,
-            notes = listOfNotNull(paperFact(record, now, zone, locale)?.let(::HeaderNote)),
-            action = HeaderAction.ChangeWhatGoesIn,
-        )
+        // No paper fact under it: an edition made before the paper was narrowed would read as "in an edition".
+        outsideThePaper(publication, account) -> HeaderStatus(OUTSIDE_CATEGORY_LINE, action = HeaderAction.ChangeWhatGoesIn, saysNoArticles = true)
         account?.paused == true -> HeaderStatus(
             ACCOUNT_LEFT_OUT_LINE,
             notes = listOfNotNull(paperFact(record, now, zone, locale)?.let(::HeaderNote)),
