@@ -3,6 +3,13 @@
 For the next cycle: what each one should do differently. What was built is in
 [DEVLOG.md](DEVLOG.md). Newest first; the last ten or so.
 
+### Cycle U26 (30 Dec) — build: clips get the lines' rule
+
+See [DEVLOG.md](DEVLOG.md).
+
+- **"Give it the other one's rule" includes where the other one keeps its verdict.** A line given up becomes a page left to the phone's voice, on disk; the clip copy recomputed the verdict from a shared record each run. When copying a rule, find what it writes down at each outcome, not only how it decides.
+- **A test of "tried again" has to start where the old rule would have given up.** The first version marked one death and a memory kill: it passed with the new rule switched off, because one death is retried anyway. Starting from two deaths is what tells them apart.
+
 ### Cycle U25 (30 Dec) — build: the recording's note while paused
 
 See [DEVLOG.md](DEVLOG.md).

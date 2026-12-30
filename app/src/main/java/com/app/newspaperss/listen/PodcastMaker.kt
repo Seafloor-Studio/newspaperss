@@ -386,8 +386,17 @@ class PodcastMaker(
                         emptyList()
                     }
                     for (text in around) {
-                        // One that took the app down, as a line can, is the phone's from then on.
-                        if (store.clip(editionId, text) != null || store.clipTried(editionId, text)) continue
+                        if (store.clip(editionId, text) != null) continue
+                        // As a line's: the mark says the clip was in flight when the app ended, not
+                        // that it ended it. Taken by Android, it's tried again; having taken the
+                        // app down [CRASHES] times, it's the phone's from then on.
+                        val death = clipDeath(editionId, text)
+                        if (death > CRASHES) {
+                            // Kept on the mark, as a page given up is kept: a later look mustn't
+                            // read some other exit as this clip's reprieve.
+                            store.tryingClip(editionId, text, true, death)
+                            continue
+                        }
                         currentCoroutineContext().ensureActive()
                         if (!inUse() || !store.wanted(editionId, asked)) return@use
                         run.tooLate()?.let {
@@ -395,7 +404,7 @@ class PodcastMaker(
                             run.outOfTime = true
                             return
                         }
-                        makeClip(editionId, asked, text, kokoroFor(editionId, voice))
+                        makeClip(editionId, asked, text, kokoroFor(editionId, voice), death)
                     }
                     // Stopped during its last page: not finished, so Make the rest can carry on.
                     if (!store.wanted(editionId, asked)) return@use
@@ -438,10 +447,24 @@ class PodcastMaker(
         null
     }
 
+    /** Which death in a row making a clip of [text] now would be, if the app ended making it: 1 unless the last try took the app down. */
+    private fun clipDeath(editionId: Long, text: String): Int {
+        val (deaths, since) = store.clipDeaths(editionId, text) ?: return 1
+        if (deaths > CRASHES) return deaths
+        // Only a record of a death after the try began is that try's: an older one is another process's.
+        val exit = lastExit()?.takeIf { since == null || it.atMs >= since }
+        if (exit != null && !exit.crash) {
+            log.add("A clip was in flight when the app ended (${exit.name}); not counted against it")
+            return 1
+        }
+        log.add("A clip took the app down ${times(deaths)} (${exit?.name ?: "Android doesn't say why"})")
+        return deaths + 1
+    }
+
     /** A clip of [text], in one go: a sentence or two, so nothing to keep part way. A failure leaves it to the phone's voice. */
-    private fun makeClip(editionId: Long, asked: String?, text: String, kokoro: PodcastEngine) {
+    private fun makeClip(editionId: Long, asked: String?, text: String, kokoro: PodcastEngine, death: Int) {
         val file = store.clipScratch(editionId, text)
-        store.tryingClip(editionId, text, true)
+        store.tryingClip(editionId, text, true, death)
         try {
             val speech = kokoro.speak(text)
             val sink = encoder.open(file, speech.sampleRate)

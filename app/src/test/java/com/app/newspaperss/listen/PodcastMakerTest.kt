@@ -914,14 +914,96 @@ class PodcastMakerTest {
         assertNull("only what it was asked for", store.clip(id, "Counting Knots"))
     }
 
-    /** One that took the app down while it was made, as a line can, isn't tried again: the phone's voice says it. */
+    /** Android taking the app for memory while a clip was made says nothing about the clip: it's made next time, however often. */
+    @Test
+    fun aClipInFlightWhenAndroidTookTheAppIsMadeNextTime() {
+        inUse()
+        val id = edition("Thursday", knots)
+        request(id)
+        around = listOf("Rail Talk.", "After the edition, an episode.")
+        store.tryingClip(id, "Rail Talk.", true, death = 2)
+        exit = endedWith(android.app.ApplicationExitInfo.REASON_LOW_MEMORY, "LOW_MEMORY", crash = false)
+        make()
+
+        assertTrue(store.finished(id))
+        assertTrue(store.clip(id, "Rail Talk.") != null)
+        assertNull("made, so no longer marked", store.clipDeaths(id, "Rail Talk."))
+    }
+
+    /** As a line: one crash is tried once more, in case it wasn't the clip's doing. */
+    @Test
+    fun aClipThatTookTheAppDownOnceIsTriedOnceMore() {
+        inUse()
+        val id = edition("Thursday", knots)
+        request(id)
+        around = listOf("Rail Talk.")
+        store.tryingClip(id, "Rail Talk.", true)
+        exit = endedWith(android.app.ApplicationExitInfo.REASON_CRASH_NATIVE, "CRASH_NATIVE", crash = true)
+        make()
+
+        assertTrue(store.clip(id, "Rail Talk.") != null)
+    }
+
+    /** The second try is marked as the second, or a clip that takes the app down would do it on every charge. */
+    @Test
+    fun aClipTriedAgainAfterACrashIsMarkedAsItsSecondTry() {
+        inUse()
+        val id = edition("Thursday", knots)
+        request(id)
+        around = listOf("Rail Talk.")
+        store.tryingClip(id, "Rail Talk.", true)
+        exit = endedWith(android.app.ApplicationExitInfo.REASON_CRASH_NATIVE, "CRASH_NATIVE", crash = true)
+        var marked: Int? = null
+        afterLine = { if (it == "Rail Talk.") marked = store.clipDeaths(id, it)?.first }
+        make()
+
+        assertEquals(2, marked)
+    }
+
+    /** Given up, a clip stays given up: Android taking the app some later time isn't that clip's reprieve. */
+    @Test
+    fun aClipGivenUpStaysGivenUpWhateverEndsTheAppLater() {
+        inUse()
+        val id = edition("Thursday", knots)
+        request(id)
+        around = listOf("Rail Talk.")
+        store.tryingClip(id, "Rail Talk.", true, death = 2)
+        exit = endedWith(android.app.ApplicationExitInfo.REASON_CRASH_NATIVE, "CRASH_NATIVE", crash = true)
+        make()
+        assertNull(store.clip(id, "Rail Talk."))
+        assertEquals("kept on the mark", 3, store.clipDeaths(id, "Rail Talk.")?.first)
+
+        val later = edition("Friday", knots)
+        request(later)
+        store.tryingClip(later, "Rail Talk.", true, death = 3)
+        exit = endedWith(android.app.ApplicationExitInfo.REASON_LOW_MEMORY, "LOW_MEMORY", crash = false)
+        make()
+        assertNull(store.clip(later, "Rail Talk."))
+    }
+
+    /** Android's record of an exit before the try began is some other process's: it excuses nothing. */
+    @Test
+    fun anExitRecordedBeforeAClipWasTriedDoesntExcuseIt() {
+        inUse()
+        val id = edition("Thursday", knots)
+        request(id)
+        around = listOf("Rail Talk.")
+        store.tryingClip(id, "Rail Talk.", true, death = 2, at = System.currentTimeMillis() + 600_000)
+        exit = endedWith(android.app.ApplicationExitInfo.REASON_LOW_MEMORY, "LOW_MEMORY", crash = false)
+        make()
+
+        assertNull(store.clip(id, "Rail Talk."))
+    }
+
+    /** One that took the app down twice running, as a line can, isn't tried again: the phone's voice says it. */
     @Test
     fun aClipThatTookTheAppDownIsntTriedAgain() {
         inUse()
         val id = edition("Thursday", knots)
         request(id)
         around = listOf("Rail Talk.", "After the edition, an episode.")
-        store.tryingClip(id, "Rail Talk.", true)
+        store.tryingClip(id, "Rail Talk.", true, death = 2)
+        exit = endedWith(android.app.ApplicationExitInfo.REASON_CRASH_NATIVE, "CRASH_NATIVE", crash = true)
         make()
 
         assertTrue(store.finished(id))

@@ -37,7 +37,6 @@ Cleanup:
 Five reviewers, one per area, each finding read against the code (cycle U1). Dead code is nearly absent everywhere; what's here is rules written in more than one place. The small ones were fixed in the audit's PR.
 
 Worth doing first: a reader could meet these.
-- [ ] **A clip being made when the process ends is never made** (debug builds): its marker is only removed in a `finally`, where a line's marker is judged by how the process ended and needs two crashes. One memory kill leaves that heading in the phone's voice. Give clips the lines' rule.
 - [x] **A site brought back from its own page is fetched at once** (cycle U2, with Leave out).
 - [ ] **"What the next build takes" is spelled in five places** (the starred count no longer leaves out a moved or left-out feed's stars, cycle U2). Was: **Today's "N starred articles are waiting" leaves out stars in a moved feed** the build will take (`observeStarredWaiting` needs `paused = 0`; the builder also takes the retiring feeds). "What the next build takes" is spelled in five places; one SQL fragment.
 
@@ -592,6 +591,7 @@ A first step, if wanted: move `:core` to Kotlin Multiplatform, which also keeps 
 
 ## Done
 
+- [x] **A clip in flight when Android took the app is made next time** *(U26)*: clips follow the lines' rule, two crashes running before the phone's voice has it.
 - [x] **A recording's note and its switch to the voice stay while paused** *(U25)*.
 - [x] **Download recordings is greyed, and says why, with every Recordings tick off** *(U24)*; Recordings says a change is used from the next edition opened.
 - [x] **What a cancelled or failed Kokoro download left can be removed** *(U23)*, from Listening.
