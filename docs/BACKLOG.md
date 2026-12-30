@@ -42,6 +42,8 @@ Cleanup:
 Five reviewers, one per area, each finding read against the code (cycle U1). Dead code is nearly absent everywhere; what's here is rules written in more than one place. The small ones were fixed in the audit's PR.
 
 Worth doing first: a reader could meet these.
+- [ ] **A sent edition deleted within two minutes never tells tt-rss its articles were read** (left by U15): its worker finds no edition, and the sync's catch-up goes by the edition's rows, which the delete removes. Have the delete report first, or keep what the worker needs.
+- [ ] **"Sent articles weren't marked read in tt-rss" stays on a source after a sync has marked them** (U15's review): only the next edition's worker clears the note.
 - [ ] **A phone feed left out, then moved to tt-rss, counts as in the paper** (U11's review). `FeedMoves.retiring` keeps whether it was left out, but the builder's `sourcesLeftOut` and the release expiry treat every moved feed as in the paper, so what it still holds goes in the next edition. Use only the ones not left out before the move.
 - [ ] **A clip being made when the process ends is never made** (debug builds): its marker is only removed in a `finally`, where a line's marker is judged by how the process ended and needs two crashes. One memory kill leaves that heading in the phone's voice. Give clips the lines' rule.
 - [x] **A site brought back from its own page is fetched at once** (cycle U2, with Leave out).
@@ -600,7 +602,7 @@ A first step, if wanted: move `:core` to Kotlin Multiplatform, which also keeps 
 
 ## Done
 
-- [x] **A sent tt-rss article its edition never reported is reported by a sync** *(U15)*, once the send is an hour old or the edition is gone. A mark tapped on a source's page was already covered: it ends as read on the phone, which every sync reports.
+- [x] **A sent tt-rss article its edition never reported is reported by a sync** *(U15)*, once the send is an hour old, for the last week's editions. A mark tapped on a source's page was already covered: it ends as read on the phone, which every sync reports.
 - [x] **"It frees N MB" for one edition's audio counts only what deleting it gives back** *(U14)*: audio another edition links to isn't promised, and when it's all shared the dialog says it frees no space.
 - [x] **One list of podcast-player sites** *(U13)*: a Spreaker, Pinecast, Player FM or Spotify for Creators player leaves its "Listen on" link in the article, where it was dropped with nothing.
 - [x] **DESIGN's four contradictions** *(U12)*: Sources folding, what sending marks, how many editions keep their downloads, and the tt-rss settings the Where your feeds live page lists.

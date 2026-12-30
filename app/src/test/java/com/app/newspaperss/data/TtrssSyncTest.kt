@@ -1962,23 +1962,22 @@ class TtrssSyncTest {
         assertTrue(db.articles().allForSource(source.id).single { it.guid == "ttrss:10" }.reportedRead)
     }
 
-    /** Deleted before its worker ran, an edition leaves nothing for the worker to find: the next sync reports what it sent. */
+    /**
+     * Only the last week's editions: read sync turned on after months off mustn't mark everything
+     * sent in that time read in tt-rss.
+     */
     @Test
-    fun aSentArticleWhoseEditionWasDeletedBeforeItWasReportedIsReportedByTheNextSync() = runTest {
+    fun aSentArticleFromAnEditionOverAWeekOldIsntReportedByASync() = runTest {
         val source = connect()
         server.add(10, "Sent", feedId = 1, feedTitle = "Example News")
         sync.syncAll()
         val editionId = editionWith(source.id, "ttrss:10")
         db.articles().setState(db.articles().allForSource(source.id).map { it.id }, ArticleState.IN_EDITION)
-        val editions = EditionRepository(db, tmp.root, Clock.fixed(now, ZoneOffset.UTC))
-        editions.markDelivered(editionId)
-        assertTrue(editions.delete(editionId))
-        assertTrue("nothing for the worker to do", ttrss.syncRead(editionId))
-        assertEquals(emptyList<Long>(), server.markedRead)
+        EditionRepository(db, tmp.root, Clock.fixed(now, ZoneOffset.UTC)).markDelivered(editionId)
         (20L..24L).forEach { server.add(it, "Newer $it", feedId = 1, feedTitle = "Example News") }
 
-        sync.syncAll()
-        assertEquals(listOf(10L), server.markedRead)
+        FeedSync(db, http, Clock.fixed(now.plus(Duration.ofDays(8)), ZoneOffset.UTC), Duration.ofDays(30), accounts).syncAll()
+        assertEquals(emptyList<Long>(), server.markedRead)
     }
 
     private suspend fun editionWith(sourceId: Long, vararg guids: String): Long {

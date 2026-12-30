@@ -513,8 +513,8 @@ phone restarts.
       sync finds it unread again. Not done (`●`) is unread there.
     - A sent edition tells tt-rss itself, two minutes after it goes (so
       "Mark as not sent" can come first), and tries four times. What that
-      never told (tt-rss unreachable throughout, or the edition deleted
-      first) a sync tells, once the send is an hour old.
+      never told (tt-rss unreachable throughout) a sync tells, once the
+      send is an hour old, for editions sent in the last week.
     - The one exception: moving a feed from the phone to tt-rss marks its
       skipped links read there whatever the switch below says. They arrive
       in tt-rss unread, and would otherwise all come back into the paper.

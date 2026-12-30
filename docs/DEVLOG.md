@@ -20,8 +20,9 @@ caught, and what got in the way. Newest first. Times are Pacific.
 
 ### Sent, and never reported to tt-rss (cycle U15)
 - **Why:** from the architecture audit. A sent edition's tt-rss articles are marked read there by the edition's own worker, two minutes after delivery, four tries. If it gave up, or the edition was deleted before it ran, nothing else reported them: the sync left sent articles to the worker for good, and only met them again if they were still among a feed's five newest unread.
-- **Changed:** the sync's `unreportedRead` also takes sent articles, unless an edition holding them (or a copy of their link) was delivered in the last hour, which is still the worker's time. The audit's third case, a mark tapped on a source's page, was already reported: it ends as read on the phone.
+- **Changed:** the sync's `unreportedRead` also takes sent articles, from editions delivered between a week and an hour ago: the last hour is still the worker's time. The audit's third case, a mark tapped on a source's page, was already reported: it ends as read on the phone.
 - **Got in the way:** the first test passed for the wrong reason, then failed for another: a sync that meets a delivered article among a feed's unread headlines marks it read there and then, whatever this rule says. The tests add newer posts so the sent one isn't among them.
+- **Review:** as first built it took every sent article never confirmed, so turning "Sync read status" on after months off would have marked all that time's sends read in tt-rss, 500 a sync. Now only the last week's editions. That leaves the audit's rarest case, an edition deleted within two minutes of sending, which is back in the backlog with the worker's stale note on the source.
 
 ### What deleting an edition's audio frees (cycle U14)
 - **Why:** from the architecture audit (debug builds: the natural voice). Two editions with the same articles share their audio, stored once. **Delete audio · 7 MB** on either promised the whole 7 MB, though deleting one frees nothing while the other links to it.
