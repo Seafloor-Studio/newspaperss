@@ -3,6 +3,12 @@
 For the next cycle: what each one should do differently. What was built is in
 [DEVLOG.md](DEVLOG.md). Newest first; the last ten or so.
 
+### Cycle U5 (30 Dec) — build: "Couldn't be made", and onboarding's promise
+
+See [DEVLOG.md](DEVLOG.md).
+- **Before wording a promise, list what the code does** (`Notifier`'s functions here): the backlog's suggested wording covered two notifications and there are four.
+- **One `setContent` a test.** A page and Today in one test fails with "has already set content"; make two tests.
+
 ### Cycle U4 (30 Dec) — build: four wordings that said what the app doesn't do
 
 See [DEVLOG.md](DEVLOG.md).
