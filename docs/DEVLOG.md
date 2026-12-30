@@ -21,6 +21,7 @@ caught, and what got in the way. Newest first. Times are Pacific.
 ### Left out, and held by an unsent edition (cycle U11)
 - **Why:** from the screen audit. Leaving a source out expires what's waiting, but not what an unsent edition holds. When that edition was let go, those articles came back as waiting under a left-out source, where no edition takes them: its page said "Left out" over articles waiting, until they expired by age.
 - **Changed:** letting an edition go (a newer one made, or the edition deleted) now expires what it gives back to a source or tt-rss feed left out since. Starred ones stay, as with Leave out. A phone feed moved to tt-rss is paused but still in the paper, and isn't touched.
+- **Review:** no bug in the change. Added the test it found missing (a moved feed keeps what an edition gives back). Left: the call in a build's last step has no test of its own (it needs an article changed mid-build); a feed left out *before* it was moved gets its held articles back and the next edition takes them, which the builder already did and is now in the backlog; and an article sent, marked unread under a left-out source, then caught by "not sent" and a delete, expires, which is where Leave out would have put it.
 
 ### The notification's Send, and a stuck voice (cycle U10)
 - **Why:** two places in the screen audit where the app said what it doesn't do.

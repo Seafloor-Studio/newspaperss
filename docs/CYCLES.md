@@ -7,6 +7,7 @@ For the next cycle: what each one should do differently. What was built is in
 
 See [DEVLOG.md](DEVLOG.md).
 - **A red new test was the test's premise:** an article in an unsent edition can't be starred (`starAll`), so the star has to come before the build. Print the row before doubting the code.
+- **A break that doesn't compile falsifies nothing:** `res.py` then reads the last run's results and says all green. Check the run's exit code and for `e:` lines before believing a green falsification (a Room query is compiled, so a bad one fails the build).
 - **A build takes an unsent edition's articles before it lets the edition go**, so a star in that path never reaches the new query: the star exception is only testable through delete. Falsify each condition of a query, not only the call.
 
 ### Cycle U10 (30 Dec) — build: the notification's Send, a stuck voice
