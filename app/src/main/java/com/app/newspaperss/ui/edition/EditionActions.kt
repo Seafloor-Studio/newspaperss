@@ -120,11 +120,13 @@ fun editionChoices(
 }
 
 /**
- * How an edition finished on the phone, for what it says and offers: a ready one as [ready] has
- * it ([com.app.newspaperss.data.finishOf]), one let go for a newer edition since by its note.
+ * How an edition finished on the phone, for what it says and offers: a ready one as its articles
+ * have it [now] ([com.app.newspaperss.data.finishOf]); one let go for a newer edition since by
+ * its note, or, let go as not sent, once the articles it gave back are all done
+ * ([com.app.newspaperss.data.finishedSince]).
  */
-fun finishShown(edition: EditionEntity, ready: EditionFinish?): EditionFinish? =
-    if (edition.status == EditionStatus.READY) ready else EditionBuilder.finishedWhenReleased(edition)
+fun finishShown(edition: EditionEntity, now: EditionFinish?): EditionFinish? =
+    if (edition.status == EditionStatus.READY) now else EditionBuilder.finishedWhenReleased(edition) ?: now.takeIf { EditionBuilder.released(edition) }
 
 /**
  * The Kindle app's launch intent, or null without it; checked again whenever the screen comes

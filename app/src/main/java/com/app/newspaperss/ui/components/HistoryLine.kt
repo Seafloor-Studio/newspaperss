@@ -1,5 +1,6 @@
 package com.app.newspaperss.ui.components
 
+import com.app.newspaperss.data.waiting
 import com.app.newspaperss.data.ArticleEnd
 import com.app.newspaperss.data.ArticleEntity
 import com.app.newspaperss.data.ArticleHistory
@@ -43,7 +44,7 @@ fun historyLine(
 
 /** A row's mark: ● still to reach the reader, ✓ it did, ○ done without reaching her. */
 internal fun statusMark(state: ArticleState, ending: ArticleEnd?): String = when {
-    state == ArticleState.NEW || state == ArticleState.IN_EDITION -> "●"
+    state.waiting -> "●"
     reachedReader(state, ending) -> "✓"
     else -> "○"
 }
@@ -65,7 +66,7 @@ internal fun endingLine(state: ArticleState, ending: ArticleEnd?, paidSkipped: B
  * paid post left out with nothing free ([paidSkipped]) is "Skipped", the word its row starts with.
  */
 internal fun standingWord(state: ArticleState, ending: ArticleEnd?, paidSkipped: Boolean): String = when {
-    state == ArticleState.NEW || state == ArticleState.IN_EDITION -> "Waiting"
+    state.waiting -> "Waiting"
     sentInEdition(state, ending) -> "Sent"
     reachedReader(state, ending) -> "Read"
     state == ArticleState.EXPIRED && paidSkipped -> "Skipped"

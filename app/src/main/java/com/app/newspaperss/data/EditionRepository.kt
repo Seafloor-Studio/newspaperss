@@ -14,7 +14,11 @@ import kotlinx.coroutines.flow.first
 import java.io.File
 import java.time.Clock
 
-/** The editions, newest first, and how the ready ones among them have finished ([EditionRepository.observeAllWithFinished]). */
+/**
+ * The editions, newest first, and how those among them have finished whose articles say so now
+ * ([EditionRepository.observeAllWithFinished]): the ready ones, and those let go as not sent
+ * whose articles are all done since ([finishedSince]).
+ */
 data class EditionsNow(val editions: List<EditionEntity>, val finished: Map<Long, EditionFinish>)
 
 /**
@@ -60,12 +64,13 @@ class EditionRepository(
      * how its own ready editions have finished, never with the answer for the list before or
      * after it. It reads articles, as [observeFinished] does, and speaks only on a change.
      */
-    fun observeAllWithFinished(): Flow<EditionsNow> = db.editions().observeAllWithMarks().map { rows ->
+    fun observeAllWithFinished(): Flow<EditionsNow> = db.editions().observeAllWithMarks(EditionBuilder.NOT_SENT_NOTES).map { rows ->
         val byEdition = rows.groupBy { it.edition }
         EditionsNow(
             editions = byEdition.keys.toList(),
             finished = byEdition.mapNotNull { (edition, marks) ->
-                finishOf(marks.filter { it.markId != null }.map { EditionMark(edition.id, it.state, it.ending) })?.let { edition.id to it }
+                val now = marks.filter { it.markId != null }.map { EditionMark(edition.id, it.state, it.ending) }
+                (if (edition.status == EditionStatus.READY) finishOf(now) else finishedSince(now, starred = marks.any { it.starred }))?.let { edition.id to it }
             }.toMap(),
         )
     }.distinctUntilChanged()
@@ -153,7 +158,7 @@ class EditionRepository(
             if (articleId !in db.editions().articleIds(editionId)) return@withTransaction SourceRepository.Toggled.UNCHANGED to null
             val article = db.articles().byId(articleId) ?: return@withTransaction SourceRepository.Toggled.UNCHANGED to null
             val toggled = if (!onlyMark) db.stepMark(articleId, clock.instant()) else {
-                val notDone = article.state == ArticleState.NEW || article.state == ArticleState.IN_EDITION
+                val notDone = article.state.waiting
                 // What a build may be taking: a waiting one, or a skipped or expired one starred since.
                 val candidate = article.state == ArticleState.NEW || (!notDone && article.starredAt != null)
                 when {
@@ -217,7 +222,7 @@ class EditionRepository(
             if (db.editions().byId(editionId)?.status != EditionStatus.READY || id !in db.editions().articleIds(editionId)) return@withTransaction false
             val article = db.articles().byId(id) ?: return@withTransaction false
             if (article.state != tap.after.state || article.ending != tap.after.ending) return@withTransaction false
-            val toNotDone = before.state == ArticleState.NEW || before.state == ArticleState.IN_EDITION
+            val toNotDone = before.state.waiting
             // What tt-rss has and is to be told: as before the tap if nothing was told since, else
             // as marking it not done ([ArticleDao.markNotDone]) or done again leaves them.
             val (reportedRead, tellUnread) = when {

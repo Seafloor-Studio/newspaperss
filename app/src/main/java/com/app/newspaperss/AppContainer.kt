@@ -44,6 +44,12 @@ import com.app.newspaperss.listen.ListenService
 import com.app.newspaperss.listen.Listening
 import com.app.newspaperss.listen.Speaker
 import com.app.newspaperss.listen.StoredListenProgress
+import com.app.newspaperss.ui.edition.ReadingPlaces
+import kotlinx.coroutines.flow.first
+import com.app.newspaperss.ui.edition.followTheVoice
+import com.app.newspaperss.ui.edition.placeKey
+import com.app.newspaperss.ui.edition.untimed
+import com.app.newspaperss.ui.edition.StoredReadingPlaces
 import com.app.newspaperss.listen.SystemSpeaker
 import com.app.newspaperss.listen.AudioLengths
 import com.app.newspaperss.listen.KokoroDownload
@@ -218,8 +224,10 @@ class AppContainer(
         },
     )
 
-    /** Reading editions aloud. Made on first use: the voice takes a moment to start. */
     private val listenProgress = StoredListenProgress(context)
+
+    /** Where each article being read was left. */
+    val readingPlaces: ReadingPlaces = StoredReadingPlaces(context)
     private val listenSettings by lazy { settings.settings.stateIn(appScope, SharingStarted.Eagerly, null) }
 
     /**
@@ -288,6 +296,10 @@ class AppContainer(
     /** Why an article plays in the phone's voice in an edition that has a podcast. */
     val podcastInstead: StateFlow<PodcastSpeaker.Instead?> get() = listenSpeaker.instead
 
+    /** The article at [page] of an edition, while it's still to be read: the one whose place is kept. */
+    private suspend fun toRead(editionId: Long, page: Int): Long? =
+        editions.observeContents(editionId).first().firstOrNull { it.entry.position == page }?.let(::placeKey)
+
     private val listenMade: Lazy<ListenPlayer> = lazy {
         ListenPlayer(
             if (EPISODES) readingSpeaker else listenSpeaker, listenProgress,
@@ -307,7 +319,13 @@ class AppContainer(
             onHeard = { id, page ->
                 // An audio version passed over is heard with the post that played its recording.
                 val alsoHeard = if (EPISODES) readings.passedOverWith(id, page) else emptyList()
-                appScope.launch { (listOf(page) + alsoHeard).forEach { editions.markFinished(id, it, heard = true) } }
+                appScope.launch {
+                    val kept = toRead(id, page)
+                    (listOf(page) + alsoHeard).forEach { at ->
+                        // Heard to its end and marked so: nowhere to come back to.
+                        if (editions.markFinished(id, at, heard = true) && at == page) kept?.let { readingPlaces.set(it, null) }
+                    }
+                }
             },
         ).also { player ->
             // A recording that won't play: on from where it got, in the voice.
@@ -315,11 +333,19 @@ class AppContainer(
             // Only from the page it's about: a skip asked for there mustn't skip the next one.
             if (EPISODES) readingSpeaker.skip = { line -> player.state.value.takeIf { it.editionId == line.editionId && it.at.page == line.page }?.let { player.next() } }
             appScope.launch { player.state.collect { _listenNow.value = it } }
+            appScope.launch {
+                followTheVoice(
+                    player.state, readingPlaces,
+                    guessed = { id, at -> readingNow.value?.takeIf { it.editionId == id && it.page == at.page && untimed(it) }?.let { at.line >= it.reading.bodyLine } == true },
+                    toRead = ::toRead,
+                )
+            }
             // Whatever starts it (the bar, the article view's player, a seek), playing needs the
             // service for its notification and focus, and the service may have gone while paused.
             appScope.launch { player.state.map { it.playing }.distinctUntilChanged().collect { if (it) connectListening() } }
         }
     }
+    /** Reading editions aloud. Made on first use: the voice takes a moment to start. */
     val listen: ListenPlayer by listenMade
 
     private val _listenNow = MutableStateFlow<ListenState?>(null)
@@ -368,7 +394,7 @@ class AppContainer(
     internal val podcastStore = PodcastStore(File(context.filesDir, "podcasts"))
     private val podcasts = Podcasts(
         podcastStore, settings, kokoroInstall, log = podcastLog, battery = { PodcastWorker.batteryNow(context) },
-        voiceInstead = readingChoices::voiceInstead, start = { PodcastWorker.enqueue(context) },
+        voiceInstead = readingChoices::voiceInstead, takeMade = { podcastMaker.takeMadeNow() }, start = { PodcastWorker.enqueue(context) },
     )
 
     internal val recordingStore = RecordingStore(File(context.filesDir, "recordings"))

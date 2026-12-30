@@ -358,6 +358,14 @@ stops asking to be sent:
   skipped, so nothing went back for your next edition.": unlike a ready
   one, a mark put back to `●` there waits for the next edition. Its book
   stays while it's among the newest.
+- An edition let go as not sent catches up. Once every article it gave
+  back has been read, heard or skipped, with none still `●`, it says "Read"
+  or "Skipped" too, on its page and in Today's list, and its small print
+  reads "Its articles went back for a later edition, and have all been read
+  or skipped since." It's worked out from its articles each time, so a mark
+  put back to `●` makes it "Not sent" again. One with an article that went
+  out in a later edition stays "Not sent": that article was sent, not read.
+  So does one with a starred article, which is on its way back into an edition.
 
 **What sending marks.** Sending an edition, or marking it sent, marks sent
 only the articles still `●`. One already `✓` on the phone keeps "Read"
@@ -783,12 +791,30 @@ whose Kindle and KOReader answers ask for more on the same page).
   book's, short ones too (the book has it only after long ones, and without the arrow),
   and the last in "That's all for today." The whole line is the link. It opens the next
   article in place; the title and **Share** follow the page on screen.
+  **An article left part way keeps its place.** The paragraph at the top of
+  the screen is remembered as the page scrolls, for the 200 articles most
+  recently read in, and the article opens there the next time, after the app
+  has been closed too, with a line in the margin beside that paragraph until
+  the page moves. Its row on the edition's page says what's left ("11 min left
+  of 24 min", a half-filled dot and a line showing how far through). The place
+  goes by the article, so it follows one that goes back into a later edition.
+  Back at the top, read to the end ("Next" followed) or heard to the end,
+  it's forgotten. An article marked done another way opens at its top and
+  shows no place, which comes back if the mark is undone.
   The headphones in the top bar (**Listen from here**) start Listen at the
-  article on screen, from its beginning, in the same view: the player comes
+  article on screen, from the paragraph at the top of the page (its beginning
+  when it hasn't been scrolled), in the same view: the player comes
   up under the page, with ✕ (**Stop listening**) at its bottom right, which
   takes the player away and leaves the page to read. While Listen has this edition,
   the sentence being read is tinted and underlined and the page follows it
-  (scrolling away stops that, until **Back to where it's reading**); a tap on
+  (scrolling away stops that, until **Back to where it's reading**). While the
+  voice reads an article, the screen on or off, the article's place moves on
+  with the voice: stopped, the article opens where the voice got to. Only
+  onward: a voice behind where the reader has read to leaves their place, and
+  an article opened at that place doesn't scroll back to a paused voice (it
+  does once the voice plays). While the voice plays an article the place is
+  the furthest it has been heard or read to, and scrolling doesn't move it. A
+  transcript's guessed line (no timings) is no place: there the scrolling is. A tap on
   a sentence reads from it while it plays, and does nothing but links while
   paused. The page and the voice stay on one article: the voice going on
   turns the page, and "Next" or a link to another article moves the voice.
@@ -870,8 +896,11 @@ whose Kindle and KOReader answers ask for more on the same page).
   more than an article says so under its title, in an edition's contents and a
   source's newest articles: "Episode notes", "Transcript of …", "Audio version of
   “October 15”", or "Has an audio version" on the post a reading belongs to. The
-  article screen has a banner above the page, for the article on screen, saying
-  what Listen does with it. It comes from the choices Listen makes as it opens the
+  article screen has a banner at the top of the page, for the article on screen, saying
+  what Listen does with it. It and Listen's notes ("Playing its episode", the
+  voice's note) are the page's first row and scroll away with it, so the
+  screen is the article's; an error and "You've heard the whole edition." stay
+  put. It comes from the choices Listen makes as it opens the
   edition (its Settings › Listening ticks, the source's switch, the audio's
   length, a recording already played by another post), worked out again when the
   article screen opens or the ticks change; none shows until then. So:
@@ -1458,7 +1487,9 @@ whose Kindle and KOReader answers ask for more on the same page).
     (one not sent gives its articles back) isn't made again: if it says
     exactly the same in the same voice, the audio already made is used,
     taking no more space, before any article is made: one Kokoro keeps
-    failing on doesn't hold back the rest. An edition's audio is deleted with its book,
+    failing on doesn't hold back the rest. It's used as soon as the
+    edition's audio is asked for, off the charger too, since nothing is
+    made for it; only the articles still to make wait for the charger. An edition's audio is deleted with its book,
     so it's kept for as many editions as Settings keeps (see Housekeeping; an
     article reused in a later one keeps its audio there), and all of it
     with Kokoro. Listen plays an article in the natural voice once

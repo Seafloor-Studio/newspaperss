@@ -2,6 +2,7 @@ package com.app.newspaperss.listen
 
 import com.app.newspaperss.settings.ListenVoice
 import com.app.newspaperss.settings.SettingsStore
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
@@ -47,6 +48,8 @@ class Podcasts(
     private val battery: () -> String? = { null },
     /** Whether the reader has the voice read a page instead of its recording ([ReadingChoices]). */
     private val voiceInstead: (editionId: Long, page: Int) -> Boolean = { _, _ -> false },
+    /** Takes the pages another edition has already made ([PodcastMaker.takeMadeNow]): now, charging or not. */
+    private val takeMade: suspend () -> Unit = {},
     /** Starts [PodcastMaker] once the phone charges. */
     private val start: () -> Unit,
 ) {
@@ -69,8 +72,8 @@ class Podcasts(
     }.flowOn(Dispatchers.IO)
 
     /**
-     * Asks for [editionId]'s podcast if Kokoro is in use, and starts making it once the phone
-     * charges. The voice is the one chosen now: a podcast keeps the voice it started in.
+     * Asks for [editionId]'s podcast if Kokoro is in use, takes at once the pages another edition
+     * has made, and starts making the rest once the phone charges. The voice is the one chosen now: a podcast keeps the voice it started in.
      */
     suspend fun request(editionId: Long) {
         val s = settings.current()
@@ -82,7 +85,16 @@ class Podcasts(
         // While it waits for the charger, Android holds the work and nothing is logged: a morning
         // with no run says nothing of why, unless the battery as it was asked for is here.
         log.add("Edition $editionId's audio asked for, in ${s.podcastVoice.label}; made once the phone charges" + (runCatching { battery() }.getOrNull()?.let { " (now $it)" } ?: ""))
-        start()
+        // Before the run is queued: on a charger it starts at once, and would only wait for this.
+        try {
+            takeMade()
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            log.add("Couldn't look for audio already made: ${e.javaClass.simpleName}")
+        } finally {
+            start()
+        }
     }
 
     /**

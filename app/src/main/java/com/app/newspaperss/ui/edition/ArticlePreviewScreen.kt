@@ -1,5 +1,6 @@
 package com.app.newspaperss.ui.edition
 
+import com.app.newspaperss.data.waiting
 import com.app.newspaperss.data.ArticleState
 import com.app.newspaperss.data.EditionStatus
 import com.app.newspaperss.data.EditionContent
@@ -42,6 +43,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.text.contextmenu.builder.item
 import androidx.compose.foundation.text.contextmenu.modifier.appendTextContextMenuComponents
+import androidx.compose.foundation.text.selection.DisableSelection
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.text.selection.rememberSelectionState
 import androidx.compose.material.icons.Icons
@@ -64,6 +66,10 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -103,6 +109,7 @@ import com.app.newspaperss.ui.listen.sized
 import com.app.newspaperss.ui.listen.tooBig
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.awaitCancellation
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jsoup.Jsoup
@@ -224,6 +231,12 @@ fun ArticlePreviewScreen(
      * marked: the last article, with no "Next" line, ends in a line marking it read instead.
      */
     finished: (article: Int) -> Boolean? = { null },
+    /** False while what [placeOf] answers from is still being read: the page waits, to open once and in its place. */
+    ready: Boolean = true,
+    /** Where the article at this position was left, if part way: it opens there. */
+    placeOf: (article: Int) -> ReadingPlace? = { null },
+    /** The article at this position scrolled to a place, or back to its top (null). */
+    onPlace: (article: Int, ReadingPlace?) -> Unit = { _, _ -> },
 ) {
     val player = listen?.player
     // Read in the background so the screen shows at once: reading a large edition during
@@ -359,47 +372,59 @@ fun ArticlePreviewScreen(
                 Text("This article can't be read from the edition's file.")
             }
             // Words, not an animated bar, which smears on e-ink.
-            open == null || shown == null || textSize == null -> Text("Opening…", Modifier.padding(padding).padding(24.dp))
+            open == null || shown == null || textSize == null || !ready -> Text("Opening…", Modifier.padding(padding).padding(24.dp))
             else -> Column(Modifier.fillMaxSize().padding(padding)) {
                 val onScreen = shown!!
                 // An error before the page was read, as when the book can't be opened: said here.
                 mine?.takeIf { listening == null }?.error?.let { error ->
                     Text(error, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp))
                 }
-                listening?.let { state ->
-                    val here = state.at.page == onScreen.article
-                    val recording = listen?.reading?.collectAsStateWithLifecycle()?.value
-                    val why = listen?.instead?.collectAsStateWithLifecycle()?.value
-                    val playing = state.playing && !state.between
-                    val now = recording?.takeIf { here && playing && it.editionId == state.editionId && it.page == state.at.page }
-                    ListenNotes(
-                        state,
-                        voiceNote(why).takeIf { here && playing && (now == null || now.voiceInstead) },
-                        now, { listen?.useVoiceInstead(it) },
-                        Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp),
-                    )
-                    val hint = when {
-                        state.finished -> "You've heard the whole edition."
-                        // An episode's last block is its time marks, each a tap away while it plays.
-                        here && playing && state.pages.getOrNull(state.at.page)?.episode == true &&
-                            (state.script?.let { s -> s.lines.count { it.block == s.blocks.lastIndex } } ?: 0) > 1 -> "Tap a time to play from there."
-                        here && recording?.takeIf { it.editionId == state.editionId && it.page == state.at.page }?.let(::untimed) == true ->
-                            "The transcript has no timings, so the page doesn't follow the episode."
-                        else -> null
-                    }
-                    hint?.let {
-                        Text(
-                            it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            // Said when the edition ends, not each time an episode's hint comes back with Play.
-                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp).semantics { if (state.finished) liveRegion = LiveRegionMode.Polite },
-                        )
-                    }
-                }
-                (bannerFor(onScreen.article) ?: episodeFor(onScreen.article)?.let(::episodeNote)?.let(::Banner))?.takeIf { bannersReady }?.let { banner ->
-                    ArticleBanner(banner) { onBannerLink(onScreen.article, it) }
-                    HorizontalDivider()
+                // What must be seen wherever the page is scrolled to stays above it; the rest is the
+                // page's first row and scrolls away with it, leaving the screen to the article.
+                listening?.error?.let { error ->
+                    Text(error, color = MaterialTheme.colorScheme.error, modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp))
                 }
                 val recording = listen?.reading?.collectAsStateWithLifecycle()?.value
+                val why = listen?.instead?.collectAsStateWithLifecycle()?.value
+                val here = listening?.at?.page == onScreen.article
+                val playing = listening?.playing == true && !listening.between
+                val pinned = when {
+                    listening == null -> null
+                    listening.finished -> "You've heard the whole edition."
+                    // An episode's last block is its time marks, each a tap away while it plays: said
+                    // where it's seen with them, not a page's length above.
+                    here && playing && listening.pages.getOrNull(listening.at.page)?.episode == true &&
+                        (listening.script?.let { s -> s.lines.count { it.block == s.blocks.lastIndex } } ?: 0) > 1 -> "Tap a time to play from there."
+                    else -> null
+                }
+                pinned?.let {
+                    Text(
+                        it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        // Said when the edition ends, not each time an episode's hint comes back with Play.
+                        modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp).semantics { if (listening?.finished == true) liveRegion = LiveRegionMode.Polite },
+                    )
+                }
+                val banner = (bannerFor(onScreen.article) ?: episodeFor(onScreen.article)?.let(::episodeNote)?.let(::Banner))?.takeIf { bannersReady }
+                val above: @Composable () -> Unit = {
+                    listening?.let { state ->
+                        val now = recording?.takeIf { here && playing && it.editionId == state.editionId && it.page == state.at.page }
+                        ListenNotes(
+                            state.missingLanguage,
+                            voiceNote(why).takeIf { here && playing && (now == null || now.voiceInstead) },
+                            now, { listen?.useVoiceInstead(it) },
+                        )
+                        if (pinned == null && here && recording?.takeIf { it.editionId == state.editionId && it.page == state.at.page }?.let(::untimed) == true) {
+                            Text(
+                                "The transcript has no timings, so the page doesn't follow the episode.",
+                                style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(bottom = 12.dp),
+                            )
+                        }
+                    }
+                    banner?.let {
+                        ArticleBanner(it) { link -> onBannerLink(onScreen.article, link) }
+                        HorizontalDivider(Modifier.padding(bottom = 12.dp))
+                    }
+                }
                 val guessedFrom = recording?.takeIf { it.editionId == listening?.editionId && it.page == onScreen.article && untimed(it) }?.reading?.bodyLine
                 key(onScreen.article) {
                     PreviewPageView(
@@ -412,6 +437,12 @@ fun ArticlePreviewScreen(
                         modifier = Modifier.fillMaxWidth().weight(1f),
                         voice = listening?.takeIf { it.at.page == onScreen.article },
                         guessedFrom = guessedFrom,
+                        above = above,
+                        // Not the closing page or an episode after the edition, which only Listen has.
+                        place = remember(onScreen.article) { placeOf(onScreen.article) }.takeIf { onScreen.article < open.articles },
+                        // While the voice reads this article its place is the voice's, wherever the page is
+                        // scrolled to; unless where the voice is can only be guessed, which is no place.
+                        onPlace = { place -> if (onScreen.article < open.articles && !(here && playing && guessedFrom == null)) onPlace(onScreen.article, place) },
                         onReadFrom = { line -> player?.seek(ListenPosition(onScreen.article, line)) },
                         footer = finished(onScreen.article)?.takeIf { onScreen.article == open.articles - 1 }?.let { done ->
                             { DoneAtTheEnd(onScreen.title.orEmpty(), done, textSize ?: PreviewTextSize.DEFAULT) { onFinished(onScreen.article) } }
@@ -434,11 +465,14 @@ private fun parsed(xhtml: String): ListenScript = try {
     ListenScript.parse("<html><body><p class=\"note\">This article is built too deeply to show here; it's whole in the book.</p>$next</body></html>")
 }
 
+/** The row of the page's list its first block is in, after the notes above it. */
+private const val BLOCKS_FROM = 1
+
 /**
  * A transcript's episode: where it's reached is guessed from the transcript read aloud, which
  * intros, ads and edits put tens of seconds out, so the page doesn't claim a line past its heading.
  */
-private fun untimed(now: ReadingSpeaker.Now) = now.reading.episode && !now.reading.atTheEnd && !now.voiceInstead
+internal fun untimed(now: ReadingSpeaker.Now) = now.reading.episode && !now.reading.atTheEnd && !now.voiceInstead
 
 /**
  * The article's blocks, its text selectable: the selection menu's **Share** sends the words with
@@ -459,12 +493,32 @@ private fun PreviewPageView(
     onReadFrom: (line: Int) -> Unit = {},
     /** The first line whose place is only a guess: from there on, the line [voice] is at isn't tinted or followed. */
     guessedFrom: Int? = null,
+    /** The page's first row, over its first block: it scrolls away with the page. */
+    above: @Composable () -> Unit = {},
     /** Under the page's last block. */
     footer: (@Composable () -> Unit)? = null,
+    /** Where the article was left on an earlier visit: it opens there, with a mark beside the block. */
+    place: ReadingPlace? = null,
+    /** The block now at the top of the screen, or null back at the article's top. */
+    onPlace: (ReadingPlace?) -> Unit = {},
 ) {
     val script = page.script
-    // Where the reader was in this article, across rotation and coming back to it.
-    val list = rememberSaveable(page.article, saver = LazyListState.Saver) { LazyListState() }
+    val leftAt = place?.block?.takeIf { it in 1..script.blocks.lastIndex }
+    // Where the reader was in this article, across rotation and coming back to it; on a new visit,
+    // where they left it.
+    val list = rememberSaveable(page.article, saver = LazyListState.Saver) { LazyListState(leftAt?.let { it + BLOCKS_FROM } ?: 0) }
+    // The block to pick up from, marked until the page moves: a page opened part way through
+    // otherwise looks like any other.
+    var marked by remember(page.article) { mutableStateOf(leftAt) }
+    val placed by rememberUpdatedState(onPlace)
+    LaunchedEffect(list, script) {
+        // Not before the page is laid out, when it can't yet say whether there's more below.
+        snapshotFlow { (list.firstVisibleItemIndex to list.canScrollForward).takeIf { list.layoutInfo.totalItemsCount > 0 } }.filterNotNull().collect { (first, more) ->
+            val block = first - BLOCKS_FROM
+            // The notes or the heading still at the top is the article's top: nothing to come back to.
+            placed(if (block <= 0) null else placeAt(script, block.coerceAtMost(script.blocks.lastIndex), atEnd = !more))
+        }
+    }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val selection = rememberSelectionState()
@@ -473,12 +527,22 @@ private fun PreviewPageView(
     // Kept for the page, so a picture scrolled away and back isn't decoded again and doesn't pop in.
     val decoded = remember(page.article) { mutableMapOf<String, ImageBitmap?>() }
     // Following the voice until the reader moves the page; the chip brings them back.
-    var following by rememberSaveable(page.article) { mutableStateOf(true) }
+    // A page opened where it was left stays there while the voice is paused elsewhere in it, or
+    // the reader's own place, further on than the voice, would be lost to the voice's. Once the
+    // voice plays it, the page goes with it as any other does.
+    var keptAtPlace by rememberSaveable(page.article) { mutableStateOf(leftAt != null && voice?.playing != true) }
+    var following by rememberSaveable(page.article) { mutableStateOf(!keptAtPlace) }
+    LaunchedEffect(voice?.playing) {
+        if (keptAtPlace && voice?.playing == true) {
+            keptAtPlace = false
+            following = true
+        }
+    }
     val goTo = { anchor: LinkTarget.Anchor ->
         if (anchor.page != null && anchor.page != page.article) {
             onArticle(anchor.page)
         } else {
-            script.anchors[anchor.id]?.let { at -> following = false; scope.launch { list.scrollToItem(at) } }
+            script.anchors[anchor.id]?.let { at -> following = false; marked = null; scope.launch { list.scrollToItem(at + BLOCKS_FROM) } }
         }
         Unit
     }
@@ -490,10 +554,11 @@ private fun PreviewPageView(
     val layouts = remember(page.article) { mutableStateMapOf<Int, TextLayoutResult>() }
     val tables = remember(page.article) { mutableMapOf<Int, TableRows>() }
     val dragged by list.interactionSource.collectIsDraggedAsState()
-    LaunchedEffect(dragged) { if (dragged) following = false }
+    LaunchedEffect(dragged) { if (dragged) { following = false; keptAtPlace = false; marked = null } }
     LaunchedEffect(line, following, textSize) {
         if (!following || line == null) return@LaunchedEffect
-        follow(list, script, line, layouts, tables)
+        marked = null
+        follow(list, script, line, layouts, tables, BLOCKS_FROM)
     }
     val readFrom: ((Int, Int) -> Unit)? = spoken?.takeIf { voice.playing }?.let { lines ->
         { block, sentence -> lines.lines.indexOfFirst { it.block == block && it.index == sentence }.takeIf { it >= 0 }?.let(onReadFrom) }
@@ -509,7 +574,15 @@ private fun PreviewPageView(
             }
         },
     ) {
-        LazyColumn(Modifier.fillMaxSize(), state = list, contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp)) {
+        val markColor = MaterialTheme.colorScheme.primary
+        val mark = Modifier.drawBehind {
+            val row = marked?.let { at -> list.layoutInfo.visibleItemsInfo.firstOrNull { it.index == at + BLOCKS_FROM } } ?: return@drawBehind
+            // In the page's left margin, the height of the block.
+            drawRect(markColor, Offset(8.dp.toPx(), (row.offset - list.layoutInfo.viewportStartOffset).toFloat()), Size(3.dp.toPx(), row.size.toFloat()))
+        }
+        LazyColumn(Modifier.fillMaxSize().then(mark), state = list, contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp)) {
+            // Always there, empty or not, so a block's row doesn't move when a note comes or goes.
+            item { DisableSelection { Column { above() } } }
             itemsIndexed(script.blocks) { index, block ->
                 val current = line?.takeIf { it.block == index }?.index
                 val onTap = readFrom?.let { read -> { sentence: Int -> read(index, sentence) } }
@@ -534,7 +607,7 @@ private fun PreviewPageView(
     }
         if (voice != null && followed && !following) {
             TextButton(
-                onClick = { following = true; scope.launch { list.scrollToItem(line?.block ?: 0) } },
+                onClick = { following = true; scope.launch { list.scrollToItem(line?.let { it.block + BLOCKS_FROM } ?: 0) } },
                 modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp)
                     .background(MaterialTheme.colorScheme.inverseSurface, CircleShape),
             ) { Text("Back to where it's reading", color = MaterialTheme.colorScheme.inverseOnSurface) }
@@ -552,7 +625,7 @@ private fun PreviewPageView(
 internal fun markedAtTheEnd(content: EditionContent?, edition: EditionStatus?, building: Boolean): Boolean? {
     if (content?.entry?.articleId == null || edition == EditionStatus.DELIVERED) return null
     val state = content.state ?: return null
-    val notDone = state == ArticleState.NEW || state == ArticleState.IN_EDITION
+    val notDone = state.waiting
     val reached = !notDone && reachedReader(state, content.ending)
     if (building && (state == ArticleState.NEW || (!notDone && !reached && content.starredAt != null))) return null
     return reached
@@ -670,7 +743,7 @@ private fun TextSizeMenu(textSize: PreviewTextSize, onTextSize: (PreviewTextSize
 /**
  * A [Banner] above the article. With a link, the whole banner is the tap, a finger tall, and isn't
  * cut short, so its last words, the link's, are always there; its linked words are underlined.
- * Without one it's held to four lines: it stays above the article for the whole read.
+ * Without one it's held to four lines.
  */
 @Composable
 private fun ArticleBanner(banner: Banner, onLink: (BannerLink) -> Unit) {
@@ -691,7 +764,7 @@ private fun ArticleBanner(banner: Banner, onLink: (BannerLink) -> Unit) {
         modifier = Modifier
             .fillMaxWidth()
             .then(if (link == null || linked == null) Modifier else Modifier.heightIn(min = 48.dp).clickable(onClickLabel = "Open $linked", role = Role.Button) { onLink(link) })
-            .padding(horizontal = 16.dp, vertical = 8.dp),
+            .padding(vertical = 8.dp),
     )
 }
 

@@ -141,6 +141,9 @@ enum class ArticleEnd(val reachedReader: Boolean) {
     }
 }
 
+/** Still to be read: waiting for an edition, or in one that hasn't gone out. Every other state is a done one. */
+val ArticleState.waiting: Boolean get() = this == ArticleState.NEW || this == ArticleState.IN_EDITION
+
 /** Whether a done article reached the reader. One from before endings were recorded did if it was delivered. */
 fun reachedReader(state: ArticleState, ending: ArticleEnd?): Boolean = ending?.reachedReader ?: (state == ArticleState.DELIVERED)
 
@@ -428,9 +431,19 @@ data class EditionMark(val editionId: Long, val state: ArticleState?, val ending
 fun finishOf(marks: List<EditionMark>, goneCounts: Boolean = true): EditionFinish? {
     val here = marks.filter { it.state != null }
     if (here.isEmpty() || (goneCounts && here.size < marks.size)) return null
-    if (here.any { it.state == ArticleState.NEW || it.state == ArticleState.IN_EDITION }) return null
+    if (here.any { it.state?.waiting == true }) return null
     return if (here.any { reachedReader(it.state!!, it.ending) }) EditionFinish.READ else EditionFinish.SKIPPED
 }
+
+/**
+ * How an edition let go as not sent has finished since: every article it gave back was read,
+ * heard or skipped, with none still waiting. Null if any went out in a later edition: "Not sent"
+ * and its note already say where that one went.
+ *
+ * @param starred one of them is starred, which brings a done article back: it waits for an edition again.
+ */
+fun finishedSince(marks: List<EditionMark>, starred: Boolean): EditionFinish? =
+    if (starred || marks.any { it.state != null && sentInEdition(it.state, it.ending) }) null else finishOf(marks, goneCounts = false)
 
 @Entity(tableName = "editions")
 data class EditionEntity(

@@ -195,7 +195,7 @@ class SourceRepository(private val db: AppDatabase, private val clock: Clock = C
      * every one or none. Articles already done are passed over and not counted as held back.
      */
     suspend fun skip(articleIds: Collection<Long>): SkipBatch = db.withTransaction {
-        val waiting = db.articles().byIds(articleIds).filter { it.state == ArticleState.NEW || it.state == ArticleState.IN_EDITION }
+        val waiting = db.articles().byIds(articleIds).filter { it.state.waiting }
         if (waiting.isEmpty()) return@withTransaction SkipBatch(emptyList(), 0)
         val changed = db.articles().skipAll(waiting.map { it.id }, clock.instant().minus(BUILD_HOLD))
         if (changed == 0) SkipBatch(emptyList(), waiting.size) else SkipBatch(waiting.map { MarkedRead(it.id, it.starredAt) }, 0)

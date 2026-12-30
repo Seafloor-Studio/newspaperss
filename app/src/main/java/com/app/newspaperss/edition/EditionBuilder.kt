@@ -421,6 +421,12 @@ class EditionBuilder(
         /** And for one none of whose articles reached the reader. */
         const val SKIPPED_NOTE = "Everything in this one was skipped, so nothing went back for your next edition."
 
+        /** NOT_SENT in either wording: the note of one let go with articles to give back. */
+        val NOT_SENT_NOTES = listOf(NOT_SENT, OLD_NOT_SENT)
+
+        /** Shown in NOT_SENT's place, never stored, once the articles that went back have all been read or skipped. */
+        const val DONE_SINCE_NOTE = "Its articles went back for a later edition, and have all been read or skipped since."
+
         private fun releaseNote(finish: EditionFinish?) = when (finish) {
             EditionFinish.READ -> READ_NOTE
             EditionFinish.SKIPPED -> SKIPPED_NOTE
