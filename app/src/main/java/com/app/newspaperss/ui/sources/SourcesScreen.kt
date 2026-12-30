@@ -487,12 +487,12 @@ private fun LinkRow(title: String, detail: String, onOpen: () -> Unit) {
 }
 
 /**
- * Why nothing new is coming from the account, or null: paused, its last sync's error and since
+ * Why nothing new is coming from the account, or null: left out, its last sync's error and since
  * when, or a problem telling tt-rss what was read. A problem is marked with ⚠, as colour doesn't
  * show on e-ink.
  */
 internal fun accountProblem(account: SourceEntity, locale: Locale, is24Hour: Boolean, now: Instant = Instant.now(), zone: ZoneId = ZoneId.systemDefault()): String? = when {
-    account.paused -> "Your tt-rss is paused: nothing new comes from it until you resume it in Settings."
+    account.paused -> "Your tt-rss is left out of your paper: nothing new comes from it until you bring it back in Settings."
     account.lastError != null -> listOfNotNull(
         "⚠ ${account.lastError}",
         account.failingSince?.let { failingSinceLine(it, locale, is24Hour, now, zone) },
@@ -674,9 +674,9 @@ private val CONTENT_MODE_CHOICES = listOf(
     ContentMode.PAGE to "Always fetch the full page",
 )
 
-/** The one line that says how a source is doing: paused, its problem, or how recently it published. */
+/** The one line that says how a source is doing: left out, its problem, or how recently it published. */
 internal fun statusLine(source: SourceEntity, lastNew: Instant?, now: Instant = Instant.now(), zone: ZoneId = ZoneId.systemDefault()): String = when {
-    source.paused -> "Paused"
+    source.paused -> "Left out"
     source.lastError != null -> source.lastError
     source.serverNote != null -> source.serverNote
     source.lastFetchedAt == null -> "Checking…"

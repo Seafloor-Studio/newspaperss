@@ -49,7 +49,6 @@ class PodcastMaker(
      * The same, in the background: Android stops a background run within 10 minutes, which at
      * background speed is about 30s of audio for every [PIECE_WORK_SECONDS] of work.
      */
-    private val backgroundPieceWorkSeconds: Double = BACKGROUND_PIECE_WORK_SECONDS,
     /**
      * What ended the last process, asked only when a line was in flight when it ended. Null means
      * Android doesn't say, which is below Android 11: then a death counts against the line, as it
@@ -540,7 +539,7 @@ class PodcastMaker(
                 run.took((now() - began) / 1e9)
                 if (took >= SLOW_LINE_SECONDS) log.add("Page $page line $i took ${took}s (${lines[i].spoken.length} characters)")
                 next = i + 1
-                val workBound = if (run.background) minOf(pieceWorkSeconds, backgroundPieceWorkSeconds) else pieceWorkSeconds
+                val workBound = if (run.background) minOf(pieceWorkSeconds, BACKGROUND_PIECE_WORK_SECONDS) else pieceWorkSeconds
                 if ((current.seconds >= pieceSeconds || current.workSeconds >= workBound) && i < lines.lastIndex) {
                     current.keep(editionId, page, asked)
                     piece = null

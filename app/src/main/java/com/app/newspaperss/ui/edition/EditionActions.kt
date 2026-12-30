@@ -68,6 +68,8 @@ data class EditionChoices(val next: NextStep?, val more: List<MoreAction>)
  *   step, and everything a ready one offers waits in the menu. One let go for a newer edition
  *   since keeps Mark as sent there while its book is here: read or skipped alike, as for a ready
  *   one, since the book may still have gone out another way.
+ * @param released let go as not sent for a newer edition. While its book is here it can still be
+ *   sent: the page asks "Sent it another way?", and this is the way.
  */
 fun editionChoices(
     status: EditionStatus,
@@ -78,6 +80,7 @@ fun editionChoices(
     kindleAppInstalled: Boolean,
     hasFile: Boolean,
     finished: Boolean = false,
+    released: Boolean = false,
 ): EditionChoices {
     val kindleApp = kindleReader && kindleAppInstalled
     return when (status) {
@@ -114,7 +117,13 @@ fun editionChoices(
                 },
             )
         }
-        EditionStatus.FAILED -> EditionChoices(null, if (finished && hasFile) listOf(MoreAction.MARK_SENT) else emptyList())
+        EditionStatus.FAILED -> EditionChoices(
+            null,
+            buildList {
+                if (released && hasFile) add(MoreAction.SEND)
+                if (finished && hasFile) add(MoreAction.MARK_SENT)
+            },
+        )
         EditionStatus.BUILDING, EditionStatus.DELETED -> EditionChoices(null, emptyList())
     }
 }

@@ -458,12 +458,6 @@ object HtmlCleaner {
     }
 
     /**
-     * A newsletter's pitch for subscribing: Substack's widget (its class is gone after tt-rss), the
-     * line over a paid post's paywall, a sign-up form's leftover label, or a box ending in its
-     * "Sign up" link. Only a block of its own, not one holding others: a short post can be one
-     * paragraph and a pitch in the same wrapper.
-     */
-    /**
      * Removes a paragraph that is only a link to the platform's own actions: share this post, a
      * (gift) subscription, the comments, a forgotten password. Substack's buttons and a membership
      * plugin's login, by address, as tt-rss strips their classes; the label varies ("Share", "Give
@@ -510,6 +504,12 @@ object HtmlCleaner {
             box.select("a").any { it !== pitch && pitch.select("a").none { a -> a === it } && PAYWALL_LINK.containsMatchIn(it.text()) }
     }
 
+    /**
+     * A newsletter's pitch for subscribing: Substack's widget (its class is gone after tt-rss), the
+     * line over a paid post's paywall, a sign-up form's leftover label, or a box ending in its
+     * "Sign up" link. Only a block of its own, not one holding others: a short post can be one
+     * paragraph and a pitch in the same wrapper.
+     */
     private fun isPitch(el: Element, text: String): Boolean {
         if (el.children().any { it.tagName() in BLOCK_TAGS || it.tagName() == "li" }) return false
         if (SUBSCRIBE_PITCH.containsMatchIn(text)) return true

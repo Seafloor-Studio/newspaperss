@@ -1,5 +1,6 @@
 package com.app.newspaperss.ui.components
 
+import com.app.newspaperss.data.waiting
 import com.app.newspaperss.data.ArticleEnd
 import com.app.newspaperss.data.ArticleEntity
 import com.app.newspaperss.data.ArticleHistory
@@ -18,20 +19,18 @@ import java.util.Locale
 /**
  * The few words under an article's title saying what has happened to it: waiting (and for how
  * long more, if it [expires]), in the next edition, in an unsent edition, or how it ended
- * ([endingLine]). [history] names the day it went out or the edition holding it, where known. A
- * star on a [paused] source's article waits, since editions leave paused sources out.
+ * ([endingLine]). [history] names the day it went out or the edition holding it, where known.
  */
 fun historyLine(
     article: ArticleEntity,
     history: ArticleHistory?,
     expires: Boolean,
-    paused: Boolean = false,
     now: Instant = Instant.now(),
     zone: ZoneId = ZoneId.systemDefault(),
     locale: Locale = Locale.getDefault(),
 ): String {
     if (article.starredAt != null && article.state != ArticleState.IN_EDITION) {
-        return if (paused) "Starred, source paused" else "In your next edition"
+        return "In your next edition"
     }
     return when (article.state) {
         ArticleState.NEW -> if (expires) "Waiting, ${timeLeft(article.discoveredAt, now)}" else "Waiting"
@@ -43,7 +42,7 @@ fun historyLine(
 
 /** A row's mark: ● still to reach the reader, ✓ it did, ○ done without reaching her. */
 internal fun statusMark(state: ArticleState, ending: ArticleEnd?): String = when {
-    state == ArticleState.NEW || state == ArticleState.IN_EDITION -> "●"
+    state.waiting -> "●"
     reachedReader(state, ending) -> "✓"
     else -> "○"
 }
@@ -65,7 +64,7 @@ internal fun endingLine(state: ArticleState, ending: ArticleEnd?, paidSkipped: B
  * paid post left out with nothing free ([paidSkipped]) is "Skipped", the word its row starts with.
  */
 internal fun standingWord(state: ArticleState, ending: ArticleEnd?, paidSkipped: Boolean): String = when {
-    state == ArticleState.NEW || state == ArticleState.IN_EDITION -> "Waiting"
+    state.waiting -> "Waiting"
     sentInEdition(state, ending) -> "Sent"
     reachedReader(state, ending) -> "Read"
     state == ArticleState.EXPIRED && paidSkipped -> "Skipped"

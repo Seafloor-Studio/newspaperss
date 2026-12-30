@@ -65,8 +65,8 @@ data class EditionDetail(
      * articles it gave back are all done. Null while it's ready to send, and for any other edition.
      */
     val finish: EditionFinish? = when (edition?.status) {
-        EditionStatus.READY -> finishOf(marks())
-        EditionStatus.FAILED -> EditionBuilder.finishedWhenReleased(edition) ?: finishedSince(marks(), starred = contents.any { it.state != null && it.starredAt != null }).takeIf { EditionBuilder.released(edition) }
+        EditionStatus.READY -> finishShown(edition, finishOf(marks()))
+        EditionStatus.FAILED -> finishShown(edition, finishedSince(marks(), starred = contents.any { it.state != null && it.starredAt != null }))
         else -> null
     }
 

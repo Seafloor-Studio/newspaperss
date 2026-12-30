@@ -1,5 +1,6 @@
 package com.app.newspaperss.ui.edition
 
+import com.app.newspaperss.data.waiting
 import android.content.Context
 import android.content.SharedPreferences
 import androidx.core.content.edit
@@ -69,7 +70,7 @@ class StoredReadingPlaces(context: Context, private val now: () -> Long = System
 
 /** The id an article's place is kept by while it's still to read; one that's done opens at its top. */
 fun placeKey(content: EditionContent): Long? =
-    content.entry.articleId?.takeIf { content.state == ArticleState.NEW || content.state == ArticleState.IN_EDITION }
+    content.entry.articleId?.takeIf { content.state?.waiting == true }
 
 /**
  * The place for [block] at the top of the screen: how much of what [script] says is before it.

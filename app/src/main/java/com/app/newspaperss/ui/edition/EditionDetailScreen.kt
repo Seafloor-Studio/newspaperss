@@ -51,6 +51,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.app.newspaperss.data.ArticleState
+import com.app.newspaperss.data.waiting
 import com.app.newspaperss.data.EditionContent
 import com.app.newspaperss.data.EditionEntity
 import com.app.newspaperss.data.EditionFinish
@@ -164,6 +165,7 @@ fun EditionDetailScreen(
         editionChoices(
             it.status, preferOpen, offerOpen, kindleReader, emailsKindle,
             kindleAppInstalled = kindleApp.value != null, hasFile = detail?.file != null, finished = detail?.finish != null,
+            released = EditionBuilder.released(it),
         )
     }
 
@@ -242,7 +244,7 @@ fun EditionDetailScreen(
                                 choices?.more.orEmpty().forEach { action ->
                                     // One let go waits while an edition is being made, which may be taking its
                                     // articles, as the line under a not-sent one's status does.
-                                    val waiting = action == MoreAction.MARK_SENT && building && detail?.edition?.let(EditionBuilder::released) == true
+                                    val waiting = (action == MoreAction.MARK_SENT || action == MoreAction.SEND) && building && detail?.edition?.let(EditionBuilder::released) == true
                                     DropdownMenuItem(enabled = !waiting, text = {
                                         Column {
                                             Text(action.label)
@@ -476,7 +478,7 @@ private fun ContentRow(
     val entry = content.entry
     val state = content.state
     // Sent, or anything else that keeps it from coming back for another edition.
-    val ended = state == ArticleState.DELIVERED || state == ArticleState.SKIPPED || state == ArticleState.EXPIRED
+    val ended = state != null && !state.waiting
     val reached = state != null && ended && reachedReader(state, content.ending)
     // In a sent edition the page already says the articles were sent; only one that wasn't says how it ended.
     val sentWithIt = editionSent && state != null && sentInEdition(state, content.ending)

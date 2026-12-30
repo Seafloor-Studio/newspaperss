@@ -165,6 +165,7 @@ class PodcastStore(val dir: File) {
      * Marks a clip of [text] being made, and unmarks it once it's made or failed: a mark left behind
      * means making it took the app down.
      */
+    @Synchronized
     fun tryingClip(editionId: Long, text: String, trying: Boolean) {
         val mark = File(folder(editionId), "$CLIP$SEP${hash(text)}.$SAYING")
         if (trying) write(editionId, mark.name, "") else mark.delete()
@@ -372,9 +373,11 @@ class PodcastStore(val dir: File) {
      */
     fun madeKeys(except: Long): Map<String, Pair<Long, Int>> {
         val found = HashMap<String, Pair<Long, Int>>()
-        for (folder in dir.listFiles() ?: emptyArray()) {
-            val editionId = folder.name.toLongOrNull()?.takeIf { it != except } ?: continue
-            for (file in folder.listFiles() ?: emptyArray()) {
+        // In a set order, the newest edition first: a folder lists in whatever order the file
+        // system keeps, and which edition's audio is taken (and logged) shouldn't follow that.
+        val folders = (dir.listFiles() ?: emptyArray()).mapNotNull { f -> f.name.toLongOrNull()?.takeIf { it != except }?.let { it to f } }.sortedByDescending { it.first }
+        for ((editionId, folder) in folders) {
+            for (file in (folder.listFiles() ?: emptyArray()).sortedBy { it.name }) {
                 val page = file.name.takeIf { it.endsWith(".$KEY") }?.removeSuffix(".$KEY")?.toIntOrNull() ?: continue
                 if (!made(editionId, page)) continue
                 read(editionId, file.name)?.takeIf { it != NO_KEY }?.let { found.putIfAbsent(it, editionId to page) }
