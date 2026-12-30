@@ -64,10 +64,11 @@ class SettingsViewModel(
 
     /**
      * What a download that stopped or failed left on the phone, in bytes: zero while Kokoro is
-     * set up or on its way. Removing it changes no setup state, hence the count.
+     * set up or on its way. Counted on a phone Kokoro no longer supports too, where nothing else
+     * would free it. Removing it changes no setup state, hence the count.
      */
     val kokoroLeftover: StateFlow<Long> = combine(kokoro, kokoroRemoved) { state, _ ->
-        if (state == KokoroState.Absent || state is KokoroState.Failed) podcast?.onDisk() ?: 0L else 0L
+        if (state == KokoroState.Absent || state is KokoroState.Failed || state is KokoroState.Unsupported) podcast?.onDisk() ?: 0L else 0L
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), 0L)
 
     val ttrssStatus: StateFlow<TtrssStatus> = ttrss.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), TtrssStatus.NONE)

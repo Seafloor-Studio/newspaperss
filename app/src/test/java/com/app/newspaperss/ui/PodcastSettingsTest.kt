@@ -284,6 +284,27 @@ class PodcastSettingsTest {
         compose.idleUntil { compose.onAllNodes(hasText("Remove what's downloaded")).fetchSemanticsNodes().isEmpty() }
     }
 
+    /** While a download runs, Cancel is the way out: the offer to remove comes back only if it stops. */
+    @Test
+    fun whileADownloadRunsWhatHasArrivedIsNotOfferedForRemoval() {
+        java.io.File(install.dir, "model.onnx.part").apply { parentFile!!.mkdirs(); writeBytes(ByteArray(3_000_000)) }
+        show()
+        waitFor("3 MB of Kokoro is on this phone. A new download carries on from it.")
+        work.value = runningWork(PodcastSetup.GOT to 154_000_000L, PodcastSetup.TOTAL to 384_077_374L)
+        waitFor("154 of 384 MB")
+        compose.idleUntil { compose.onAllNodes(hasText("Remove what's downloaded")).fetchSemanticsNodes().isEmpty() }
+    }
+
+    /** A phone an update stopped supporting can't download again, so nothing else would free what it has. */
+    @Test
+    fun onAPhoneKokoroNoLongerSupportsWhatArrivedCanStillBeRemoved() {
+        val part = java.io.File(install.dir, "model.onnx.part").apply { parentFile!!.mkdirs(); writeBytes(ByteArray(3_000_000)) }
+        show(supported = false)
+        waitFor("3 MB of Kokoro is on this phone. A new download carries on from it.")
+        compose.onNodeWithText("Remove what's downloaded").performScrollTo().performClick()
+        compose.idleUntil { !part.exists() }
+    }
+
     @Test
     fun withNothingOfKokoroOnThePhoneThereIsNothingToRemove() {
         show()

@@ -21,6 +21,17 @@ import java.util.concurrent.atomic.AtomicLong
 
 class KokoroDownloadTest {
     @get:Rule val tmp = TemporaryFolder()
+
+    /** A download that failed before a byte arrived leaves only its count of tries: nothing to offer to remove. */
+    @Test
+    fun whatIsOnThePhoneCountsKokorosFilesNotTheNotesBesideThem() {
+        java.io.File(install.dir, ".failures").writeText("1")
+        java.io.File(install.dir, ".verified").writeText("tokens.txt\n")
+        assertEquals(0L, install.onDisk)
+        java.io.File(install.dir, "voices").mkdirs()
+        java.io.File(install.dir, "voices/af.bin.part").writeBytes(ByteArray(5))
+        assertEquals(5L, install.onDisk)
+    }
     private val server = MockWebServer().apply { start() }
 
     @After fun stop() = server.close()
