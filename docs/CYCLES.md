@@ -3,6 +3,10 @@
 For the next cycle: what each one should do differently. What was built is in
 [DEVLOG.md](DEVLOG.md). Newest first; the last ten or so.
 
+### Cycle U18 (30 Dec) — build: the tt-rss note that stayed
+
+See [DEVLOG.md](DEVLOG.md). The test sets the note by hand with the shared constant; the worker that really writes it isn't run there.
+
 ### Cycle U17 (30 Dec) — build: left out, then moved
 
 See [DEVLOG.md](DEVLOG.md). The first falsification failed on an assertion about `retiringIds()` itself, placed before the one about the article: the behaviour hadn't been shown to fail. An assertion on the helper ahead of the one on the outcome hides whether the outcome is tested; it was removed and the break run again.

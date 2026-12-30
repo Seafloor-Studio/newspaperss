@@ -73,6 +73,10 @@ interface SourceDao {
     @Query("UPDATE sources SET serverNote = :note WHERE id = :id")
     suspend fun setServerNote(id: Long, note: String?)
 
+    /** Clears [note] if it is still the source's: one written since stays. */
+    @Query("UPDATE sources SET serverNote = NULL WHERE id = :id AND serverNote = :note")
+    suspend fun clearServerNote(id: Long, note: String)
+
     @Query("SELECT * FROM publications WHERE sourceId = :sourceId AND `key` = :key")
     suspend fun publication(sourceId: Long, key: String): PublicationEntity?
 

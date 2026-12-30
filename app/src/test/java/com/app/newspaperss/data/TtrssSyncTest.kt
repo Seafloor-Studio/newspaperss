@@ -1956,10 +1956,22 @@ class TtrssSyncTest {
 
         sync.syncAll()
         assertEquals("the worker's, for now", emptyList<Long>(), server.markedRead)
+        // The worker gave up and said so on the source.
+        val note = "${FeedSync.SENT_NOT_READ} tt-rss couldn't be reached."
+        db.sources().setServerNote(source.id, note)
+        sync.syncAll()
+        assertEquals("still true: the sent one hasn't been told", note, db.sources().byId(source.id)!!.serverNote)
 
         FeedSync(db, http, Clock.fixed(now.plus(Duration.ofHours(2)), ZoneOffset.UTC), Duration.ofDays(7), accounts).syncAll()
         assertEquals(listOf(10L), server.markedRead)
         assertTrue(db.articles().allForSource(source.id).single { it.guid == "ttrss:10" }.reportedRead)
+        assertNull("told now, so the note is over", db.sources().byId(source.id)!!.serverNote)
+
+        // A sync doesn't tell tt-rss about an unsent edition's articles, so that note isn't its to end.
+        val unsent = "${FeedSync.UNSENT_NOT_UNREAD} tt-rss couldn't be reached."
+        db.sources().setServerNote(source.id, unsent)
+        FeedSync(db, http, Clock.fixed(now.plus(Duration.ofHours(3)), ZoneOffset.UTC), Duration.ofDays(7), accounts).syncAll()
+        assertEquals(unsent, db.sources().byId(source.id)!!.serverNote)
     }
 
     /**
