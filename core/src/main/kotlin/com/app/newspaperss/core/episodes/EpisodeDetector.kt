@@ -119,6 +119,9 @@ object EpisodeDetector {
     private const val PODCAST_SAMPLE = 4
 
     private val WORD = Regex("[\\p{L}\\p{N}]+")
+    private val NOT_WORD = Regex("[^\\p{L}\\p{N}]+")
+    private val SPACES = Regex("\\s+")
+    private val UPLOAD_ID = Regex("\"mediaUploadId\":\"([^\"]+)\"")
     private val AUDIO_FILE = Regex("\\.(mp3|m4a|aac|ogg|oga|opus|wav)(\\?|$)", RegexOption.IGNORE_CASE)
     private val TIMESTAMP = Regex("(?<![\\p{Nd}:])(?:\\p{Nd}{1,2}:)?\\p{Nd}{1,2}:\\p{Nd}{2}(?![\\p{Nd}:])")
     /** A timestamp as a list of them gives it: opening a line, or in brackets. A clock time in a sentence isn't one. */
@@ -163,7 +166,7 @@ object EpisodeDetector {
         val enclosure = audioOf(post.enclosures)
         // Substack's own player, for audio uploaded into a post rather than attached to it.
         val upload = body.selectFirst("[data-component-name=AudioPlaceholder]")?.attr("data-attrs")
-            ?.let { Regex("\"mediaUploadId\":\"([^\"]+)\"").find(it)?.groupValues?.get(1) }?.let { "$UPLOAD$it" }
+            ?.let { UPLOAD_ID.find(it)?.groupValues?.get(1) }?.let { "$UPLOAD$it" }
         val player = iframes.firstOrNull { src -> AUDIO_FILE.containsMatchIn(src) } ?: upload
         val embed = iframes.firstOrNull { src -> PodcastPlayers.nameOf(src) != null || ("spotify.com" in src && ("/episode/" in src || "/show/" in src)) }
         val headings = body.select("h1, h2, h3, h4, h5, h6, strong, b, p").mapNotNull { shortText(it, 30) }
@@ -198,7 +201,7 @@ object EpisodeDetector {
                 is Element -> node.childNodes().asReversed().forEach(stack::addFirst)
             }
         }
-        return out.toString().replace(Regex("\\s+"), " ").trim().takeIf { it.length <= max }
+        return out.toString().replace(SPACES, " ").trim().takeIf { it.length <= max }
     }
 
     /** All of [p]'s words are inside bold: an interviewer's question set in bold. */
@@ -395,7 +398,7 @@ object EpisodeDetector {
 
     private fun urlKey(url: String) = url.substringBefore('?').substringBefore('#').substringAfter("://").removePrefix("www.").trimEnd('/')
 
-    private fun titleKey(title: String) = STUB_CUES.replace(title.lowercase(), " ").replace(Regex("[^\\p{L}\\p{N}]+"), " ").trim()
+    private fun titleKey(title: String) = STUB_CUES.replace(title.lowercase(), " ").replace(NOT_WORD, " ").trim()
 
     // Trackers wrap the host's file in their own path (podtrac, chartable): keep only the end of the
     // path. The query stays, since some hosts name the file in it (download?id=123), but isn't
