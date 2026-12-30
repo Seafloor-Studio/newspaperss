@@ -343,6 +343,27 @@ class FeedMovesTest {
         assertNull(db.sources().byId(aeon.id))
     }
 
+    /** A feed left out before its move is still left out: what an unsent edition gives back to it goes, as for any left-out feed. */
+    @Test
+    fun aFeedLeftOutBeforeItsMoveIsStillLeftOutOfThePaper() = runTest {
+        connect()
+        val owl = phoneFeed("https://owl.example/feed", "Night Owl")
+        val aeon = phoneFeed("https://aeon.example/feed", "Aeon")
+        val edition = db.editions().insert(EditionEntity(title = "Saturday", status = EditionStatus.READY))
+        val taken = listOf(owl, aeon).map { article(it.id, "${it.title} taken", ArticleState.IN_EDITION) }
+        db.editions().insertArticles(
+            taken.mapIndexed { i, id -> EditionArticleEntity(editionId = edition, articleId = id, position = i, title = "taken", sourceTitle = "", minutes = 1.0) },
+        )
+        sources.setLeftOut(owl.id, true)
+        moves.start(listOf(owl.id, aeon.id), science)
+        moves.run()
+
+        assertTrue(EditionRepository(db, tmp.root, clock, retiring = { moves.retiringIds() }).delete(edition))
+
+        assertEquals(ArticleState.EXPIRED, db.articles().byId(taken[0])!!.state)
+        assertEquals("a moved feed the paper was taking keeps what it's given back", ArticleState.NEW, db.articles().byId(taken[1])!!.state)
+    }
+
     @Test
     fun whatTheReaderMarkedReadOnThePhoneDoesntComeBackFromTtrss() = runTest {
         val account = connect()
