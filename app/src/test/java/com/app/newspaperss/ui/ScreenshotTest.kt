@@ -16,7 +16,6 @@ import androidx.compose.ui.Modifier
 import com.app.newspaperss.listen.ListenState
 import com.app.newspaperss.listen.ListenPage
 import com.app.newspaperss.ui.listen.ListenBar
-import com.app.newspaperss.ui.components.EpisodeJudgement
 import com.app.newspaperss.listen.Reading
 import com.app.newspaperss.listen.Readings
 import com.app.newspaperss.listen.ReadingSpeaker
@@ -1140,7 +1139,7 @@ class ScreenshotTest {
             compose.onNodeWithText("It's labelled “Episode notes”, and it's…").performClick()
             compose.onNodeWithText("An article").performClick()
         }) {
-            ArticlePreviewScreen(loadFile = { file }, position = 0, title = article.title, onBack = {}, onListen = {}, episodeFor = { EpisodeJudgement(EpisodeKind.NOTES) })
+            ArticlePreviewScreen(loadFile = { file }, position = 0, title = article.title, onBack = {}, onListen = {}, kindFor = { EpisodeKind.NOTES })
         }
     }
 

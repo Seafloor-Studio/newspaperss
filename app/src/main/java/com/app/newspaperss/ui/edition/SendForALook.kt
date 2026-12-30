@@ -29,7 +29,6 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.dp
 import com.app.newspaperss.core.episodes.EpisodeKind
-import com.app.newspaperss.ui.components.EpisodeJudgement
 import com.app.newspaperss.ui.components.kindName
 import com.app.newspaperss.ui.components.labelName
 import com.app.newspaperss.ui.components.openInBrowser
@@ -104,41 +103,41 @@ internal fun labelIssueUrl(link: ArticleLink, got: EpisodeKind, `is`: EpisodeKin
 
 /**
  * Asks before opening an issue form in the browser, saying first that the issue is public. For a
- * post the episode detector judged ([judgement]), the reader picks why: the article came out wrong
+ * post the episode detector judged ([judged], its kind), the reader picks why: the article came out wrong
  * ([lookIssueUrl]), or its label is wrong and what it is instead ([labelIssueUrl]). Kept across
  * rotation, as is its answer when no browser could take the form.
  */
 @Composable
-internal fun SendForALookDialog(link: ArticleLink, judgement: EpisodeJudgement?, blocked: String? = null, onDismiss: () -> Unit) {
+internal fun SendForALookDialog(link: ArticleLink, judged: EpisodeKind?, blocked: String? = null, onDismiss: () -> Unit) {
     val context = LocalContext.current
     var noBrowser by rememberSaveable(link.url) { mutableStateOf(false) }
     var aboutLabel by rememberSaveable(link.url) { mutableStateOf(false) }
     var instead by rememberSaveable(link.url) { mutableStateOf<EpisodeKind?>(null) }
-    val label = judgement?.let { labelName(it.kind) }
+    val label = judged?.let(::labelName)
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text(if (judgement == null) "Send this article for a look?" else "What's wrong with it?") },
+        title = { Text(if (judged == null) "Send this article for a look?" else "What's wrong with it?") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                if (judgement != null) {
+                if (judged != null) {
                     Column(Modifier.selectableGroup()) {
                         Choice("The article came out wrong", selected = !aboutLabel) { aboutLabel = false }
                         // An ordinary article has no label on screen: reporting it is reporting a missed episode.
                         Choice(
-                            if (judgement.kind == EpisodeKind.ARTICLE) "It's taken for an ordinary article, but it's…" else "It's labelled “$label”, and it's…",
+                            if (judged == EpisodeKind.ARTICLE) "It's taken for an ordinary article, but it's…" else "It's labelled “$label”, and it's…",
                             selected = aboutLabel,
                         ) { aboutLabel = true }
                     }
                     if (aboutLabel) {
                         Column(Modifier.padding(start = 32.dp).selectableGroup()) {
-                            EpisodeKind.entries.filter { it != judgement.kind }.forEach { kind ->
+                            EpisodeKind.entries.filter { it != judged }.forEach { kind ->
                                 Choice(kindName(kind), selected = instead == kind) { instead = kind }
                             }
                         }
                     }
                     Spacer(Modifier.height(8.dp))
                 }
-                if (judgement != null && aboutLabel) {
+                if (judged != null && aboutLabel) {
                     Text("Anyone can see what you send: it becomes a public issue on GitHub, with this post's address, the label it got, the one you pick and the app's version. Nothing else from your app is sent.")
                 } else {
                     Text(
@@ -158,10 +157,10 @@ internal fun SendForALookDialog(link: ArticleLink, judgement: EpisodeJudgement?,
             val picked = instead
             TextButton(
                 // A wrong label is sent only once the reader has said what it is.
-                enabled = judgement == null || !aboutLabel || picked != null,
+                enabled = judged == null || !aboutLabel || picked != null,
                 onClick = {
                     val version = runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull().orEmpty()
-                    val url = if (judgement != null && aboutLabel && picked != null) labelIssueUrl(link, judgement.kind, picked, version) else lookIssueUrl(link, version, blocked)
+                    val url = if (judged != null && aboutLabel && picked != null) labelIssueUrl(link, judged, picked, version) else lookIssueUrl(link, version, blocked)
                     if (openInBrowser(context, url)) onDismiss() else noBrowser = true
                 },
             ) { Text("Open GitHub") }

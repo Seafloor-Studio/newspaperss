@@ -1,5 +1,6 @@
 package com.app.newspaperss.ui.edition
 
+import com.app.newspaperss.core.episodes.EpisodeKind
 import com.app.newspaperss.data.waiting
 import com.app.newspaperss.data.ArticleState
 import com.app.newspaperss.data.EditionStatus
@@ -97,8 +98,6 @@ import com.app.newspaperss.core.listen.ListenScript
 import com.app.newspaperss.settings.PreviewTextSize
 import com.app.newspaperss.ui.components.Banner
 import com.app.newspaperss.ui.components.BannerLink
-import com.app.newspaperss.ui.components.EpisodeJudgement
-import com.app.newspaperss.ui.components.episodeNote
 import com.app.newspaperss.ui.listen.LinkTarget
 import com.app.newspaperss.ui.listen.RuleBlock
 import com.app.newspaperss.ui.listen.TableBlock
@@ -207,12 +206,12 @@ fun ArticlePreviewScreen(
     onOpenSource: ((Int) -> Unit)? = null,
     /**
      * What the episode detector made of the article at this position, or null if it never judged
-     * it: said in a line above the page, and a wrong label can be sent for a look.
+     * it: a wrong label can be sent for a look.
      */
-    episodeFor: (Int) -> EpisodeJudgement? = { null },
+    kindFor: (Int) -> EpisodeKind? = { null },
     /**
      * The banner above the article at this position, from what Listen would do with it; null for
-     * none. Falls back to [episodeNote] for a post Listen hasn't judged ([listenBanner] is null).
+     * none.
      */
     bannerFor: (Int) -> Banner? = { null },
     /** What the article's site answered when it last turned the app away, by its address, for Send for a look. */
@@ -329,7 +328,7 @@ fun ArticlePreviewScreen(
     }
     // Closed with Listen: left saved, it would open by itself the next time Listen starts.
     LaunchedEffect(listening == null) { if (listening == null) contents = false }
-    link?.takeIf { it.url == lookAt }?.let { SendForALookDialog(it, shown?.article?.let(episodeFor), blocked = remember(it.url) { blockedAnswerFor(it.url) }, onDismiss = { lookAt = null }) }
+    link?.takeIf { it.url == lookAt }?.let { SendForALookDialog(it, shown?.article?.let(kindFor), blocked = remember(it.url) { blockedAnswerFor(it.url) }, onDismiss = { lookAt = null }) }
     Scaffold(
         topBar = {
             TopAppBar(
@@ -404,7 +403,7 @@ fun ArticlePreviewScreen(
                         modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 8.dp).semantics { if (listening?.finished == true) liveRegion = LiveRegionMode.Polite },
                     )
                 }
-                val banner = (bannerFor(onScreen.article) ?: episodeFor(onScreen.article)?.let(::episodeNote)?.let(::Banner))?.takeIf { bannersReady }
+                val banner = bannerFor(onScreen.article)?.takeIf { bannersReady }
                 val above: @Composable () -> Unit = {
                     listening?.let { state ->
                         // Paused too: the switch to the voice is as much use before pressing Play again.

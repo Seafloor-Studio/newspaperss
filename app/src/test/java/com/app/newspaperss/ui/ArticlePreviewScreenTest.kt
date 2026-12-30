@@ -36,6 +36,7 @@ import android.content.Intent
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.app.newspaperss.core.episodes.EpisodeKind
 import com.app.newspaperss.listen.Outcome
+import com.app.newspaperss.ui.components.Banner
 import com.app.newspaperss.ui.components.BannerLink
 import com.app.newspaperss.ui.components.listenBanner
 import com.app.newspaperss.core.epub.EditionArticle
@@ -47,7 +48,6 @@ import com.app.newspaperss.settings.PreviewTextSize
 import com.app.newspaperss.testutil.TestApp
 import com.app.newspaperss.testutil.idleUntil
 import com.app.newspaperss.testutil.writeEpub
-import com.app.newspaperss.ui.components.EpisodeJudgement
 import com.app.newspaperss.ui.edition.ArticleLink
 import com.app.newspaperss.ui.edition.ArticlePreviewScreen
 import com.app.newspaperss.ui.edition.EpubPages
@@ -235,12 +235,26 @@ class ArticlePreviewScreenTest {
         compose.onNodeWithText("Opening…").assertDoesNotExist()
     }
 
+    /**
+     * With no word from Listen on what it will do with a post (its decision couldn't be worked
+     * out), nothing is said above it: a guess from the post's kind could promise an episode that won't play.
+     */
+    @Test
+    fun aPostListenHasNoDecisionForGetsNoBannerFromItsKindAlone() {
+        val file = oneArticleEdition()
+        compose.setContent { ArticlePreviewScreen(loadFile = { file }, position = 0, title = "A story", onBack = {}, kindFor = { EpisodeKind.NOTES }, bannersReady = true) }
+        pageShown()
+        compose.onNodeWithText("Episode notes", substring = true).assertDoesNotExist()
+        askForALook()
+        compose.onNodeWithText("It's labelled “Episode notes”, and it's…").assertExists()
+    }
+
     @Test
     fun theNextLineTurnsToTheNextArticleAndTheLineAboutAnEpisodeFollowsIt() {
         val file = twoArticleEdition("Episode 12", "An essay")
-        val note = "Episode notes. Listen reads them, then plays the episode after the edition."
+        val note = listenBanner(EpisodeKind.NOTES, null, Outcome.AfterTheEdition) { null }!!.text
         compose.setContent {
-            ArticlePreviewScreen(loadFile = { file }, position = 0, title = "Episode 12", onBack = {}, episodeFor = { if (it == 0) EpisodeJudgement(EpisodeKind.NOTES) else null })
+            ArticlePreviewScreen(loadFile = { file }, position = 0, title = "Episode 12", onBack = {}, bannerFor = { if (it == 0) Banner(note) else null })
         }
         pageShown()
         compose.onNodeWithText(note, substring = true).assertIsDisplayed()
@@ -265,7 +279,7 @@ class ArticlePreviewScreenTest {
         compose.setContent {
             ArticlePreviewScreen(
                 loadFile = { file }, position = 0, title = "Episode 12", onBack = {},
-                episodeFor = { if (it == 0) EpisodeJudgement(EpisodeKind.NOTES) else null },
+                kindFor = { if (it == 0) EpisodeKind.NOTES else null },
                 bannerFor = { if (it == 0) banner else null },
                 bannersReady = ready,
                 onBannerLink = { article, link -> followed += article to link },
@@ -410,11 +424,11 @@ class ArticlePreviewScreenTest {
         val file = twoArticleEdition("An essay", "Episode 12")
         val restoration = StateRestorationTester(compose)
         restoration.setContent {
-            ArticlePreviewScreen(loadFile = { file }, position = 0, title = "An essay", onBack = {}, episodeFor = { if (it == 1) EpisodeJudgement(EpisodeKind.NOTES) else null })
+            ArticlePreviewScreen(loadFile = { file }, position = 0, title = "An essay", onBack = {}, kindFor = { if (it == 1) EpisodeKind.NOTES else null })
         }
         pageShown()
         next()
-        compose.idleUntil { compose.onAllNodesWithText("Episode notes", substring = true).fetchSemanticsNodes().isNotEmpty() }
+        onArticle("Episode 12")
 
         restoration.emulateSavedInstanceStateRestore()
         askForALook()
@@ -521,7 +535,7 @@ class ArticlePreviewScreenTest {
     @Test
     fun aWrongLabelIsSentWithWhatThePostIsOnceTheReaderHasSaid() {
         val file = oneArticleEdition(url = "https://a.example/episode-12")
-        compose.setContent { ArticlePreviewScreen(loadFile = { file }, position = 0, title = "A story", onBack = {}, episodeFor = { EpisodeJudgement(EpisodeKind.NOTES) }) }
+        compose.setContent { ArticlePreviewScreen(loadFile = { file }, position = 0, title = "A story", onBack = {}, kindFor = { EpisodeKind.NOTES }) }
         askForALook()
 
         compose.onNodeWithText("It's labelled “Episode notes”, and it's…").performClick()
@@ -540,7 +554,7 @@ class ArticlePreviewScreenTest {
     @Test
     fun theArticleCanStillBeSentForALookWhenItsLabelIsRight() {
         val file = oneArticleEdition()
-        compose.setContent { ArticlePreviewScreen(loadFile = { file }, position = 0, title = "A story", onBack = {}, episodeFor = { EpisodeJudgement(EpisodeKind.TRANSCRIPT) }) }
+        compose.setContent { ArticlePreviewScreen(loadFile = { file }, position = 0, title = "A story", onBack = {}, kindFor = { EpisodeKind.TRANSCRIPT }) }
         askForALook()
         compose.onNodeWithText("The article came out wrong").assertIsSelected()
         compose.onNodeWithText("Open GitHub").performClick()
@@ -551,7 +565,7 @@ class ArticlePreviewScreenTest {
     fun aPickedLabelSurvivesTheScreenBeingRecreated() {
         val file = oneArticleEdition()
         val restoration = StateRestorationTester(compose)
-        restoration.setContent { ArticlePreviewScreen(loadFile = { file }, position = 0, title = "A story", onBack = {}, episodeFor = { EpisodeJudgement(EpisodeKind.ARTICLE) }) }
+        restoration.setContent { ArticlePreviewScreen(loadFile = { file }, position = 0, title = "A story", onBack = {}, kindFor = { EpisodeKind.ARTICLE }) }
         askForALook()
         compose.onNodeWithText("It's taken for an ordinary article, but it's…").performClick()
         compose.onNodeWithText("A transcript").performClick()
