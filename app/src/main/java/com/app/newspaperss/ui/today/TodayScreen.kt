@@ -273,6 +273,7 @@ fun Masthead(date: LocalDate, modifier: Modifier = Modifier) {
 }
 
 internal const val BUILD_STATUS = "buildStatus"
+internal const val BUILD_PANEL = "buildPanel"
 
 private fun isRunning(build: BuildState) =
     build == BuildState.Syncing || build == BuildState.WaitingForNetwork || build is BuildState.Retrying || build is BuildState.Fetching
@@ -317,7 +318,7 @@ private fun BuildPanel(build: BuildState, announcer: BuildAnnouncer, make: MakeB
     // With nothing to say and no button, the panel takes no room: above a sent edition's card it
     // would be a blank band two lines tall.
     val quiet = status.isEmpty() && !running && make != MakeButton.PRIMARY && make != MakeButton.RETRY
-    Column(Modifier.fillMaxWidth().padding(vertical = if (quiet) 0.dp else 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    Column(Modifier.fillMaxWidth().testTag(BUILD_PANEL).padding(vertical = if (quiet) 0.dp else 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         // One status line, always composed, whose text changes: TalkBack announces a change to a
         // live region, not one appearing. Stepped text rather than a spinner, which smears on e-ink.
         Text(

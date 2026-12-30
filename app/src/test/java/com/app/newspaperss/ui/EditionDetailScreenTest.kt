@@ -68,6 +68,7 @@ import com.app.newspaperss.ui.edition.KINDLE_NOTE
 import com.app.newspaperss.ui.edition.MARK_NOT_SENT
 import com.app.newspaperss.ui.edition.MARK_SENT_WAITING
 import com.app.newspaperss.ui.sources.HELD_NOTICE
+import com.app.newspaperss.ui.today.BUILD_PANEL
 import com.app.newspaperss.ui.today.BUILD_STATUS
 import com.app.newspaperss.ui.today.BuildState
 import com.app.newspaperss.ui.today.TodayScreen
@@ -643,8 +644,10 @@ class EditionDetailScreenTest {
         fun card() = compose.onNodeWithText("Tuesday Morning Edition").fetchSemanticsNode().boundsInRoot.top
         fun status() = compose.onNodeWithTag(BUILD_STATUS).fetchSemanticsNode()
         val closed = card()
-        // Its size, not its bounds: an empty line has no width, so its bounds are empty whatever its height.
+        // Sizes, not bounds: an empty line has no width, so its bounds are empty whatever its height.
+        // The panel around it too, which has padding of its own when it speaks.
         assertEquals(0, status().size.height)
+        assertEquals(0, compose.onNodeWithTag(BUILD_PANEL).fetchSemanticsNode().size.height)
 
         work.value = work(WorkInfo.State.ENQUEUED)
         compose.idleUntil { vm.state.value.build == BuildState.Syncing }
