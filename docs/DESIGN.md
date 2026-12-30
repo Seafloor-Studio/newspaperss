@@ -1049,8 +1049,8 @@ whose Kindle and KOReader answers ask for more on the same page).
     "Now the episode itself…", "After the edition…") isn't a line of a page,
     so Kokoro makes it as short clips once an edition's pages are made, and
     Listen plays a clip wherever there is one. Without one (not made yet,
-    not English, or one that took the app down while made), the phone's
-    voice says it.
+    not English, or one that took the app down twice running while made,
+    as for a line), the phone's voice says it.
   - **A page that plays a recording isn't made in the natural voice**
     beyond that: nobody hears a two-hour transcript read under its episode,
     and making one took Kokoro longer than the episode runs. An audio
