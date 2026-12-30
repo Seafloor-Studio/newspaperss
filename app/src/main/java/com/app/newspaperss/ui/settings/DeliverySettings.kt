@@ -98,7 +98,7 @@ internal fun DeliverySection(s: AppSettings, vm: SettingsViewModel) {
         DeliveryOption(
             selected = s.delivery == DeliveryMethod.KINDLE_EMAIL,
             title = "Email it to your Kindle",
-            detail = "Arrives on your Kindle by itself.",
+            detail = "Tap Send, then Send in your mail app; Amazon delivers it.",
             onClick = vm::useKindleEmail,
         )
         if (s.delivery == DeliveryMethod.KINDLE_EMAIL) {
@@ -132,7 +132,9 @@ internal fun DeliverySection(s: AppSettings, vm: SettingsViewModel) {
     DeliveryOption(
         selected = s.delivery == DeliveryMethod.SHARE,
         title = "Send it myself",
-        detail = "Tap Send on each edition and choose an app: the Kindle app, Dropbox, email or any other.",
+        // Read on this device, an edition's button is Read and there's nothing to send.
+        detail = if (s.device == Device.BOOX) "Tap Read on each edition to open it in your reading app."
+        else "Tap Send on each edition and choose an app: the Kindle app, Dropbox, email or any other.",
         onClick = vm::useShare,
     )
     // How to send to this e-reader with the share sheet: under the choice, where the reader is

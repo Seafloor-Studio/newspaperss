@@ -47,6 +47,9 @@ class ReadingListScreenTest {
         val vm = ReadingListViewModel(list, app.container.sources, kotlinx.coroutines.flow.flowOf(1))
         compose.setContent { ReadingListScreen(vm, onBack = {}) }
         waitFor("1 article from your reading list, then more if there's room")
+        // Named as the row on Sources that opens it, with the menu every other page has.
+        compose.onNodeWithText("Your reading list").assertExists()
+        compose.onNodeWithContentDescription("More options").assertExists()
 
         compose.onNodeWithContentDescription("More articles from your reading list").performClick()
         waitFor("At most 2 articles from your reading list in each edition")
