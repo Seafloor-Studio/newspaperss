@@ -40,7 +40,6 @@ Worth doing first: a reader could meet these.
 - [x] **A site brought back from its own page is fetched at once** (cycle U2, with Leave out).
 
 Structure, larger:
-- [ ] **"Released as not sent" is `FAILED` plus one of four sentences in `error`,** matched in SQL and parsed back in Kotlin at 12 places. A `released` column filled by a migration.
 - [ ] **`Readings` is a one-edition cache that five callers build and throw away,** opening the book each time. Make what `find` loads an immutable value the book carries.
 - [ ] **The article route is the only large screen without a ViewModel** (`MainActivity`): it reads the edition's contents twice and the edition three ways, and reading-place rules sit in four files. "Mark finished, then forget the place" is written twice (`MainActivity`, `AppContainer`).
 - [ ] **`PodcastStore` and `RecordingStore` carry the same file plumbing** (hash, link-or-copy, bytes by inode, safe read and write), drifted: only one survives its folder being deleted mid-write.
@@ -581,6 +580,7 @@ A first step, if wanted: move `:core` to Kotlin Multiplatform, which also keeps 
 
 ## Done
 
+- [x] **"Released as not sent" is a `released` column** *(U34)*, filled by a migration from the four sentences, which stay only as the note the reader sees.
 - [x] **One `markSent` and one `markDelivered`** *(U33)*: `markSentByHand` is gone, the flags are one private function, and `undoMark` checks for a build inside its transaction.
 - [x] **Listen's lookup per sentence, checked and left** *(U33)*: one indexed query and one small write every few seconds of speech. Looking the article up once per page would keep a place for an article marked done while its page plays.
 - [x] **Test-only leftovers, checked and left** *(U33)*: `SyncResult.newArticles` and `setDelivered`'s list form are how tests see a sync and set up sent articles; `TimerAction.Arm.at` lets the schedule's tests say which time was chosen, and the `Refused` answers are tt-rss's own codes, each worded for the reader; dropping `SourceEntity.addedAt` would cost a migration for one unread column.

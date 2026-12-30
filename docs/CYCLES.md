@@ -3,6 +3,14 @@
 For the next cycle: what each one should do differently. What was built is in
 [DEVLOG.md](DEVLOG.md). Newest first; the last ten or so.
 
+### Cycle U34 (30 Dec) — build: a `released` column
+
+See [DEVLOG.md](DEVLOG.md).
+
+- **A migration's test names every case of its CASE, and one that must stay null.** Each break of one mapping then turns it red.
+- **Test fixtures that wrote the old shape need the new one.** `releasedBy(error)` in the test sources gives a fixture written with a note its column; a fixture left without it would silently test a failed build instead.
+- **The test that runs every migration has its own list** (`MigrationTest`, the builder near the top): add the new one there too.
+
 ### Cycle U33 (30 Dec) — build: one markSent, one markDelivered
 
 See [DEVLOG.md](DEVLOG.md). The run goes on past U32 until the architecture audit's section is done.
