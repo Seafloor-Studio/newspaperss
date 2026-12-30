@@ -540,7 +540,7 @@ class EditionDetailScreenTest {
         show(id)
         waitFor("Skipped")
 
-        runBlocking { repo.markSentByHand(id) }
+        runBlocking { repo.markSent(id) }
 
         compose.idleUntil { statusOf(id) == EditionStatus.DELIVERED }
         assertEquals(

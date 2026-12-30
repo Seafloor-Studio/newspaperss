@@ -55,7 +55,6 @@ Small, when next in the file:
 - [ ] Content-mode wording in five places and device short names in two (Today lacks Boox and KOReader); the per-source stepper and the short date each written twice; `LeftOut` screens borrow a whole `SourceDetailViewModel`; the share path repeats Add's category rule.
 - [ ] `PodcastStore.reuse` repeats `keep` and `complete`; pairs of DAO queries differ by one clause; `observeReadyMarks` duplicates `observeAllWithFinished`.
 - [ ] Test-only leftovers: `SyncResult.newArticles`, `TimerAction.Arm.at`, `ArticleDao.setDelivered`'s list form, the `TtrssSubscription.Refused` branches; `SourceEntity.addedAt` is never read.
-- [ ] ARCHITECTURE.md doesn't describe `ClipSpeaker`, `ReadingSpeaker`'s place in the speaker chain or reading places in the Listening diagram, and its delivery diagram says a send acts "only if still READY".
 
 ### From the 16 Oct audit *(audit)*
 Architecture and test health, cycle 6 of the 16 Oct run. Most severe first; "checked" means read against the code, not yet reproduced.
@@ -585,6 +584,7 @@ A first step, if wanted: move `:core` to Kotlin Multiplatform, which also keeps 
 
 ## Done
 
+- [x] **ARCHITECTURE.md describes the speaker chain, `ClipSpeaker` and reading places, and its delivery diagram says what a send acts on** *(U33)*.
 - [x] **Audio whose edition's book is gone is cleared by the next audio run** *(U32)*, as orphaned recordings are by the next download run.
 - [x] **"The episode won't play right now." is made in the natural voice too** *(U31)*: the sentence has one name, and the list the voice makes ahead includes it. The speaker and the list are still two pieces of code; `ReadingsTest` holds the list to what's spoken.
 - [x] **One tt-rss category picker** *(U30)*: Add and Move share `CategoryField` and `CategoryChoices`, strings included. No screen changed.

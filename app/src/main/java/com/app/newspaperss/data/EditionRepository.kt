@@ -98,27 +98,20 @@ class EditionRepository(
     fun fileOf(edition: EditionEntity): File? = edition.fileName?.let { File(editionsDir, it) }?.takeIf { it.exists() }
 
     /**
-     * The reader handed an edition to an app: a ready one, or one released as not sent whose
-     * Send was still to hand (a share sheet left open, a notification, Today), as
-     * [markSentByHand] says.
+     * The reader sent an edition, or says they did: a ready one, or one released as not sent
+     * because a newer one was made first (see [notSent]). The released one's articles are marked
+     * delivered too, even any taken into a newer edition since: they went out in this one. A
+     * released one waits while an edition is being made, which may be taking its articles: the
+     * build would put them back in an edition after this marked them delivered.
      *
      * @param sentWith the package of the app picked in the share sheet, if it said.
      */
     suspend fun markSent(id: Long, sentWith: String? = null) {
-        markDelivered(id, onlyIfReady = true, orNotSent = true)
+        deliver(id, orNotSent = true)
         // After markDelivered, which clears the note: a Send again with Kindle is noted too. Not
         // for a send it didn't record (a released one, while a build runs), with nothing sent to wait for.
         if (sentWith != null && delivered(id)) kindleSends.record(id, sentWith)
     }
-
-    /**
-     * The reader says they sent an edition: a ready one, or one released as not sent because a
-     * newer one was made first (see [notSent]). The released one's articles are marked delivered
-     * too, even any taken into a newer edition since: they went out in this one. A released one
-     * waits while an edition is being made, which may be taking its articles: the build would
-     * put them back in an edition after this marked them delivered.
-     */
-    suspend fun markSentByHand(id: Long) = markDelivered(id, onlyIfReady = true, orNotSent = true)
 
     /** Released as not sent when a newer edition was made, and still here to have been sent another way. */
     fun notSent(edition: EditionEntity): Boolean =
@@ -130,7 +123,7 @@ class EditionRepository(
      * it was sent; see [markSent].
      */
     suspend fun markEmailedToKindle(id: Long) {
-        markDelivered(id, onlyIfReady = true, orNotSent = true)
+        deliver(id, orNotSent = true)
         if (delivered(id)) kindleSends.record(id, KindleSend.EMAIL)
     }
 
@@ -218,8 +211,10 @@ class EditionRepository(
         val before = tap.before
         val id = before.id
         val now = clock.instant()
-        if (db.editions().buildingSince(now.minus(BUILD_HOLD))) return SourceRepository.Toggled.HELD
         val undone = db.withTransaction {
+            // Inside, as a tap's own check is: a build starting just after it would take an
+            // article this then puts back.
+            if (db.editions().buildingSince(now.minus(BUILD_HOLD))) return@withTransaction null
             if (db.editions().byId(editionId)?.status != EditionStatus.READY || id !in db.editions().articleIds(editionId)) return@withTransaction false
             val article = db.articles().byId(id) ?: return@withTransaction false
             if (article.state != tap.after.state || article.ending != tap.after.ending) return@withTransaction false
@@ -247,7 +242,7 @@ class EditionRepository(
                     ?.let { db.articles().rememberDelivered(listOf(id), it) }
             }
             true
-        }
+        } ?: return SourceRepository.Toggled.HELD
         if (!undone) return SourceRepository.Toggled.UNCHANGED
         tellTtrss(id)
         return SourceRepository.Toggled.CHANGED
@@ -262,8 +257,15 @@ class EditionRepository(
     /** The copy to the reader's folder failed: the edition stays ready, and says why until it's sent. */
     suspend fun folderSaveFailed(id: Long, error: String) = db.editions().setFolderError(id, error)
 
+    /**
+     * The app delivered an edition itself (the copy to the reader's folder). Only one still
+     * ready: a copy can end after a build let its edition go and took its articles, which
+     * mustn't then be marked as sent.
+     */
+    suspend fun markDelivered(id: Long) = deliver(id, orNotSent = false)
+
     /** Delivery succeeded: only now are the edition's articles used up. */
-    suspend fun markDelivered(id: Long, onlyIfReady: Boolean = false, orNotSent: Boolean = false) {
+    private suspend fun deliver(id: Long, orNotSent: Boolean) {
         kindleSends.clear(id)
         val firstTime = db.withTransaction {
             val edition = db.editions().byId(id) ?: return@withTransaction null
@@ -277,7 +279,7 @@ class EditionRepository(
                 if (edition.deliveredAt == null) db.editions().update(edition.copy(deliveredAt = clock.instant()))
                 return@withTransaction null
             }
-            if (onlyIfReady && edition.status != EditionStatus.READY &&
+            if (edition.status != EditionStatus.READY &&
                 !(orNotSent && notSent(edition) && !db.editions().buildingSince(clock.instant().minus(BUILD_HOLD)))
             ) {
                 return@withTransaction null

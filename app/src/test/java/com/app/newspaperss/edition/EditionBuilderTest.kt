@@ -1345,7 +1345,7 @@ class EditionBuilderTest {
         assertEquals(EditionBuilder.NOT_SENT, db.editions().byId(first.editionId)!!.error)
         assertEquals(listOf(idOf("a1")), db.editions().articleIds(second.editionId))
 
-        editions.markSentByHand(first.editionId)
+        editions.markSent(first.editionId)
         assertEquals(EditionStatus.DELIVERED, db.editions().byId(first.editionId)!!.status)
         assertEquals(ArticleState.DELIVERED, stateOf("a1"))
 
@@ -1388,7 +1388,7 @@ class EditionBuilderTest {
         builder.build(EditionSettings())
         val building = db.editions().insert(EditionEntity(title = "Being made", status = EditionStatus.BUILDING, createdAt = clock.instant()))
 
-        editions.markSentByHand(first.editionId)
+        editions.markSent(first.editionId)
         assertEquals("a build may be taking its articles", EditionStatus.FAILED, db.editions().byId(first.editionId)!!.status)
         // Nor from the share sheet, which says no more about a send it didn't record.
         val kindleSends = KindleSends(clock)
@@ -1400,7 +1400,7 @@ class EditionBuilderTest {
 
         db.editions().update(db.editions().byId(building)!!.copy(status = EditionStatus.FAILED))
         editions.fileOf(db.editions().byId(first.editionId)!!)!!.delete()
-        editions.markSentByHand(first.editionId)
+        editions.markSent(first.editionId)
         assertEquals("no book, nothing was sent", EditionStatus.FAILED, db.editions().byId(first.editionId)!!.status)
     }
 
