@@ -1557,7 +1557,7 @@ class ScreenshotTest {
             "08e-leave-out-dialog", ready = { vm.detail.value?.articles?.isNotEmpty() == true }, dialog = true,
             act = {
                 openSiteSettings()
-                compose.onNodeWithText("Leave out of the paper").performClick()
+                compose.onNodeWithText("Leave out of my paper").performClick()
             },
         ) { SourceDetailScreen(vm, onBack = {}) }
     }
@@ -1630,7 +1630,7 @@ class ScreenshotTest {
         shoot("06h-source-detail-settings-changed", ready = { vm.detail.value?.text?.recordingsOff == true && vm.detail.value?.articles?.isNotEmpty() == true }) { SourceDetailScreen(vm, onBack = {}) }
     }
 
-    /** Paused: the page says so first, with Start again; the settings row keeps to the rule. */
+    /** Left out: the page says so first, with Bring back, and no settings row. */
     @Test
     fun sourceDetailPaused() {
         val vm = letter { repo, id ->

@@ -3,6 +3,13 @@
 For the next cycle: what each one should do differently. What was built is in
 [DEVLOG.md](DEVLOG.md). Newest first; the last ten or so.
 
+### Cycle U2 (30 Dec) — audit + build: every screen; Leave out replaces Pause
+
+See [DEVLOG.md](DEVLOG.md).
+- **The screenshot test presses buttons by their words too.** The unit tests passed with the new wording and the full run still failed in `ScreenshotTest`: grep all of `app/src/test` for a string before renaming it.
+- **A rename of a repository call shows every test that leaned on its side effects.** Two tests used "pause" only to keep a source out of a build; with leaving out now expiring what waits, they set the flag through the DAO instead. Read what each caller wanted before pointing it at the new name.
+- **Checks on a Dependabot branch a bot last pushed to wait for a person's "Approve and run workflows";** runs started by `workflow_dispatch` are green but don't count for main's required checks.
+
 ### Cycle U1 (30 Dec) — audit: architecture and code cleanliness
 
 See [DEVLOG.md](DEVLOG.md). Five read-only reviewers by area; findings in BACKLOG.md.
