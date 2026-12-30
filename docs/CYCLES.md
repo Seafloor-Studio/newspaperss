@@ -3,6 +3,10 @@
 For the next cycle: what each one should do differently. What was built is in
 [DEVLOG.md](DEVLOG.md). Newest first; the last ten or so.
 
+### Cycle U37 (30 Dec) — build: one label for the reader's text choice
+
+See [DEVLOG.md](DEVLOG.md). The audit's small list is finished; five structure items remain, each a cycle of its own with a review.
+
 ### Cycle U36 (30 Dec) — build: core tidy
 
 See [DEVLOG.md](DEVLOG.md). No fresh-eyes review: nothing behaves differently, and the core's 1,819 tests ran green (with the shared step broken, two went red).
