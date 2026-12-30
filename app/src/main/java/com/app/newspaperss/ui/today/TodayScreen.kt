@@ -284,7 +284,8 @@ internal const val SAVE_TO_FOLDER_AGAIN = "Save to folder again"
 @Composable
 internal fun FolderSaveFailed(retry: FolderRetry, modifier: Modifier = Modifier) {
     Column(modifier) {
-        Text(retry.error, color = MaterialTheme.colorScheme.error, modifier = Modifier.semantics(mergeDescendants = true) {})
+        // Polite: a second try that fails for another reason is said, as a build's failure is.
+        Text(retry.error, color = MaterialTheme.colorScheme.error, modifier = Modifier.semantics(mergeDescendants = true) { liveRegion = LiveRegionMode.Polite })
         OutlinedButton(onClick = retry.onAgain, enabled = !retry.saving, modifier = Modifier.padding(top = 8.dp)) {
             Text(if (retry.saving) "Saving…" else SAVE_TO_FOLDER_AGAIN)
         }

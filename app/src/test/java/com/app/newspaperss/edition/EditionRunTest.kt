@@ -56,13 +56,14 @@ class EditionRunTest {
         override fun nothingNew(firstEver: Boolean) { notices += if (firstEver) "nothing yet" else "nothing new" }
     }
     private val folderErrors = mutableMapOf<String, String>()
+    private var duringCopy: suspend () -> Unit = {}
     private var clock = Instant.now()
     private val saved = mutableListOf<String>()
     private val run by lazy {
         val content = ArticleContentProvider { a, _, _, _ -> ArticleContent(a.title, null, "<p>body</p>", 500) }
         EditionRun(
             settings, FeedSync(db, http), EditionBuilder(db, content, editions.editionsDir), editions,
-            { file, uri, name, mime -> saved += "$uri/$name ($mime):${file.length() > 0}"; folderErrors[mime] }, notifier,
+            { file, uri, name, mime -> saved += "$uri/$name ($mime):${file.length() > 0}"; duringCopy(); folderErrors[mime] }, notifier,
             now = { clock },
             onBuilt = { id, scheduled ->
                 built += id to scheduled
@@ -272,6 +273,28 @@ class EditionRunTest {
         val copies = saved.size
         assertNull(run.saveToFolder(id))
         assertEquals(copies, saved.size)
+    }
+
+    /**
+     * Saving again while an edition is being made: that build lets this one go and takes its
+     * articles before the copy ends. They're the new edition's now, and aren't marked as sent.
+     */
+    @Test
+    fun aCopyThatEndsAfterTheEditionWasLetGoDoesntMarkItSent() = runTest {
+        oneSource()
+        settings.update { it.copy(delivery = DeliveryMethod.FOLDER, folderUri = "content://tree") }
+        folderErrors[EditionIntents.EPUB_MIME] = "no access"
+        val id = (run.run(scheduled = false) as BuildResult.Built).editionId
+        folderErrors.clear()
+        duringCopy = {
+            db.articles().release(id)
+            db.editions().update(db.editions().byId(id)!!.copy(status = EditionStatus.FAILED, error = EditionBuilder.NOT_SENT))
+        }
+
+        assertNull(run.saveToFolder(id))
+
+        assertEquals(EditionStatus.FAILED, db.editions().byId(id)!!.status)
+        assertEquals("back in line for the next edition", 1, db.articles().buildCandidates().size)
     }
 
     /** The reader stopped saving to a folder since: the old failure has nothing to try again. */

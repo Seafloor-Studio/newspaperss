@@ -22,6 +22,7 @@ caught, and what got in the way. Newest first. Times are Pacific.
 - **Why:** madCode's call. A save to the folder that failed was told only in a notification: dismiss it and the card said nothing and couldn't retry, so the book never reached the e-reader and the app couldn't say why.
 - **Changed:** the edition remembers the reason (a new column, database version 22). Today's card and the edition's page show it in the error colour with **Save to folder again**, above Send, which still sends it by hand. Nothing retries by itself. The reason goes when the edition is sent, and isn't shown once editions no longer go to a folder.
 - **How:** the copy is one step, `EditionRun.saveToFolder`, used by the build and by the button, one at a time, so two taps or two screens can't put two books in the folder.
+- **Review:** tapped while an edition is being made, the copy could end after that build had let this edition go and taken its articles, and then mark them sent; it now marks only an edition that is still ready. The build's own save uses the settings it started with, so a change midway can't leave it without its notification. The reason is a polite live region. Left: the reason stays after the folder is picked again, until Save to folder again is tapped; the "wasn't sent" notification stays after a retry works, as it does after sending by hand.
 - **Due:** [DELIVERY-CHECKS.md](DELIVERY-CHECKS.md)'s Folder row, by a person: revoke the folder's access, make an edition, and save again after picking the folder.
 
 ### October's upgrade code removed (cycle U8)

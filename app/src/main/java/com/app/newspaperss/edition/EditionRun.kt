@@ -99,8 +99,10 @@ class EditionRun(
      * @return why it failed, or null when it's saved or there was nothing to do: the edition
      *   isn't ready any more, its file is gone, or editions no longer go to a folder.
      */
-    suspend fun saveToFolder(editionId: Long): String? = folderLock.withLock {
-        val s = settings.current()
+    suspend fun saveToFolder(editionId: Long): String? = saveToFolder(editionId, settings.current())
+
+    /** [s] is the build's own reading of the settings, so what it saves and what it then says agree. */
+    private suspend fun saveToFolder(editionId: Long, s: Settings): String? = folderLock.withLock {
         val folderUri = s.folderUri?.takeIf { s.delivery == DeliveryMethod.FOLDER } ?: return null
         val edition = editions.byId(editionId)?.takeIf { it.status == EditionStatus.READY } ?: return null
         val file = editions.fileOf(edition) ?: return null
@@ -110,8 +112,10 @@ class EditionRun(
         // articles in another.
         withContext(NonCancellable) {
             folder.deliver(file, folderUri, FolderDelivery.fileName(edition.title), EditionIntents.EPUB_MIME)
-                // Left READY: the reader can still send it by hand, and nothing is used up.
-                .also { if (it == null) editions.markDelivered(editionId) else editions.folderSaveFailed(editionId, it) }
+                // Only if it's still ready: tapped while an edition is being made, the copy can end
+                // after that build let this one go and took its articles, which mustn't then be
+                // marked as sent. A failure leaves it ready: it can still be sent by hand.
+                .also { if (it == null) editions.markDelivered(editionId, onlyIfReady = true) else editions.folderSaveFailed(editionId, it) }
         }
     }
 
@@ -119,7 +123,7 @@ class EditionRun(
         val edition = editions.byId(editionId) ?: return
         val file = editions.fileOf(edition) ?: return
         if (s.delivery == DeliveryMethod.FOLDER && s.folderUri != null) {
-            val error = saveToFolder(editionId)
+            val error = saveToFolder(editionId, s)
             if (error == null) {
                 // Deleted while its file was being copied: no news about an edition that's gone.
                 if (editions.byId(editionId)?.status != EditionStatus.DELIVERED) return
