@@ -385,16 +385,16 @@ class FeedsFromTest {
         waitGone("Sign in to your tt-rss")
     }
 
-    /** Nothing in the app pauses an account, so one paused already needs a way back. */
+    /** Nothing in the app leaves a whole account out, so one an older version paused needs a way back. */
     @Test
-    fun aPausedAccountCanBeResumed() {
+    fun anAccountLeftOutCanBeBroughtBack() {
         val id = signedIn()
-        runBlocking { sources.setPaused(id, true) }
+        runBlocking { sources.setLeftOut(id, true) }
         showSettings(SettingsPage.FEEDS)
-        waitFor("Paused: nothing comes from your tt-rss")
-        compose.onNodeWithText("Resume").performScrollTo().performClick()
+        waitFor("Left out of your paper: nothing comes from your tt-rss")
+        compose.onNodeWithText("Bring back").performScrollTo().performClick()
         compose.idleUntil { runBlocking { db.sources().byId(id)!!.paused } == false }
-        waitGone("Paused: nothing comes from your tt-rss")
+        waitGone("Left out of your paper: nothing comes from your tt-rss")
         assertEquals(1, syncs)
     }
 

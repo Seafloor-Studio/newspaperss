@@ -239,27 +239,28 @@ class SourcePageHeaderTest {
     }
 
     @Test
-    fun startAgainUnpausesFromThePage() {
+    fun bringBackBringsASourceBackFromThePage() {
         val id = feed(articles = 1)
-        runBlocking { repo.setPaused(id, true) }
-        show(id, until = "Paused · nothing new comes in")
+        runBlocking { repo.setLeftOut(id, true) }
+        show(id, until = "Left out of your paper")
+        assertTrue(visible("It stays on Sources and isn't fetched. Starred articles from it still go in."))
 
-        compose.onNodeWithText("Start again").performClick()
+        compose.onNodeWithText("Bring back").performClick()
 
         compose.idleUntil { runBlocking { db.sources().byId(id)!!.paused } == false }
-        compose.idleUntil { !visible("Start again") && !visible("Paused") }
+        compose.idleUntil { !visible("Bring back") && !visible("Left out of your paper") }
     }
 
     /**
-     * A second tap that lands after the source has started again but before the button has gone
-     * mustn't pause it again: Start again only ever starts.
+     * A second tap that lands after the source is back but before the button has gone mustn't
+     * leave it out again: Bring back only ever brings back.
      */
     @Test
-    fun aSecondTapOnStartAgainDoesNotPauseItAgain() {
+    fun aSecondTapOnBringBackDoesNotLeaveItOutAgain() {
         val id = feed(articles = 1)
-        runBlocking { repo.setPaused(id, true) }
-        val vm = show(id, until = "Paused · nothing new comes in")
-        val tap = compose.onNodeWithText("Start again").fetchSemanticsNode().config[SemanticsActions.OnClick].action!!
+        runBlocking { repo.setLeftOut(id, true) }
+        val vm = show(id, until = "Left out of your paper")
+        val tap = compose.onNodeWithText("Bring back").fetchSemanticsNode().config[SemanticsActions.OnClick].action!!
         // No frames from here, so the button stays while the change reaches the page's state.
         compose.mainClock.autoAdvance = false
         compose.runOnUiThread { tap() }
@@ -299,14 +300,15 @@ class SourcePageHeaderTest {
         compose.idleUntil { visible(until) }
     }
 
-    /** Editions leave a paused account's feeds out, so a feed's page says so, and starts the account again. */
+    /** An account left out by an older version takes its feeds with it, so a feed's page says so, and brings the account back. */
     @Test
-    fun aFeedOfAPausedAccountSaysSoAndStartsItAgain() {
-        val account = ttrssFeed { repo.setPaused(it, true) }
-        showFeed(account, until = "Your tt-rss is paused · nothing new comes in")
+    fun aFeedOfALeftOutAccountSaysSoAndBringsItBack() {
+        // As an older version paused it: nothing expired then.
+        val account = ttrssFeed { db.sources().setPaused(it, true) }
+        showFeed(account, until = "Your tt-rss is left out of your paper · nothing new comes in")
         assertFalse(visible("Waiting for your next edition"))
 
-        compose.onNodeWithText("Start again").performClick()
+        compose.onNodeWithText("Bring back").performClick()
 
         compose.idleUntil { runBlocking { db.sources().byId(account)!!.paused } == false }
         compose.idleUntil { visible("Waiting for your next edition") }
@@ -323,13 +325,13 @@ class SourcePageHeaderTest {
 
     /** Left out is the feed's own choice and means it isn't fetched at all, so it wins over the account's state. */
     @Test
-    fun aLeftOutFeedSaysSoEvenUnderAPausedAccount() {
+    fun aLeftOutFeedSaysSoEvenUnderALeftOutAccount() {
         val account = ttrssFeed {
-            repo.setPaused(it, true)
+            repo.setLeftOut(it, true)
             db.sources().savePublication(db.sources().publication(it, "5")!!.copy(leftOut = true))
         }
         showFeed(account, until = "Left out of your paper")
-        assertFalse(visible("Your tt-rss is paused"))
+        assertFalse(visible("Your tt-rss is left out"))
     }
 
     /** The legend sits under the last row and says why an article ends up "Not picked", which depends on the kind of source. */

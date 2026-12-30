@@ -138,7 +138,7 @@ class FeedMovesTest {
         // tt-rss has this one, but no list has said so here: its own "already subscribed" tells.
         server.feeds[8] = FakeTtrss.Feed("Night Owl", "https://owl.example/feed")
         val owl = phoneFeed("https://owl.example/feed", "Night Owl")
-        sources.setPaused(owl.id, true)
+        sources.setLeftOut(owl.id, true)
         article(owl.id, "owl-waiting")
 
         moves.start(listOf(wire.id, owl.id), science)
@@ -317,7 +317,7 @@ class FeedMovesTest {
         article(aeon.id, "starred", starred = true)
         moves.run()
 
-        sources.setPaused(aeon.id, false)
+        sources.setLeftOut(aeon.id, false)
         db.articles().setDelivered(db.articles().allForSource(aeon.id).map { it.id })
         moves.tidy()
 

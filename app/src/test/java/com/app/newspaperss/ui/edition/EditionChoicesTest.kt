@@ -58,9 +58,23 @@ class EditionChoicesTest {
     /** Finished on the phone and let go for a newer edition: Mark as sent in the menu while its book is here, read or skipped. */
     @Test
     fun aFinishedEditionLetGoKeepsMarkAsSentInItsMenu() {
-        fun letGo(hasFile: Boolean) = editionChoices(EditionStatus.FAILED, preferOpen = false, offerOpen = false, kindleReader = true, emailsKindle = false, kindleAppInstalled = true, hasFile = hasFile, finished = true)
-        assertEquals(EditionChoices(null, listOf(MoreAction.MARK_SENT)), letGo(hasFile = true))
+        fun letGo(hasFile: Boolean) = editionChoices(
+            EditionStatus.FAILED, preferOpen = false, offerOpen = false, kindleReader = true, emailsKindle = false, kindleAppInstalled = true,
+            hasFile = hasFile, finished = true, released = true,
+        )
+        assertEquals(EditionChoices(null, listOf(MoreAction.SEND, MoreAction.MARK_SENT)), letGo(hasFile = true))
         assertEquals(EditionChoices(null, emptyList()), letGo(hasFile = false))
+    }
+
+    /** Let go as not sent with its articles still to read: its page asks "Sent it another way?", so the menu has the way. */
+    @Test
+    fun anEditionLetGoAsNotSentCanStillBeSentWhileItsBookIsHere() {
+        fun notSent(hasFile: Boolean) = editionChoices(
+            EditionStatus.FAILED, preferOpen = false, offerOpen = false, kindleReader = true, emailsKindle = false, kindleAppInstalled = true,
+            hasFile = hasFile, released = true,
+        )
+        assertEquals(EditionChoices(null, listOf(MoreAction.SEND)), notSent(hasFile = true))
+        assertEquals(EditionChoices(null, emptyList()), notSent(hasFile = false))
     }
 
     @Test

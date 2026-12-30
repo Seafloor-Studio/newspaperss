@@ -119,7 +119,14 @@ object SettingsSummary {
         if (choice == FeedsFrom.PHONE) return Summary("Sites you pick")
         val source = status.source ?: return Summary("Your tt-rss", "Not signed in. Tap to sign in.")
         val text = "Your tt-rss · ${SourceRepository.hostOf(source.url)}"
-        return Summary(text, if (loginProblem(status) != null) "Can't sign in to tt-rss. Tap to sign in again." else null)
+        return Summary(
+            text,
+            when {
+                loginProblem(status) != null -> "Can't sign in to tt-rss. Tap to sign in again."
+                source.paused -> "Left out of your paper. Tap to bring it back."
+                else -> null
+            },
+        )
     }
 
     /**

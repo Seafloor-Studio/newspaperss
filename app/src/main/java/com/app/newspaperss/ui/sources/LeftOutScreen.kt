@@ -36,7 +36,7 @@ fun LeftOutScreen(viewModel: SourceDetailViewModel, onBack: () -> Unit, onOpenFe
     Scaffold(
         topBar = {
             TopAppBar(
-                title = { Text("Left out of the paper") },
+                title = { Text("Left out of your paper") },
                 navigationIcon = { IconButton(onClick = onBack) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back") } },
             )
         },

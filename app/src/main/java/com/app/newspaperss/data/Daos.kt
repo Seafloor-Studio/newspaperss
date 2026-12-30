@@ -360,11 +360,10 @@ interface ArticleDao {
     @Query("SELECT feedHtml FROM articles WHERE id = :id")
     suspend fun feedHtml(id: Long): String?
 
-    /** Starred links not yet in an edition, from sources that aren't paused; a link starred in two sources counts once. */
+    /** Starred links not yet in an edition, whatever their source, left out or not; a link starred in two sources counts once. */
     @Query(
-        """SELECT COUNT(DISTINCT CASE WHEN articles.url != '' THEN articles.url ELSE '#' || articles.id END)
-           FROM articles JOIN sources ON sources.id = articles.sourceId
-           WHERE articles.starredAt IS NOT NULL AND articles.state != 'IN_EDITION' AND sources.paused = 0 AND articles.unreadable IS NULL""",
+        """SELECT COUNT(DISTINCT CASE WHEN url != '' THEN url ELSE '#' || id END)
+           FROM articles WHERE starredAt IS NOT NULL AND state != 'IN_EDITION' AND unreadable IS NULL""",
     )
     fun observeStarredWaiting(): Flow<Int>
 

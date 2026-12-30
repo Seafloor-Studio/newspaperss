@@ -315,8 +315,9 @@ too); opening the mail app to email it to a Kindle; or **Read** on a Boox. **Mar
 **Send again** (in a sent edition's ⋮ menu) is there if a send didn't arrive. An edition still "ready"
 when the next one is built was never sent: it's marked not sent and its
 articles go back, keeping their stars, before the new one is planned,
-and its Ready notification comes down. Its page still offers **Mark as
-sent** while its file is here, for one sent some other way, and a send
+and its Ready notification comes down. While its file is here its ⋮ menu
+still has **Send**, and its page **Mark as sent** for one sent some
+other way, and a send
 from a share sheet or Send left open counts too: its articles are used
 up, even any taken into the newer edition since. Neither counts while an
 edition is being made, which may be taking those articles: Mark as sent is
@@ -416,8 +417,8 @@ phone restarts.
   of the link; an edition that's never sent gives its articles back with
   their stars, each in the state it had before (a starred delivered article
   goes back to delivered), except one skipped while in it, which stays
-  skipped. A paused source holds its stars; removing a
-  source removes them.
+  skipped. A star on a source left out of the paper still goes in;
+  removing a source removes its stars.
 - **The mark steps round.** A tap on a waiting article's `●` says you've
   read it: `✓` "Read". It never goes in an edition, its star
   goes, its link is remembered as sent and other waiting copies of it are
@@ -759,7 +760,7 @@ whose Kindle and KOReader answers ask for more on the same page).
   after that it's a quiet **Make another edition**, since today's paper is
   done. A failed build or edition offers **Try again** after saying what
   went wrong. One released as not sent wasn't a failure: its card offers
-  **Mark as sent** while its book is here, as its page does, and **Make
+  **Mark as sent**, and **Send** in its ⋮ menu, while its book is here, as its page does, and **Make
   another edition** below. Earlier editions are listed below.
 - **Edition:** the same button as Today's card, and its contents. Its
   status line ("Ready to send", "Sent", "Read", "Skipped", "Not sent") is
@@ -1155,7 +1156,7 @@ whose Kindle and KOReader answers ask for more on the same page).
       heading and when it appears): **Sign in to your
       tt-rss** with no working account; otherwise what's wrong in words
       ("⚠ Couldn't reach tt-rss. Since 6:10 AM. Showing what it last
-      listed.", or that it's paused) with **Settings**, which opens
+      listed.", or that it's left out of your paper) with **Settings**, which opens
       Settings › Where your feeds live. Nothing when all is well.
     - **The reading list.**
     - **Still on this phone**, a heading, only while there are phone feeds:
@@ -1177,7 +1178,7 @@ whose Kindle and KOReader answers ask for more on the same page).
     - **What a move does:** each feed is subscribed in tt-rss (or found
       there), then its settings are carried onto its tt-rss feed: article
       text, the cap, Skip posts with nothing free, its recordings in Listen, left out,
-      and what the text check learned. A feed paused on the phone is left out in tt-rss. The phone
+      and what the text check learned. A feed left out on the phone stays left out in tt-rss. The phone
       feed stops fetching and leaves Sources at once, but it's only deleted
       when nothing starred, waiting or in an unsent edition is left in it:
       until then editions still take from it, so stars are kept, and for
@@ -1242,8 +1243,8 @@ whose Kindle and KOReader answers ask for more on the same page).
   - **Top to bottom**, the same for a phone source and a tt-rss feed: the
     site's address as an underlined link (↗) under the title; the paper
     line; small notes; at most one action; the settings row; one rule.
-  - **The paper line** is the first that applies: "Paused · nothing new
-    comes in", "Left out of your paper", the problem, "Not fetched by
+  - **The paper line** is the first that applies: "Left out of your
+    paper", the problem, "Not fetched by
     tt-rss yet", "Checking…", "2 articles in Tuesday's edition, not sent
     yet", "Last sent Sunday · 2 articles" (every article sent that day),
     "Waiting for your next edition", "Nothing sent from here yet", or "No
@@ -1255,8 +1256,9 @@ whose Kindle and KOReader answers ask for more on the same page).
     marking an article read or unread later changes nothing. An article
     marked sent by hand was in no edition, so it isn't counted.
   - **A tt-rss feed's page** also says what its account is doing: "Your
-    tt-rss is paused · nothing new comes in" with **Start again** (which
-    starts the account), or the account's problem when it's failing. Left
+    tt-rss is left out of your paper · nothing new comes in" with **Bring
+    back** (for an account an older version paused), or the account's
+    problem when it's failing. Left
     out comes before both: it's the feed's own choice, and a left-out feed
     isn't fetched either way.
   - **A problem** (a failing feed, tt-rss couldn't fetch it, or never
@@ -1269,8 +1271,16 @@ whose Kindle and KOReader answers ask for more on the same page).
     wasn't today. What reads like a setting (summaries only, how often it
     posts episodes) is in the settings row and sheet instead. TalkBack reads
     the line and its notes as one.
-  - **The action**: **Start again** on a paused source, **Bring back** on
-    a left-out feed, **Its settings in tt-rss ↗** when tt-rss can't or
+  - **Leave out of my paper** is the one way to stop a source without
+    removing it, the same for a phone feed, a curated list and a tt-rss
+    feed. It asks first, saying what happens: the source stays (on
+    Sources, or in your tt-rss) and isn't fetched, and its waiting
+    articles go, except starred ones, which still go in your paper. Left
+    out, its page says "Left out of your paper" and offers only **Bring
+    back**, which fetches it at once. On Sources a phone source left out
+    stays in its list, marked "Left out"; a tt-rss feed moves to the Left
+    out list, whatever its category.
+  - **The action**: **Bring back** on a source or feed left out, **Its settings in tt-rss ↗** when tt-rss can't or
     never fetched it.
   - **The settings row** is a tune icon, the rule in force, and ›: "1
     article an edition, more if there's room", or the site's own "At most 2
@@ -1283,8 +1293,8 @@ whose Kindle and KOReader answers ask for more on the same page).
     row: Bring back is all its sheet would hold, so leaving a feed out
     closes the sheet.
   - **Tapping it opens a sheet**, "This site's settings", fully open and
-    scrolling at large text. In order, where each applies: **Pause this
-    site** (a tt-rss feed has **Leave out of the paper** instead),
+    scrolling at large text. In order, where each applies: **Leave out of
+    my paper** (see below),
     **Article text ›** ("Automatic · full articles", "Automatic · summaries
     only", "Automatic · summaries only: the site blocks fetching the full
     page", "Automatic · still checking", "Feed's text" or "Full page"; a
@@ -1329,8 +1339,8 @@ whose Kindle and KOReader answers ask for more on the same page).
   stands out. A starred one isn't dimmed: it's going out again.
   The details line ends with where the article stands: "Waiting, N days
   left" (it expires 7 days after it was found; curated lists and saved
-  links just say "Waiting"), "In your next edition" (starred; "Starred,
-  source paused" while paused), "In Thursday's edition", "Sent Wednesday"
+  links just say "Waiting"), "In your next edition" (starred, from a source left
+  out too), "In Thursday's edition", "Sent Wednesday"
   (when its link last went out), "Read" (read or heard on the phone, or
   read in tt-rss), "Skipped", "Expired" (it waited a
   week, or the list moved on), or "Skipped: nothing free".
@@ -1531,7 +1541,7 @@ whose Kindle and KOReader answers ask for more on the same page).
     7 categories. Move your 8 phone feeds to tt-rss?", **Move 8** (the same
     sheet as Sources) or **Not now** (the banner on Sources stays). **I pick my own sites** asks first ("Pick your own sites instead?"), saying
     what happens: the feeds in the paper come along as phone feeds, with
-    their settings (article text, cap, skipping posts with nothing free), left-out ones paused;
+    their settings (article text, cap, skipping posts with nothing free), left-out ones still left out;
     NewspapeRSS signs out and deletes its tt-rss articles and stars; past
     editions stay; nothing changes in tt-rss. Not a feed outside the
     paper's category, one already on the phone (by address, give or take
@@ -1543,7 +1553,9 @@ whose Kindle and KOReader answers ask for more on the same page).
     signed in or why the login fails, when it was last checked, **Sign in
     again** (the address and username filled in; the same user keeps their
     category), **Articles from**, **Sync read status with tt-rss** and
-    **Start fresh**, and **Resume** if the account was paused.
+    **Start fresh**, and **Bring back** if an older version paused the
+    account. The Settings row says so too ("Left out of your paper. Tap to
+    bring it back.").
 
 The look: a newspaper feel (serif headlines, a masthead with the date), but
 calm, with no badges, counts or endless animations, which smear on e-ink.
