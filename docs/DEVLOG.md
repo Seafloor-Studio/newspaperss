@@ -22,6 +22,7 @@ caught, and what got in the way. Newest first. Times are Pacific.
 - **Why:** madCode's call. Between the date line and a sent edition's card there was a blank band about two lines tall.
 - **Found:** it was the build status, kept on screen while empty so that TalkBack hears its text change, with its padding. It sits above the card once an edition is sent or finished and below it while one waits to be sent, which is why the card stood lower with no status than a ready one.
 - **Changed:** with nothing to say and no button, the status takes no room. It is still the same node, so TalkBack hears a build start; the card moves down a line when one does.
+- **Review:** no bug in the change. The test checked only the line's height, not the padding around it; it now checks both. A doubt that predates this, for a phone with TalkBack: with an edition already there the status starts empty, and an empty line may be left out of what TalkBack sees, so the first "Checking your sources…" could go unannounced.
 
 ### "Change what goes in your paper" (cycle U6)
 - **Why:** madCode's call: "Change Articles from in Settings" only made sense to someone who knew a setting had that name. And a feed outside the paper's category, opened from an old edition's article, had an ordinary page with settings that reached nothing.
