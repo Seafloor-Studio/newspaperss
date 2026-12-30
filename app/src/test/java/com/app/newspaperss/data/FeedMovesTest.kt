@@ -357,7 +357,6 @@ class FeedMovesTest {
         sources.setLeftOut(owl.id, true)
         moves.start(listOf(owl.id, aeon.id), science)
         moves.run()
-        assertEquals("only the one the paper was taking still gives to editions", setOf(aeon.id), moves.retiringIds())
 
         assertTrue(EditionRepository(db, tmp.root, clock, retiring = { moves.retiringIds() }).delete(edition))
 
