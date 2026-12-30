@@ -301,7 +301,7 @@ class EditionFinishesTest {
 
         vm.toggleDone(articles[0])
         idleUntil { vm.finishedNotice.value != null }
-        runBlocking { repo.markSentByHand(id) }
+        runBlocking { repo.markSent(id) }
 
         idleUntil { vm.finishedNotice.value == null }
     }
@@ -366,7 +366,7 @@ class EditionFinishesTest {
 
         // Marked as not sent, it is finished again: there and back, to give a wrong order its chances.
         repeat(25) {
-            runBlocking { repo.markSentByHand(id) }
+            runBlocking { repo.markSent(id) }
             idleUntil { status() == EditionStatus.DELIVERED }
             runBlocking { repo.markNotSent(id) }
             idleUntil { status() == EditionStatus.READY }

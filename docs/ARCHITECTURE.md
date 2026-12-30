@@ -204,7 +204,7 @@ flowchart TD
 
 ## Delivery and what follows
 
-Articles are only used up in `EditionRepository.markDelivered`
+Articles are only used up in `EditionRepository`'s private `deliver`
 (`app/data/EditionRepository.kt`). Every delivery route ends there:
 
 ```mermaid
@@ -213,15 +213,16 @@ flowchart LR
     share["EditionSentReceiver: app picked in share sheet"] --> ms
     open["OpenEditionActivity / Read button (Boox)"] --> ms
     email["SendEditionActivity / Send button: mail app opened"] --> me
-    me["markEmailedToKindle: only if still READY"] --> md
+    me["markEmailedToKindle: as markSent"] --> d
     sent["Mark as sent (Today, Edition)"] --> ms
-    ms["markSent: only if still READY"] --> md
-    md["markDelivered (one transaction)"]
-    md --> arts["articles DELIVERED, stars cleared"]
-    md --> urls["delivered_urls remembered"]
-    md --> copies["copies in other sources used up"]
-    md --> first["first delivery only: dismiss the ready notification"]
-    md --> ttrss["TtrssMarkReadWorker, if it has tt-rss articles"]
+    ms["markSent: READY, or released as not sent while no build runs"] --> d
+    md["markDelivered: only if still READY"] --> d
+    d["deliver (one transaction)"]
+    d --> arts["articles DELIVERED, stars cleared"]
+    d --> urls["delivered_urls remembered"]
+    d --> copies["copies in other sources used up"]
+    d --> first["first delivery only: dismiss the ready notification"]
+    d --> ttrss["TtrssMarkReadWorker, if it has tt-rss articles"]
 ```
 
 - **Send** is `EditionIntents.send` (`app/delivery/EditionIntents.kt`).
@@ -269,13 +270,26 @@ flowchart LR
     epub["Edition's EPUB"] --> book["ListenBook: a page at a time"]
     book --> script["ListenScript.parse: blocks, sentences"]
     script --> player["ListenPlayer"]
-    player -->|"a line, and the next"| speaker["Speaker: SystemSpeaker (TextToSpeech)"]
+    player -->|"a line, and the next"| speaker["Speaker (the chain below)"]
     speaker -->|"started, done"| player
     player --> state["state: StateFlow"]
     state --> screen["ArticlePreviewScreen, PlayerDock, ListenButton"]
     state --> session["SessionPlayer (Media3) in ListenService"]
     session -->|"lock screen, headphones"| player
     player --> progress["ListenProgress (SharedPreferences)"]
+    state -->|"each line"| places["ReadingPlaces (SharedPreferences)"]
+    places --> screen
+```
+
+The `Speaker` the player holds is a chain, each handing on what isn't its
+own (the first two in debug builds only; a release build starts at
+`PodcastSpeaker`):
+
+```mermaid
+flowchart LR
+    rs["ReadingSpeaker: an article's recording"] --> cs["ClipSpeaker: what's said around a recording, in the natural voice"]
+    cs --> ps["PodcastSpeaker: an article made in the natural voice"]
+    ps --> ss["SystemSpeaker: the phone's voice"]
 ```
 
 - **`ListenScript`** (`core/listen/`) reads a book page into blocks (title,
@@ -312,6 +326,18 @@ flowchart LR
   a podcast made from other lines isn't used. Its `voice` is the name the
   player shows, and `instead` why an article of an edition with a
   podcast plays in the phone's voice.
+- **`ReadingSpeaker`** plays an article's recording in the voice's place
+  where `Readings` finds one: the voice reads the heading and says what's
+  coming, and the recording plays the rest. What it says itself (headings,
+  "Now its recorded reading…") goes to **`ClipSpeaker`**, which plays the
+  natural voice's clip of that sentence when that voice is in use and
+  `PodcastMaker` has made one
+  (`Readings.spokenAround` lists them) and else hands it on.
+- **`ReadingPlaces`** (`app/ui/edition/`) keeps where each article being
+  read was left, by article id. The article view writes it as the reader
+  scrolls, and `followTheVoice` (run by `AppContainer` beside the player)
+  moves it onward as each line starts, so reading and listening carry on from
+  the same place.
 - **`Podcasts`** is how the rest of the app reaches podcasts. It shows
   the edition page which articles are made, followed through
   `PodcastStore.changes`. It asks for a podcast: a scheduled edition's

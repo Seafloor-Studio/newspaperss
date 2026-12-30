@@ -46,16 +46,12 @@ Structure, larger:
 - [ ] **`PodcastStore` and `RecordingStore` carry the same file plumbing** (hash, link-or-copy, bytes by inode, safe read and write), drifted: only one survives its folder being deleted mid-write.
 - [ ] **Onboarding counts the reader's sites three ways** through two view models, and has two OPML imports that word their results differently.
 - [ ] **The cleaner and `ArticleBody` both level headings and tidy ids;** `HtmlCleaner.normalizeHeadings` changes nothing the book keeps but one six-level case. Its URL helpers belong in `net/Urls.kt`, and `clean()`'s pass order deserves a comment.
-- [ ] **`markDelivered`'s two flags always travel together, and `markSentByHand` is `markSent`** (13 test call sites); `undoMark` checks for a build outside its transaction.
 
 Small, when next in the file:
 - [ ] Substack Notes and galleries are two near-identical loops in `HtmlCleaner`; the "read also" phrases are spelled in three regexes; regexes compiled per element in `EpisodeDetector` (204, 381), `FeedFinder` (232), `FeedParser` (447); `FeedFinder` parses one page three times.
-- [ ] While Listen plays, each sentence runs the edition's contents query and rewrites the places file (`followTheVoice`); look the article up once per page. Not measured.
-- [ ] The untimed-transcript test is spelled three ways in the article view and the container; "the natural voice is in use" five ways, one without `install.complete`.
+- [ ] "The natural voice is in use" is spelled five ways, one without `install.complete`.
 - [ ] Content-mode wording in five places and device short names in two (Today lacks Boox and KOReader); the per-source stepper and the short date each written twice; `LeftOut` screens borrow a whole `SourceDetailViewModel`; the share path repeats Add's category rule.
 - [ ] `PodcastStore.reuse` repeats `keep` and `complete`; pairs of DAO queries differ by one clause; `observeReadyMarks` duplicates `observeAllWithFinished`.
-- [ ] Test-only leftovers: `SyncResult.newArticles`, `TimerAction.Arm.at`, `ArticleDao.setDelivered`'s list form, the `TtrssSubscription.Refused` branches; `SourceEntity.addedAt` is never read.
-- [ ] ARCHITECTURE.md doesn't describe `ClipSpeaker`, `ReadingSpeaker`'s place in the speaker chain or reading places in the Listening diagram, and its delivery diagram says a send acts "only if still READY".
 
 ### From the 16 Oct audit *(audit)*
 Architecture and test health, cycle 6 of the 16 Oct run. Most severe first; "checked" means read against the code, not yet reproduced.
@@ -585,6 +581,10 @@ A first step, if wanted: move `:core` to Kotlin Multiplatform, which also keeps 
 
 ## Done
 
+- [x] **One `markSent` and one `markDelivered`** *(U33)*: `markSentByHand` is gone, the flags are one private function, and `undoMark` checks for a build inside its transaction.
+- [x] **Listen's lookup per sentence, checked and left** *(U33)*: one indexed query and one small write every few seconds of speech. Looking the article up once per page would keep a place for an article marked done while its page plays.
+- [x] **Test-only leftovers, checked and left** *(U33)*: `SyncResult.newArticles` and `setDelivered`'s list form are how tests see a sync and set up sent articles; `TimerAction.Arm.at` lets the schedule's tests say which time was chosen, and the `Refused` answers are tt-rss's own codes, each worded for the reader; dropping `SourceEntity.addedAt` would cost a migration for one unread column.
+- [x] **ARCHITECTURE.md describes the speaker chain, `ClipSpeaker` and reading places, and its delivery diagram says what a send acts on** *(U33)*.
 - [x] **Audio whose edition's book is gone is cleared by the next audio run** *(U32)*, as orphaned recordings are by the next download run.
 - [x] **"The episode won't play right now." is made in the natural voice too** *(U31)*: the sentence has one name, and the list the voice makes ahead includes it. The speaker and the list are still two pieces of code; `ReadingsTest` holds the list to what's spoken.
 - [x] **One tt-rss category picker** *(U30)*: Add and Move share `CategoryField` and `CategoryChoices`, strings included. No screen changed.

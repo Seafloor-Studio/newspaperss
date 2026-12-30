@@ -217,5 +217,5 @@ fun MarkAsSentLine(preferOpen: Boolean, onSent: () -> Unit, modifier: Modifier =
     }
 }
 
-/** Why a released edition's Mark as sent is greyed out (see EditionRepository.markSentByHand). */
+/** Why a released edition's Mark as sent is greyed out (see EditionRepository.markSent). */
 const val MARK_SENT_WAITING = "Unavailable while a new edition is being made"

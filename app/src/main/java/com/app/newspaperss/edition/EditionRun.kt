@@ -115,7 +115,7 @@ class EditionRun(
                 // Only if it's still ready: tapped while an edition is being made, the copy can end
                 // after that build let this one go and took its articles, which mustn't then be
                 // marked as sent. A failure leaves it ready: it can still be sent by hand.
-                .also { if (it == null) editions.markDelivered(editionId, onlyIfReady = true) else editions.folderSaveFailed(editionId, it) }
+                .also { if (it == null) editions.markDelivered(editionId) else editions.folderSaveFailed(editionId, it) }
         }
     }
 

@@ -232,7 +232,7 @@ class EditionDetailViewModel(
     }
 
     fun markSent() {
-        viewModelScope.launch { editions.markSentByHand(id) }
+        viewModelScope.launch { editions.markSent(id) }
     }
 
     /** The mail app was opened to email this edition to the reader's Kindle, which counts as sent. */

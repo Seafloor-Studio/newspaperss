@@ -84,7 +84,7 @@ class EditionMarksTest {
     fun aTapIsNotUndoneOnceItsEditionWasSent() = runBlocking {
         val id = edition("only")
         val tap = tap(id, "only")
-        repo.markSentByHand(id)
+        repo.markSent(id)
 
         assertEquals(SourceRepository.Toggled.UNCHANGED, repo.undoMark(id, tap))
 
@@ -100,7 +100,7 @@ class EditionMarksTest {
     fun anArticleReadBeforeItsEditionWentIsNotSkippedByATap() = runBlocking {
         val id = edition("read", "sent")
         tap(id, "read")
-        repo.markSentByHand(id)
+        repo.markSent(id)
         assertEquals(ArticleEnd.READ_HERE, article("read").ending)
 
         tap(id, "read")
@@ -209,7 +209,7 @@ class EditionMarksTest {
         repeat(2) { repo.toggleDone(id, idOf("skipped")) }
         val before = listOf("read", "heard", "skipped").associateWith { article(it) }
 
-        repo.markSentByHand(id)
+        repo.markSent(id)
 
         assertEquals(EditionStatus.DELIVERED, db.editions().byId(id)!!.status)
         assertEquals("only the one still waiting was sent", ArticleEnd.SENT, article("waiting").ending)
@@ -237,7 +237,7 @@ class EditionMarksTest {
         repo.toggleDone(id, idOf("read"))
         repeat(2) { repo.toggleDone(id, idOf("skipped")) }
 
-        repo.markSentByHand(id)
+        repo.markSent(id)
         assertEquals(setOf("waiting", "read"), db.articles().ttrssInEdition(id).map { it.guid }.toSet())
 
         repo.markNotSent(id)
@@ -252,7 +252,7 @@ class EditionMarksTest {
         repo.toggleDone(id, idOf("second"))
         assertEquals(EditionFinish.READ, repo.finished(id))
 
-        repo.markSentByHand(id)
+        repo.markSent(id)
         assertTrue(repo.markNotSent(id))
 
         assertEquals(EditionFinish.READ, repo.finished(id))
@@ -271,7 +271,7 @@ class EditionMarksTest {
         assertEquals(listOf(EditionStatus.READY), finished.editions.map { it.status })
         assertEquals(mapOf(id to EditionFinish.READ), finished.finished)
 
-        repo.markSentByHand(id)
+        repo.markSent(id)
         val sent = repo.observeAllWithFinished().first()
         assertEquals(listOf(EditionStatus.DELIVERED), sent.editions.map { it.status })
         assertEquals(emptyMap<Long, EditionFinish>(), sent.finished)
