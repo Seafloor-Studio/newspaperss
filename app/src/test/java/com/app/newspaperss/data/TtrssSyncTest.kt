@@ -2013,6 +2013,21 @@ class TtrssSyncTest {
         assertEquals(setOf(10L, 11L), server.markedRead.toSet())
     }
 
+    /** The delete has happened by the time tt-rss is to be told: failing to queue that mustn't fail the delete. */
+    @Test
+    fun aDeleteStillSucceedsWhenTheMarkingCantBeQueued() = runTest {
+        val source = connect()
+        server.add(10, "Sent", feedId = 1, feedTitle = "Example News")
+        sync.syncAll()
+        val editionId = editionWith(source.id, "ttrss:10")
+        db.articles().setState(db.articles().allForSource(source.id).map { it.id }, ArticleState.IN_EDITION)
+        val editions = EditionRepository(db, tmp.root, Clock.fixed(now, ZoneOffset.UTC), onTtrssArticleChanged = { error("no WorkManager") })
+        editions.markDelivered(editionId)
+
+        assertTrue(editions.delete(editionId))
+        assertNull("gone from the list", db.editions().byId(editionId))
+    }
+
     /** Read sync turned on since: deleting an old sent edition mustn't mark its articles read in tt-rss now. */
     @Test
     fun deletingASentEditionOverAWeekOldTellsTtrssNothing() = runTest {

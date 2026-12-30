@@ -393,7 +393,12 @@ class EditionRepository(
         } ?: return false
         deleted.fileName?.let { File(editionsDir, it) }?.delete()
         onFileGone(id)
-        untold.forEach(onTtrssArticleChanged)
+        try {
+            untold.forEach(onTtrssArticleChanged)
+        } catch (e: Exception) {
+            // Deleted either way.
+            Log.w(TAG, "Couldn't schedule marking a deleted edition's tt-rss articles: ${e.javaClass.name}")
+        }
         return true
     }
 

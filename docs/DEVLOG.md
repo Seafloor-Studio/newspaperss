@@ -21,6 +21,7 @@ caught, and what got in the way. Newest first. Times are Pacific.
 ### Sent, deleted, and never told (cycle U20)
 - **Why:** left by U15. A sent edition tells tt-rss its articles are read two minutes after it goes. Deleted inside those two minutes (or while tt-rss was unreachable), it never did: the marking finds no edition, and the sync's catch-up goes by the edition's rows, which the delete removes.
 - **Changed:** deleting a sent edition notes which of its tt-rss articles tt-rss hasn't confirmed and queues each one's own marking, the work a single article marked sent already uses. Only for an edition sent in the last week, as the sync's catch-up has it, so deleting an old one after turning read sync on marks nothing.
+- **Review:** no bug in what it does. Fixed: if queuing the marking threw, the delete threw after it had happened; it's caught, as the two calls like it are. Left: a deleted edition's articles get only the marking's four tries, where a kept edition gets a week of syncs behind it.
 
 ### The page nobody could open (cycle U19)
 - **Why:** from both audits. The source page still chose its settings and wording for a tt-rss account opened as one page, and for the reading list. Sources lists neither, the reading list has its own screen, and an article from tt-rss goes to its feed's page or nowhere.
