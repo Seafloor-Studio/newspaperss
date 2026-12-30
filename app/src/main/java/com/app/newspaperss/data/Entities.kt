@@ -461,6 +461,11 @@ data class EditionEntity(
      */
     val deliveredAt: Instant? = null,
     val error: String? = null,
+    /**
+     * Why its copy to the reader's folder last failed, in words for the reader. Means something
+     * only while it's [EditionStatus.READY]: it's cleared when the edition is delivered.
+     */
+    val folderError: String? = null,
 )
 
 @Entity(

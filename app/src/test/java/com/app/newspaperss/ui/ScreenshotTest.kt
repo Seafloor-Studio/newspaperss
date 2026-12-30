@@ -501,6 +501,25 @@ class ScreenshotTest {
         if (compose.onAllNodes(menu).fetchSemanticsNodes().isNotEmpty()) compose.onNode(menu).performClick()
     }
 
+    /** An edition that saves itself to a folder couldn't be saved: why, and Save to folder again above Send. */
+    @Test
+    fun todayFolderSaveFailed() {
+        val files = tmp.newFolder().apply { resolve("x.epub").writeText("epub") }
+        runBlocking {
+            val now = Instant.parse("2026-09-29T06:30:00Z")
+            db.editions().insert(EditionEntity(title = "Monday Morning Edition", createdAt = now.minusSeconds(86_400), status = EditionStatus.DELIVERED, articleCount = 7, minutes = 31.0))
+            db.editions().insert(
+                EditionEntity(
+                    title = "Tuesday Morning Edition", createdAt = now, status = EditionStatus.READY, fileName = "x.epub", articleCount = 8, minutes = 33.0,
+                    folderError = "NewspapeRSS no longer has access to that folder. Pick it again in Settings.",
+                ),
+            ).also { db.editions().insertArticles(sampleArticles(it)) }
+        }
+        val settings = Settings(device = Device.KOBO, delivery = com.app.newspaperss.settings.DeliveryMethod.FOLDER, folderUri = "content://tree", folderName = "Books")
+        val vm = viewModels.add(TodayViewModel(EditionRepository(db, files, clock), flowOf(null), settings = flowOf(settings), now = { clock.instant().atZone(clock.zone) }) {})
+        shoot("05n-today-folder-save-failed", ready = { vm.state.value.editions?.isNotEmpty() == true && vm.state.value.savesToFolder }) { TodayScreen(vm) }
+    }
+
     /** The newest edition left is one released as not sent: Mark as sent, and making another. */
     @Test
     fun todayNotSent() {

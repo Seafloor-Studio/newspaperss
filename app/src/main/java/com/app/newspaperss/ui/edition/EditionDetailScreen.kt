@@ -1,5 +1,7 @@
 package com.app.newspaperss.ui.edition
 
+import com.app.newspaperss.ui.today.FolderSaveFailed
+import com.app.newspaperss.ui.today.FolderRetry
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.widget.Toast
@@ -119,6 +121,8 @@ fun EditionDetailScreen(
     val detail by viewModel.detail.collectAsStateWithLifecycle()
     val episodes by viewModel.episodes.collectAsStateWithLifecycle()
     val building by viewModel.building.collectAsStateWithLifecycle()
+    val savesToFolder by viewModel.savesToFolder.collectAsStateWithLifecycle()
+    val savingToFolder by viewModel.savingToFolder.collectAsStateWithLifecycle()
     val sentToKindle by viewModel.sentToKindle.collectAsStateWithLifecycle()
     val context = LocalContext.current
     fun launch(intent: Intent): Boolean = try {
@@ -310,6 +314,8 @@ fun EditionDetailScreen(
                     onSend = ::send,
                     onOpen = ::open,
                     onSent = viewModel::markSent,
+                    folderRetry = edition.folderError?.takeIf { savesToFolder && edition.status == EditionStatus.READY }
+                        ?.let { FolderRetry(it, savingToFolder, viewModel::saveToFolderAgain) },
                     listen = listenable?.let { l ->
                         { modifier: Modifier -> ListenButton(l, edition.id, minutes, onOpenPlayer, modifier) }
                     },
@@ -387,6 +393,7 @@ private fun Header(
     onSend: () -> Unit,
     onOpen: () -> Unit,
     onSent: () -> Unit,
+    folderRetry: FolderRetry? = null,
     listen: (@Composable (Modifier) -> Unit)? = null,
 ) {
     val zone = LocalClock.current.zone
@@ -416,6 +423,7 @@ private fun Header(
             Text(articlesAndMinutes(edition.articleCount, edition.minutes), style = MaterialTheme.typography.bodyMedium)
         }
         if (edition.status == EditionStatus.DELIVERED) sentToKindle?.let { KindleNote(it) }
+        if (!fileMissing && finish == null) folderRetry?.let { FolderSaveFailed(it, Modifier.padding(top = 12.dp)) }
         // The same button as Today's card; the rest is in the top bar's ⋮.
         next?.let { NextStepButton(it, enabled = !fileMissing, onSend, onOpen, Modifier.padding(top = 12.dp)) }
         if (fileMissing && (edition.status == EditionStatus.READY || edition.status == EditionStatus.DELIVERED || EditionBuilder.released(edition))) {

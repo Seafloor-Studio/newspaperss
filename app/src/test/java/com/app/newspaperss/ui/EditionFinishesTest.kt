@@ -1,5 +1,7 @@
 package com.app.newspaperss.ui
 
+import com.app.newspaperss.ui.today.SAVE_TO_FOLDER_AGAIN
+import com.app.newspaperss.settings.DeliveryMethod
 import android.app.Application
 import androidx.compose.ui.test.assertTextEquals
 import androidx.compose.ui.test.hasClickAction
@@ -98,6 +100,55 @@ class EditionFinishesTest {
         compose.setContent { EditionDetailScreen(vm, onBack = {}) }
         compose.idleUntil { vm.detail.value?.contents?.isNotEmpty() == true }
         return vm
+    }
+
+    private val folder = Settings(delivery = DeliveryMethod.FOLDER, folderUri = "content://tree", folderName = "Books")
+    private val noAccess = "NewspapeRSS no longer has access to that folder. Pick it again in Settings."
+
+    /** What [com.app.newspaperss.edition.EditionRun.saveToFolder] does when the copy works. */
+    private val saves: suspend (Long) -> String? = { repo.markDelivered(it); null }
+
+    /**
+     * The copy to the folder failed and its notification is gone: the card still says why, in
+     * place of nothing, and saving again from it sends the edition.
+     */
+    @Test
+    fun todaysCardSaysWhyTheFolderSaveFailedAndSavesAgain() {
+        val (id, _) = edition("Only")
+        runBlocking { repo.folderSaveFailed(id, noAccess) }
+        val vm = viewModels.add(TodayViewModel(repo, flowOf(null), settings = flowOf(folder), saveToFolder = saves) {})
+        compose.setContent { TodayScreen(vm) }
+        compose.idleUntil { shown(noAccess) }
+        assertEquals("sending it by hand is still offered", true, hasButton("Send"))
+
+        compose.onNodeWithText(SAVE_TO_FOLDER_AGAIN).performClick()
+
+        compose.idleUntil { statusOf(id) == EditionStatus.DELIVERED && !shown(noAccess) }
+        assertEquals(false, hasButton(SAVE_TO_FOLDER_AGAIN))
+    }
+
+    @Test
+    fun theEditionsPageSaysWhyTheFolderSaveFailedAndSavesAgain() {
+        val (id, _) = edition("Only")
+        runBlocking { repo.folderSaveFailed(id, noAccess) }
+        val vm = viewModels.add(EditionDetailViewModel(repo, id, savesToFolder = flowOf(true), saveToFolder = saves) {})
+        compose.setContent { EditionDetailScreen(vm, onBack = {}) }
+        compose.idleUntil { shown(noAccess) }
+
+        compose.onNodeWithText(SAVE_TO_FOLDER_AGAIN).performClick()
+
+        compose.idleUntil { statusOf(id) == EditionStatus.DELIVERED && !shown(noAccess) }
+    }
+
+    /** Sending by hand now: an old failure to save to a folder is no longer what stands between the edition and the e-reader. */
+    @Test
+    fun aFolderFailureIsntShownOnceEditionsAreSentByHand() {
+        val (id, _) = edition("Only")
+        runBlocking { repo.folderSaveFailed(id, noAccess) }
+        today()
+        compose.idleUntil { hasButton("Send") }
+        assertEquals(false, shown(noAccess))
+        assertEquals(false, hasButton(SAVE_TO_FOLDER_AGAIN))
     }
 
     private fun statusIsLive() =
