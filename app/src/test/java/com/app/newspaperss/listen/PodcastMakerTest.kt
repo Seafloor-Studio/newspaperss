@@ -914,14 +914,45 @@ class PodcastMakerTest {
         assertNull("only what it was asked for", store.clip(id, "Counting Knots"))
     }
 
-    /** One that took the app down while it was made, as a line can, isn't tried again: the phone's voice says it. */
+    /** Android taking the app for memory while a clip was made says nothing about the clip: it's made next time, however often. */
+    @Test
+    fun aClipInFlightWhenAndroidTookTheAppIsMadeNextTime() {
+        inUse()
+        val id = edition("Thursday", knots)
+        request(id)
+        around = listOf("Rail Talk.", "After the edition, an episode.")
+        store.tryingClip(id, "Rail Talk.", true, death = 2)
+        exit = endedWith(android.app.ApplicationExitInfo.REASON_LOW_MEMORY, "LOW_MEMORY", crash = false)
+        make()
+
+        assertTrue(store.finished(id))
+        assertTrue(store.clip(id, "Rail Talk.") != null)
+        assertNull("made, so no longer marked", store.clipDeaths(id, "Rail Talk."))
+    }
+
+    /** As a line: one crash is tried once more, in case it wasn't the clip's doing. */
+    @Test
+    fun aClipThatTookTheAppDownOnceIsTriedOnceMore() {
+        inUse()
+        val id = edition("Thursday", knots)
+        request(id)
+        around = listOf("Rail Talk.")
+        store.tryingClip(id, "Rail Talk.", true)
+        exit = endedWith(android.app.ApplicationExitInfo.REASON_CRASH_NATIVE, "CRASH_NATIVE", crash = true)
+        make()
+
+        assertTrue(store.clip(id, "Rail Talk.") != null)
+    }
+
+    /** One that took the app down twice running, as a line can, isn't tried again: the phone's voice says it. */
     @Test
     fun aClipThatTookTheAppDownIsntTriedAgain() {
         inUse()
         val id = edition("Thursday", knots)
         request(id)
         around = listOf("Rail Talk.", "After the edition, an episode.")
-        store.tryingClip(id, "Rail Talk.", true)
+        store.tryingClip(id, "Rail Talk.", true, death = 2)
+        exit = endedWith(android.app.ApplicationExitInfo.REASON_CRASH_NATIVE, "CRASH_NATIVE", crash = true)
         make()
 
         assertTrue(store.finished(id))

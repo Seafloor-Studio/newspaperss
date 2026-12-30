@@ -173,15 +173,25 @@ class PodcastStore(val dir: File) {
 
     /**
      * Marks a clip of [text] being made, and unmarks it once it's made or failed: a mark left behind
-     * means making it took the app down.
+     * means the app ended while it was made, for the [death]th time in a row. As [saying] for a line.
      */
     @Synchronized
-    fun tryingClip(editionId: Long, text: String, trying: Boolean) {
+    fun tryingClip(editionId: Long, text: String, trying: Boolean, death: Int = 1, at: Long = System.currentTimeMillis()) {
         val mark = File(folder(editionId), "$CLIP$SEP${hash(text)}.$SAYING")
-        if (trying) write(editionId, mark.name, "") else mark.delete()
+        if (trying) write(editionId, mark.name, "$death $at") else mark.delete()
     }
 
-    fun clipTried(editionId: Long, text: String): Boolean = File(folder(editionId), "$CLIP$SEP${hash(text)}.$SAYING").exists()
+    /**
+     * How many times in a row the app ended making a clip of [text], and when the last try began;
+     * null if none is marked. A mark with nothing in it counts once, begun at a time unknown.
+     */
+    @Synchronized
+    fun clipDeaths(editionId: Long, text: String): Pair<Int, Long?>? {
+        val mark = "$CLIP$SEP${hash(text)}.$SAYING"
+        if (!File(folder(editionId), mark).exists()) return null
+        val parts = read(editionId, mark)?.split(' ').orEmpty()
+        return (parts.getOrNull(0)?.toIntOrNull() ?: 1) to parts.getOrNull(1)?.toLongOrNull()
+    }
 
     /** Keeps a clip of [text] written to [made]; with the podcast deleted, or asked for again, since [asked], it's dropped. */
     @Synchronized
