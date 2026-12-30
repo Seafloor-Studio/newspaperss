@@ -1317,8 +1317,8 @@ whose Kindle and KOReader answers ask for more on the same page).
     sheet's order: "Summaries only", "Full page (your choice)", "Skips posts
     with nothing free", "Recordings off". Paused and left out are on the page instead.
     TalkBack reads it as "This site's settings: 1 article an edition, more
-    if there's room, button" ("This list's settings" on a curated list,
-    "This account's settings" on a tt-rss account). A left-out feed has no
+    if there's room, button" ("This list's settings" on a curated list).
+    A left-out feed has no
     row: Bring back is all its sheet would hold, so leaving a feed out
     closes the sheet.
   - **Tapping it opens a sheet**, "This site's settings", fully open and

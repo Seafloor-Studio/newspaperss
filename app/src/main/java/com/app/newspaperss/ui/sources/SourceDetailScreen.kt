@@ -189,7 +189,7 @@ fun SourceDetailScreen(viewModel: SourceDetailViewModel, onBack: () -> Unit, onG
                     // the server setup, and a tt-rss feed left out from its settings.
                     actions = {
                         val feed = source?.let { feedLink(it, publication, viewModel.isFeed) }
-                        val removable = source != null && !viewModel.isFeed && source.kind != SourceKind.TTRSS
+                        val removable = source != null && !viewModel.isFeed
                         if (feed != null || removable) {
                             val context = LocalContext.current
                             var menu by remember { mutableStateOf(false) }
@@ -245,7 +245,7 @@ fun SourceDetailScreen(viewModel: SourceDetailViewModel, onBack: () -> Unit, onG
                     // Left out, its sheet would hold only Bring back, which is the button above. Outside the
                     // paper's category, nothing set here would reach the paper.
                     if (!(if (viewModel.isFeed) publication?.leftOut == true || outside else source.paused)) {
-                        SettingsRow(settingsSummary(offered, publication, detail?.defaultMax ?: 1, nounFor(source, viewModel.isFeed)), onClick = { settingsOpen = true })
+                        SettingsRow(settingsSummary(offered, publication, detail?.defaultMax ?: 1, nounFor(source)), onClick = { settingsOpen = true })
                     }
                     // One visible rule: above it the source, below it its articles.
                     HorizontalDivider(Modifier.padding(horizontal = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
@@ -382,17 +382,15 @@ private fun offeredSettings(
 ): SiteSettings {
     source ?: return SiteSettings()
     val leftOut = viewModel.isFeed && publication?.leftOut == true
-    // Each tt-rss feed has its own posts, on its page; the account's page has none.
-    val ownsPosts = source.kind != SourceKind.READING_LIST && (source.kind != SourceKind.TTRSS || viewModel.isFeed) && !leftOut
     val off = publication?.recordingsOff == true
     return SiteSettings(
-        leaveOut = source.kind != SourceKind.READING_LIST,
+        leaveOut = true,
         mode = !leftOut && (viewModel.isFeed || source.kind == SourceKind.FEED),
-        cap = !leftOut && (viewModel.isFeed || source.kind != SourceKind.TTRSS),
+        cap = !leftOut,
         // Offered before any paid post arrives, so a reader who knows the publication can set it ahead.
-        paidPosts = ownsPosts && paidOnly != null,
+        paidPosts = !leftOut && paidOnly != null,
         // Only on a source with a post that could play one in Listen (see Readings): most never have one.
-        recordings = ownsPosts && viewModel.recordings && (off || articles.any(::mayPlayARecording)),
+        recordings = !leftOut && viewModel.recordings && (off || articles.any(::mayPlayARecording)),
     )
 }
 
@@ -470,12 +468,8 @@ private fun SettingsRule() = HorizontalDivider(Modifier.padding(horizontal = 16.
 
 private fun settingsTitle(noun: String) = "This $noun's settings"
 
-/** What the page's settings belong to: a curated list and the reading list aren't one site, nor a tt-rss account. */
-private fun nounFor(source: SourceEntity?, isFeed: Boolean) = when {
-    source?.kind == SourceKind.LIST || source?.kind == SourceKind.READING_LIST -> "list"
-    source?.kind == SourceKind.TTRSS && !isFeed -> "account"
-    else -> "site"
-}
+/** What the page's settings belong to: a curated list isn't one site. */
+private fun nounFor(source: SourceEntity?) = if (source?.kind == SourceKind.LIST) "list" else "site"
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -491,7 +485,7 @@ private fun SettingsSheet(
     onDismiss: () -> Unit,
     isFeed: Boolean,
 ) {
-    val noun = nounFor(source, isFeed)
+    val noun = nounFor(source)
     // Fully open at once: half open would hide the settings below the article limit.
     val state = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     ModalBottomSheet(onDismissRequest = onDismiss, sheetState = state) {

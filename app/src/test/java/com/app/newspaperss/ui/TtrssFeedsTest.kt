@@ -347,18 +347,14 @@ class TtrssFeedsTest {
     /** The row, as TalkBack reads it, whatever it says after its title. */
     private fun hasSettingsRow() = compose.onAllNodes(hasContentDescription("This site's settings", substring = true)).fetchSemanticsNodes().isNotEmpty()
 
-    /** Every row on a feed's page is from that feed, so the rows don't repeat its name; the account's page mixes feeds, so its rows keep them. */
+    /** Every row on a feed's page is from that feed, so the rows don't repeat its name. */
     @Test
-    fun onlyAFeedsOwnPageDropsTheFeedsNameFromItsRows() {
+    fun aFeedsPageDropsTheFeedsNameFromItsRows() {
         val account = account()
-        var page by mutableStateOf(viewModels.add(SourceDetailViewModel(repo, account, flowOf(1), key = "7")))
-        compose.setContent { key(page) { SourceDetailScreen(page, onBack = {}) } }
+        val page = viewModels.add(SourceDetailViewModel(repo, account, flowOf(1), key = "7"))
+        compose.setContent { SourceDetailScreen(page, onBack = {}) }
         compose.idleUntil { visible("Quarterly Review story 1") }
         assertFalse(visible("Quarterly Review ·"))
-
-        page = viewModels.add(SourceDetailViewModel(repo, account, flowOf(1)))
-        compose.idleUntil { visible("Morning Wire story 1") }
-        assertTrue(visible("Morning Wire ·"))
     }
 
     private fun openSettings() {
@@ -380,19 +376,6 @@ class TtrssFeedsTest {
         compose.onNodeWithText("Skip posts with nothing free").performClick()
         compose.idleUntil { runBlocking { db.sources().publication(account, "7")!!.skipPaidPosts } }
         assertFalse(runBlocking { db.sources().publication(account, "8")!!.skipPaidPosts })
-    }
-
-    /** The account's own page has no posts of its own, so nothing to skip, though its feeds' pages offer it ahead. */
-    @Test
-    fun theAccountsPageHasNoPaidPostsSwitch() {
-        val account = account()
-        val vm = viewModels.add(SourceDetailViewModel(repo, account, flowOf(1)))
-        compose.setContent { SourceDetailScreen(vm, onBack = {}) }
-        val row = hasContentDescription("This account's settings", substring = true)
-        compose.idleUntil { compose.onAllNodes(row).fetchSemanticsNodes().isNotEmpty() }
-        compose.onNode(row).performClick()
-        compose.idleUntil { visible("Leave out of my paper") }
-        assertFalse(visible("Skip posts with nothing free"))
     }
 
     /**

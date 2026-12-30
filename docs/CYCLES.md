@@ -3,6 +3,12 @@
 For the next cycle: what each one should do differently. What was built is in
 [DEVLOG.md](DEVLOG.md). Newest first; the last ten or so.
 
+### Cycle U19 (30 Dec) — build: the unreachable account page
+
+See [DEVLOG.md](DEVLOG.md). I first added a guard and a test for "a tt-rss article with no feed has nowhere to go", and the test failed on its setup: `EditionContent.source` already returns null there. Grep for the rule before adding it; the item's wording ("can't be reached") was right.
+
+After a debug-only test run, the full run can stop in under a second with `:app:kspReleaseKotlin` "Number of loaded files in snapshots differs". It is the release variant's stale KSP cache, not the code: `rm -rf app/build/kspCaches/release` and run again. `res.py` then still prints the previous run's results, so read the exit code first.
+
 ### Cycle U18 (30 Dec) — build: the tt-rss note that stayed
 
 See [DEVLOG.md](DEVLOG.md). The test sets the note by hand with the shared constant; the worker that really writes it isn't run there.

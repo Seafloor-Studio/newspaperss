@@ -36,7 +36,6 @@ Debug builds only (the natural voice and recordings; no decision needed):
 - [ ] **Download recordings stays live with every Recordings tick off,** and a recording's note and "voice instead" switch vanish while paused. *Fix:* disable the first with a line saying why; keep the second while paused. Recordings also says a change applies from the next edition opened.
 
 Cleanup:
-- [ ] The source page still has code for a tt-rss account's own page and for the reading list, which nothing opens (see the architecture audit below).
 
 ### From the 30 Dec architecture audit *(audit)*
 Five reviewers, one per area, each finding read against the code (cycle U1). Dead code is nearly absent everywhere; what's here is rules written in more than one place. The small ones were fixed in the audit's PR.
@@ -51,7 +50,6 @@ Structure, larger:
 - [ ] **"Released as not sent" is `FAILED` plus one of four sentences in `error`,** matched in SQL and parsed back in Kotlin at 12 places. A `released` column filled by a migration.
 - [ ] **`Readings` is a one-edition cache that five callers build and throw away,** opening the book each time. Make what `find` loads an immutable value the book carries.
 - [ ] **The article route is the only large screen without a ViewModel** (`MainActivity`): it reads the edition's contents twice and the edition three ways, and reading-place rules sit in four files. "Mark finished, then forget the place" is written twice (`MainActivity`, `AppContainer`).
-- [ ] **A tt-rss account's own page can't be reached, but its code, two tests and a DESIGN line remain.** Decided 30 Dec: no switch for a whole account; Leave out is per source, and an account an older version paused keeps Bring back in Settings. Delete the dead page code.
 - [ ] **`PodcastStore` and `RecordingStore` carry the same file plumbing** (hash, link-or-copy, bytes by inode, safe read and write), drifted: only one survives its folder being deleted mid-write.
 - [ ] **What's said around a recording is built twice** (`ReadingSpeaker` speaks it, `Readings.spokenAround` makes it) and matched by the text's hash; "The episode won't play right now." is already missing from the second.
 - [ ] **A second banner writer, `episodeNote`, survives for one failure path** with wording DESIGN doesn't have. Show `listenBanner` or nothing there, and shrink `EpisodeJudgement` to its kind.
@@ -599,6 +597,7 @@ A first step, if wanted: move `:core` to Kotlin Multiplatform, which also keeps 
 
 ## Done
 
+- [x] **The source page's code for a tt-rss account's own page and for the reading list is gone** *(U19)*: nothing opened either.
 - [x] **A source's "weren't marked read in tt-rss" note ends once a sync has told tt-rss** *(U18)*.
 - [x] **A feed left out before its move to tt-rss stays left out** *(U17)*: editions take only its stars while it's kept, and what an unsent edition gives back to it goes.
 - [x] **A saved link's title is the one an edition prints** *(U16)*: a "| Author" ending goes, and the page is read once for its title and its length.
