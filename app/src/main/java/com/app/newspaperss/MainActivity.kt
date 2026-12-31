@@ -45,6 +45,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.produceState
 import com.app.newspaperss.ui.edition.ArticlePreviewScreen
+import com.app.newspaperss.ui.edition.ArticleViewModel
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -319,47 +320,21 @@ private fun App(
             ) { entry ->
                 val id = entry.idArg
                 val position = entry.arguments?.getInt("position") ?: 0
-                val contents by remember(id) { container.editions.observeContents(id) }.collectAsStateWithLifecycle(initialValue = emptyList())
-                // A phone feed moved to tt-rss is kept, paused, while editions still take from it,
-                // but Sources hides it: its page would offer settings nothing reads any more, and a
-                // Resume that starts it fetching beside the tt-rss feed it became.
-                val moving by remember { container.feedMoves.state }.collectAsStateWithLifecycle(initialValue = FeedMoves.State())
-                val editionTitle by produceState<String?>(null, id) { value = container.editions.byId(id)?.title }
-                // The page waits for these: an article opens where it was left, which they say, not at
-                // the top and then there.
-                val contentsFirst by produceState<List<EditionContent>?>(null, id) { value = container.editions.observeContents(id).first() }
-                // Read, and the list the places are looked up in has caught up with that.
-                // Once: an edition deleted under an open article empties the list, and the page stays.
-                var contentsRead by remember(id) { mutableStateOf(false) }
-                if (contentsFirst?.let { it.isEmpty() || contents.isNotEmpty() } == true) contentsRead = true
+                val vm = viewModel { ArticleViewModel(container.editions, id, container.settings.settings, container.feedMoves.state, container::listenOutcomes) }
+                LaunchedEffect(vm) { vm.onShown() }
+                val read by vm.contents.collectAsStateWithLifecycle()
+                val contents = read.orEmpty()
+                val moving by vm.moving.collectAsStateWithLifecycle()
+                val editionTitle by vm.editionTitle.collectAsStateWithLifecycle()
                 // An article still to read keeps its place; one that's done opens at its top.
                 val placeKey = { article: Int -> contents.getOrNull(article)?.let(::placeKey) }
                 val placeOf = { article: Int -> placeKey(article)?.let(container.readingPlaces.places.value::get) }
-                val edition by remember(id) { container.editions.observe(id) }.collectAsStateWithLifecycle(initialValue = null)
-                val building by remember { container.editions.observeBuilding() }.collectAsStateWithLifecycle(initialValue = false)
-                val textSize by remember { container.settings.settings.map { it.previewTextSize } }.collectAsStateWithLifecycle(initialValue = null)
-                val recordings by remember { container.settings.settings.map { it.recordings } }.collectAsStateWithLifecycle(initialValue = com.app.newspaperss.settings.Recordings())
-                // What Listen would do with each page, worked out as it would open the edition: the
-                // banners say that, not a guess of their own. Again when the ticks change, or the
-                // screen comes back (a source's switch may have changed).
-                // Null while it's worked out, so no banner shows one thing then another; a failure
-                // leaves the banners to what the detector alone says.
-                // Keyed on what they're worked out from: a length measured or a label changed after
-                // delivery, not an article read, starred or synced, which would hide the banner each page.
-                val judged = remember(contents) { contents.map { listOf(it.entry.articleId, it.episodeKind, it.pair, it.audioSeconds, it.pairAudioSeconds, it.hasAudio, it.pairHasAudio) } }
-                val outcomes by produceState<Result<Map<Int, com.app.newspaperss.listen.Outcome>>?>(null, id, recordings, judged) {
-                    value = null
-                    if (contents.isEmpty()) return@produceState
-                    value = try {
-                        container.listenOutcomes(id)?.let { Result.success(it) } ?: Result.failure(IllegalStateException("no book"))
-                    } catch (e: kotlinx.coroutines.CancellationException) {
-                        throw e
-                    } catch (e: Exception) {
-                        Result.failure(e)
-                    }
-                }
+                val edition by vm.edition.collectAsStateWithLifecycle()
+                val building by vm.building.collectAsStateWithLifecycle()
+                val textSize by vm.textSize.collectAsStateWithLifecycle()
+                val outcomes by vm.outcomes.collectAsStateWithLifecycle()
                 ArticlePreviewScreen(
-                    loadFile = { container.editions.byId(id)?.let(container.editions::fileOf) },
+                    loadFile = vm::file,
                     position = position,
                     title = contents.getOrNull(position)?.entry?.title ?: editionTitle.orEmpty(),
                     onBack = { nav.navigateUp() },
@@ -390,14 +365,8 @@ private fun App(
                     },
                     listen = container.listening,
                     editionId = id,
-                    onFinished = { article ->
-                        val kept = placeKey(article)
-                        container.appScope.launch {
-                            // Forgotten once it's marked: not when the mark has to wait for an edition being made.
-                            if (container.editions.markFinished(id, article)) kept?.let { container.readingPlaces.set(it, null) }
-                        }
-                    },
-                    ready = contentsRead,
+                    onFinished = { article -> container.finished(id, article) },
+                    ready = read != null,
                     placeOf = placeOf,
                     onPlace = { article, place -> placeKey(article)?.let { container.readingPlaces.set(it, place) } },
                     finished = { article -> markedAtTheEnd(contents.getOrNull(article), edition?.status, building) },

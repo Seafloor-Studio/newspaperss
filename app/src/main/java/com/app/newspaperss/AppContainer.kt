@@ -301,6 +301,21 @@ class AppContainer(
     private suspend fun toRead(editionId: Long, page: Int): Long? =
         editions.observeContents(editionId).first().firstOrNull { it.entry.position == page }?.let(::placeKey)
 
+    /**
+     * The article at [page] of an edition was read to its end, or with [heard] heard to it: marked
+     * so, [with] the pages whose recording played on it, and its place forgotten, since there's
+     * nowhere to come back to. Forgotten once it's marked: not when the mark has to wait for an
+     * edition being made.
+     */
+    fun finished(editionId: Long, page: Int, heard: Boolean = false, with: List<Int> = emptyList()) {
+        appScope.launch {
+            val kept = toRead(editionId, page)
+            (listOf(page) + with).forEach { at ->
+                if (editions.markFinished(editionId, at, heard = heard) && at == page) kept?.let { readingPlaces.set(it, null) }
+            }
+        }
+    }
+
     private val listenMade: Lazy<ListenPlayer> = lazy {
         ListenPlayer(
             if (EPISODES) readingSpeaker else listenSpeaker, listenProgress,
@@ -320,13 +335,7 @@ class AppContainer(
             onHeard = { id, page ->
                 // An audio version passed over is heard with the post that played its recording.
                 val alsoHeard = if (EPISODES) readings.of(id)?.passedOverWith(page).orEmpty() else emptyList()
-                appScope.launch {
-                    val kept = toRead(id, page)
-                    (listOf(page) + alsoHeard).forEach { at ->
-                        // Heard to its end and marked so: nowhere to come back to.
-                        if (editions.markFinished(id, at, heard = true) && at == page) kept?.let { readingPlaces.set(it, null) }
-                    }
-                }
+                finished(id, page, heard = true, with = alsoHeard)
             },
         ).also { player ->
             // A recording that won't play: on from where it got, in the voice.
