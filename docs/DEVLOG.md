@@ -18,6 +18,11 @@ caught, and what got in the way. Newest first. Times are Pacific.
 
 ## Wed 30 Dec
 
+### The two bugs the audit run left (31 Dec)
+- **Asked:** fix the two bugs left in the backlog.
+- **TalkBack on setup's sources step:** fixed. The line under "Import an OPML file" is now always there, empty until it has something to say, so its first words are a change TalkBack reads out. It leaves a thin blank line under the button before any import. Still to hear on a phone.
+- **The Listen bar onto the same page of another edition:** not a bug, so nothing changed. A test at the same page number showed the new edition's text with and without a fix; a temporary log showed why (the screen is built anew on that tap). The review that reported it had reasoned from the code.
+
 ### The architecture audit, closed (cycles U33 to U42)
 - **What the run did:** everything the 30 Dec run left in the code audit, in ten cycles; the five larger pieces of structure came last (U38 to U42). Every item in "From the 30 Dec architecture audit" is ticked; none became a call for you.
 - **What a reader can notice:** importing a list from Sources says how many sites were there already (U40). Everything else is inside the code.

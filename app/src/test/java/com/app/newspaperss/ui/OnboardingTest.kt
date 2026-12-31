@@ -525,7 +525,8 @@ class OnboardingTest {
         scrollAndClick("Kobo")
         click("Next")
         choosePhone()
-        assertTrue(compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion)).fetchSemanticsNodes().isEmpty())
+        // Only the import's line, there from the start and empty, so its first words are a change TalkBack hears.
+        assertEquals(listOf(""), compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion)).fetchSemanticsNodes().map { it.config.getOrElseNullable(SemanticsProperties.Text) { null }?.joinToString { t -> t.text }.orEmpty() })
 
         compose.onNode(hasSetTextAction()).performScrollTo().performTextInput("plain.example/essay")
         scrollAndClick("Add")

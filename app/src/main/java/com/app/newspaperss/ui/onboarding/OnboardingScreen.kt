@@ -344,10 +344,10 @@ private fun FromAnotherReader(s: OnboardingState, vm: OnboardingViewModel) {
     }
     val count = if (s.phoneFeeds > 0) "${plural(s.phoneFeeds, "source")} added. Pick more below, or go on; you can remove any later in Sources." else null
     // Both lines: a second file that fails doesn't take away what the first one added.
-    val status = listOfNotNull(problem, count).joinToString("\n").ifEmpty { null }
-    status?.let {
-        Text(it, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp).semantics { liveRegion = LiveRegionMode.Polite })
-    }
+    val status = listOfNotNull(problem, count).joinToString("\n")
+    // Always composed, so TalkBack hears it change: the count arrives a moment after "Reading the
+    // file…" goes, and a line that left and came back would be a new one, which may go unsaid.
+    Text(status, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp).semantics { liveRegion = LiveRegionMode.Polite })
 }
 
 /** For someone leaving Pocket or Instapaper: their saved links can be the whole paper. */
