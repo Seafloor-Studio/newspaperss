@@ -142,6 +142,49 @@ class MainActivityTest {
         }
     }
 
+    /**
+     * The bar opens what Listen is on in the article view already showing, another edition's
+     * article included. What's drawn then is mostly the player's, so this doesn't show whether the
+     * view's own ViewModel is that edition's: the route keys it by edition for that.
+     */
+    @Test
+    fun theBarOnAnotherEditionsArticleOpensTheOneBeingHeard() {
+        launchWith(onboarded = true)
+        val first = listenedEdition()
+        app.container.listen.start(first)
+        shows("Listening · Rail Talk")
+        // From Settings, where the bar is the only thing with its title.
+        compose.onAllNodes(hasText("Settings") and hasClickAction()).onFirst().performClick()
+        shows("About 30 minutes")
+        compose.onNodeWithText("The ferry planner").performClick()
+        shows("1 min read")
+
+        val second = runBlocking {
+            val articles = listOf(
+                EditionArticle("Harbour notes", "Dock Weekly", "https://example.com/h", "<p>Cranes. Gulls. Rope.</p>", 1.0),
+                EditionArticle("The night train", "Dock Weekly", "https://example.com/n", "<p>Sleeper cars roll north. Tea is served. Dawn comes.</p>", 3.0),
+            )
+            File(File(app.filesDir, "editions"), "m.epub").outputStream().use {
+                com.app.newspaperss.core.epub.EpubWriter.write(
+                    com.app.newspaperss.core.epub.EditionDoc("Late edition", java.time.LocalDate.of(2026, 10, 2), "urn:uuid:5b1f3c8e-0000-4000-8000-000000000032", articles), it,
+                )
+            }
+            app.container.db.editions().insert(EditionEntity(title = "Late edition", status = EditionStatus.DELIVERED, fileName = "m.epub", articleCount = 2, minutes = 4.0)).also { id ->
+                app.container.db.editions().insertArticles(articles.mapIndexed { i, a -> EditionArticleEntity(editionId = id, articleId = null, position = i, title = a.title, sourceTitle = a.sourceTitle, minutes = a.minutes) })
+            }
+        }
+        app.container.listen.start(second, com.app.newspaperss.listen.ListenPosition(1, 0))
+        compose.idleUntil { app.container.listen.state.value.let { it.editionId == second && it.pages.isNotEmpty() } }
+        // Over the first edition's article, which isn't the one being heard.
+        shows("Listening · Dock Weekly")
+        compose.onNodeWithText("The night train").performClick()
+        shows("3 min read")
+        shows("DOCK WEEKLY")
+        compose.onAllNodes(hasText("The ferry planner")).fetchSemanticsNodes().let { assertEquals("nothing of the first edition's article", 0, it.size) }
+        app.container.listen.stop()
+        shows("Sleeper cars roll north.")
+    }
+
     /** While an edition is open in Listen, a bar along the bottom of every screen shows it, pauses it and opens the player. */
     @Test
     fun aBarAlongTheBottomShowsWhatListenIsReadingAndOpensThePlayer() {

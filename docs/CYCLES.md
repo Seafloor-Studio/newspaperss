@@ -3,6 +3,14 @@
 For the next cycle: what each one should do differently. What was built is in
 [DEVLOG.md](DEVLOG.md). Newest first; the last ten or so.
 
+### Cycle U42 (31 Dec) — build: `ArticleViewModel`, `AppContainer.finished`
+
+See [DEVLOG.md](DEVLOG.md). The last item of the 30 Dec architecture audit.
+
+- **Moving a `produceState` into a ViewModel changes when it reruns.** It reran on every return to the screen; a flow in a ViewModel doesn't, so the route tells it (`onShown`), and it isn't stopped in the background (`Lazily`), which would hide the banners on the way back. Write down each trigger the old code had before moving it.
+- **`launchSingleTop` onto the same route with other arguments reuses the entry and its ViewModelStore**, so `viewModel { }` hands back the ViewModel built for the old arguments. Key it (`viewModel(key = "article/$id")`) wherever a route can be re-entered that way. The review found this; a temporary `check(vm.editionId == id)` in the route confirmed it (failed unkeyed, "1 for 2"). No screen test shows it: while Listen is on the article, what's drawn is the player's.
+- Lambdas that read Compose state during composition stay in the composable: a ViewModel function reading `.value` wouldn't recompose its callers.
+
 ### Cycle U41 (31 Dec) — build: `EditionReadings`, carried by `ListenBook`
 
 See [DEVLOG.md](DEVLOG.md).

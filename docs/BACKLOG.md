@@ -39,8 +39,7 @@ Five reviewers, one per area, each finding read against the code (cycle U1). Dea
 Worth doing first: a reader could meet these.
 - [x] **A site brought back from its own page is fetched at once** (cycle U2, with Leave out).
 
-Structure, larger:
-- [ ] **The article route is the only large screen without a ViewModel** (`MainActivity`): it reads the edition's contents twice and the edition three ways, and reading-place rules sit in four files. "Mark finished, then forget the place" is written twice (`MainActivity`, `AppContainer`).
+Structure, larger: all done (cycles U3 to U42; see Done).
 
 Small, when next in the file:
 
@@ -69,6 +68,7 @@ Cycle G6. Fixed in #363 (CI) and #364 (nested JSON). Measured unless it says "re
   - Pages are allowed 5 MB, and the edition's deadline is checked only between articles, so the cure is likely a limit on elements per page, or work the deadline can stop.
 - [ ] **A feed of over 1,000 items whose dates can't order them keeps its first 1,000** *(H3, #376's review)*: right for the usual newest-first feed, but an undated or same-dated oldest-first one keeps its oldest. Before the cap, all were stored. Rare (it needs both); keep the last 1,000 when no dates differ, if one turns up.
 - [ ] **TalkBack may not hear a first OPML import on onboarding's sources step:** its status line appears as a new live region once the count arrives, after "Reading the file…" has gone. The import step's line is always composed and doesn't have this. *(U40's review)*
+- [ ] **The Listen bar, tapped on an article of another edition at the same page number, keeps the old edition's text:** the article view loads its book keyed on the page alone (`ArticlePreviewScreen`'s `book`). From before U42; found by its review. Key it on the edition too.
 - [ ] OPML and reading-list imports read the whole picked file into memory (`readText()`), with no size limit. Small: the reader picks the file. *(read)*
 - [x] **Dependency verification** *(H9)*: `gradle/verification-metadata.xml`, written again on Dependabot's PRs by a workflow
 - [ ] **Robolectric's Android jars aren't verified:** Robolectric downloads them itself, outside Gradle
@@ -573,6 +573,7 @@ A first step, if wanted: move `:core` to Kotlin Multiplatform, which also keeps 
 
 ## Done
 
+- [x] **The article view has a ViewModel** *(U42)*: `ArticleViewModel` observes the edition's contents and the edition once each, for as long as the article is on the back stack (its file is still a one-off read when the page loads), and works out the Listen banners. "Mark finished, then forget the place" is `AppContainer.finished`, for the page's Next and for Listen. Checked and left: reading places in four files are four jobs (the store and its key, the edition page's "left" line, the article route's lookups, Listen's hand-over), not one rule copied.
 - [x] **What `Readings` finds is a value the book carries** *(U41)*: `EditionReadings`, with the questions that took an edition's id. The five callers that built a throwaway `Readings` read `book.readings`; Listen's own keeps the last one for the player. They still open the book each time: they ask about an edition as it is now, which may not be the one being heard.
 - [x] **Onboarding has one count of the reader's sites and one OPML import** *(U40)*: it no longer borrows Sources' view model; the sources step's import is the import step's, and a result reads the same in Sources (`opmlAdded`). `finish()` still asks the database itself, since after the app is killed the state's counts may not have arrived.
 - [x] **The two audio stores share their file handling** *(U39)*: `listen/StoreFiles.kt` has the hash, link-or-copy, file key, and the read and write that survive a folder deleted under them. Counting bytes stays in each store: one counts a tree of pieces, the other a folder of whole files and parts.
