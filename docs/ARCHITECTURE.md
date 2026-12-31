@@ -326,6 +326,10 @@ flowchart LR
   a podcast made from other lines isn't used. Its `voice` is the name the
   player shows, and `instead` why an article of an edition with a
   podcast plays in the phone's voice.
+- **`ArticleViewModel`** is what the article view reads about its edition:
+  its contents, the edition, and what Listen would do with each page (for
+  the banners). Marking an article finished and forgetting its place is
+  `AppContainer.finished`, for the page's Next and for Listen alike.
 - **`Readings`** finds an edition's recordings when its book is opened;
   what it finds is an `EditionReadings` the `ListenBook` carries. Listen's
   own `Readings` also keeps the last one (`of(editionId)`), for the player,
