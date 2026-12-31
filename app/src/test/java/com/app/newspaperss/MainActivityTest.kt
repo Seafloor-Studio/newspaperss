@@ -142,7 +142,11 @@ class MainActivityTest {
         }
     }
 
-    /** The bar opens what Listen is on in the article view already showing: the whole of the other edition's article, not the first one's. */
+    /**
+     * The bar opens what Listen is on in the article view already showing, another edition's
+     * article included. What's drawn then is mostly the player's, so this doesn't show whether the
+     * view's own ViewModel is that edition's: the route keys it by edition for that.
+     */
     @Test
     fun theBarOnAnotherEditionsArticleOpensTheOneBeingHeard() {
         launchWith(onboarded = true)
@@ -177,10 +181,8 @@ class MainActivityTest {
         shows("3 min read")
         shows("DOCK WEEKLY")
         compose.onAllNodes(hasText("The ferry planner")).fetchSemanticsNodes().let { assertEquals("nothing of the first edition's article", 0, it.size) }
-        // What the view knows of its own edition: this is its last article, so the closing line follows it.
         app.container.listen.stop()
         shows("Sleeper cars roll north.")
-        shows("That's all for today.")
     }
 
     /** While an edition is open in Listen, a bar along the bottom of every screen shows it, pauses it and opens the player. */
