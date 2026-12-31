@@ -210,9 +210,6 @@ class SourcesViewModel(
             sources.filter { it.kind != SourceKind.READING_LIST && it.kind != SourceKind.TTRSS && !moving.hides(it) && !(it.paused && it.id in carrying) }.map { s -> SourceRow(s, bySource[s.id], texts[s.id]) }
         }
 
-    /** The phone's sources alone, for onboarding's count; Sources itself shows [screen]. */
-    val rows: StateFlow<List<SourceRow>?> = phoneRows.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
-
     /** The server setup, with its account's id if there is one. */
     private data class ServerSetup(val accountId: Long?)
 
@@ -520,15 +517,10 @@ class SourcesViewModel(
                 }
                 val (inFile, added) = repository.importOpml(text)
                 if (added > 0) onSourcesChanged()
-                when {
-                    inFile == 0 -> "No sites in that file. Is it an OPML export from another reader?"
-                    added == 0 -> "No new sites in that file."
-                    added == 1 -> "Added 1 site."
-                    else -> "Added $added sites."
-                }
+                if (inFile == 0) OPML_EMPTY else opmlAdded(inFile, added)
             } catch (e: Exception) {
                 if (e is CancellationException) throw e
-                "Couldn't read that file. Is it an OPML export from another reader?"
+                OPML_UNREADABLE
             }
         }
     }
@@ -555,3 +547,14 @@ class SourcesViewModel(
 }
 
 private const val ADD_INPUT = "sources.addInput"
+
+internal const val OPML_EMPTY = "No sites in that file. Is it an OPML export from another reader?"
+internal const val OPML_UNREADABLE = "Couldn't read that file. Is it an OPML export from another reader?"
+
+/** What an OPML import did, of the [inFile] sites it held (at least one): said the same in Sources and in onboarding. */
+internal fun opmlAdded(inFile: Int, added: Int): String = when {
+    added == 0 -> "All the sites in that file are added already."
+    added < inFile -> "Added ${plural(added, "site")}. " +
+        (if (inFile - added == 1) "The other one was added already." else "The other ${inFile - added} were added already.")
+    else -> "Added ${plural(added, "site")}."
+}

@@ -3,6 +3,15 @@
 For the next cycle: what each one should do differently. What was built is in
 [DEVLOG.md](DEVLOG.md). Newest first; the last ten or so.
 
+### Cycle U40 (30 Dec) — build: one count and one import in onboarding
+
+See [DEVLOG.md](DEVLOG.md).
+
+- **An optional parameter that production always passes hides a screen from its tests.** `OnboardingScreen(vm)` without the Sources view model drew a step the app never shows. When removing or adding such a parameter, expect shots to change and say why.
+- **`performClick` on a node below the fold does nothing, silently.** Two tests clicked "Add" unscrolled and timed out once the step grew; `scrollAndClick` is the default for anything in a scrolling step.
+- **State that two steps now share needs its hand-over written down**: the review's findings were all about what one step shows after the other set it. Ask that of any field whose owner widens.
+- `:app:testDebugUnitTest --tests '*ScreenshotTest*'` writes no pictures; only `:app:screenshotTest` does.
+
 ### Cycle U39 (30 Dec) — build: `listen/StoreFiles.kt`
 
 See [DEVLOG.md](DEVLOG.md). U36 to U38 went up as one pull request (three no-behaviour tidy-ups, one CI run); a change with behaviour or a migration still gets its own.

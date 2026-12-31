@@ -681,7 +681,10 @@ phone restarts.
    public feeds; paste any website (the app finds its feed, or, with none,
    offers to save the page to the reading list instead; TalkBack hears
    "Checking…", then what was found or why nothing was); import an OPML
-   file (its folders are ignored: the paper has no sections); or import
+   file (its folders are ignored: the paper has no sections; it's the
+   import step's import: a file that can't be read or adds nothing says
+   so above the count of what's added, and the button and Next wait while
+   a file is read); or import
    saved links from Pocket or Instapaper, which alone are enough to start.
 6. **With a server, sign in**, then see what's there: the address,
    username and password on the step itself, one message per cause when it
@@ -1396,7 +1399,8 @@ whose Kindle and KOReader answers ask for more on the same page).
     doesn't redraw it.
   - **Without a server**, **Add a source** finds a site's feed and adds it
     to the phone, offers the curated lists, or saves a page with no feed to
-    the reading list. The ⋮ menu imports or exports OPML.
+    the reading list. The ⋮ menu imports or exports OPML; an import says
+    what it added and how many were there already, in onboarding's words.
   - **The finder** looks for a feed in turn: the address itself, the feeds
     the page advertises, feed links on the page, the usual feed addresses,
     and, from a site's front page, the feeds advertised by the section most

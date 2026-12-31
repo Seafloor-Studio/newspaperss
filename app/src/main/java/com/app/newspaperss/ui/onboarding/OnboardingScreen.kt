@@ -78,7 +78,9 @@ import com.app.newspaperss.ui.components.KindleEmailFields
 import com.app.newspaperss.ui.components.RadioRow
 import com.app.newspaperss.ui.components.SwitchRow
 import com.app.newspaperss.ui.readinglist.ReadingListViewModel
-import com.app.newspaperss.ui.sources.SourcesViewModel
+import com.app.newspaperss.ui.sources.OPML_EMPTY
+import com.app.newspaperss.ui.sources.OPML_UNREADABLE
+import com.app.newspaperss.ui.sources.opmlAdded
 import com.app.newspaperss.core.lists.CuratedLists
 import com.app.newspaperss.ui.ttrss.TtrssSignInFields
 import com.app.newspaperss.ui.today.Masthead
@@ -89,8 +91,7 @@ import java.time.format.FormatStyle
 import kotlin.math.roundToInt
 
 @Composable
-/** @param sources offers importing an OPML file from another reader. */
-fun OnboardingScreen(viewModel: OnboardingViewModel, sources: SourcesViewModel? = null, readingList: ReadingListViewModel? = null) {
+fun OnboardingScreen(viewModel: OnboardingViewModel, readingList: ReadingListViewModel? = null) {
     val s by viewModel.state.collectAsStateWithLifecycle()
     BackHandler(enabled = s.step != Step.WELCOME) { viewModel.back() }
     // Asked here, as the first edition is made, because a scheduled edition is only
@@ -118,7 +119,7 @@ fun OnboardingScreen(viewModel: OnboardingViewModel, sources: SourcesViewModel? 
                     Step.DEVICE -> DeviceStep(s, viewModel)
                     Step.FEEDS_FROM -> FeedsFromStep(s, viewModel)
                     Step.IMPORT -> ImportStep(s, viewModel)
-                    Step.SOURCES -> SourcesStep(s, viewModel, sources, readingList)
+                    Step.SOURCES -> SourcesStep(s, viewModel, readingList)
                     Step.SIGN_IN -> SignInStep(s, viewModel)
                     Step.EXTRAS -> ExtrasStep(s, viewModel, readingList)
                     Step.SIZE -> SizeStep(s, viewModel)
@@ -241,10 +242,10 @@ private fun KindleEmailSetup(s: OnboardingState, vm: OnboardingViewModel) {
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun SourcesStep(s: OnboardingState, vm: OnboardingViewModel, sources: SourcesViewModel?, readingList: ReadingListViewModel?) {
+private fun SourcesStep(s: OnboardingState, vm: OnboardingViewModel, readingList: ReadingListViewModel?) {
     Title("What do you like to read?")
     Text("Pick a few to start. You can change them any time.", style = MaterialTheme.typography.bodyMedium)
-    if (sources != null) FromAnotherReader(s.added, vm, sources)
+    FromAnotherReader(s, vm)
     if (readingList != null) SavedLinks(s.savedLinks, readingList)
     Text(
         "Saw something to read later? In any app, tap Share and choose \u201cRead in NewspapeRSS\u201d.",
@@ -323,26 +324,27 @@ private fun SourcesStep(s: OnboardingState, vm: OnboardingViewModel, sources: So
 }
 
 @Composable
-private fun FromAnotherReader(added: Int, onboarding: OnboardingViewModel, sources: SourcesViewModel) {
+private fun FromAnotherReader(s: OnboardingState, vm: OnboardingViewModel) {
     val context = LocalContext.current
-    val message by sources.message.collectAsStateWithLifecycle()
-    val rows by sources.rows.collectAsStateWithLifecycle()
-    val count = rows?.size
-    LaunchedEffect(count) {
-        if (count != null && count != added) {
-            onboarding.sourcesAdded(count)
-            // An earlier import's result ("Couldn't read that file") would otherwise hide the new count.
-            sources.dismissMessage()
-        }
-    }
     val importFile = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
-        if (uri != null) sources.importOpml(context.contentResolver, uri)
+        if (uri != null) vm.importOpml(context.contentResolver, uri)
     }
     Text("Already use a feed reader?", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(top = 16.dp).semantics { heading() })
     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        OutlinedButton(onClick = { importFile.launch(arrayOf("*/*")) }) { Text("Import an OPML file") }
+        OutlinedButton(onClick = { importFile.launch(arrayOf("*/*")) }, enabled = s.fileImport != FileImport.Reading) { Text("Import an OPML file") }
     }
-    val status = message ?: if (added > 0) "${plural(added, "source")} added. Pick more below, or go on; you can remove any later in Sources." else null
+    val result = s.fileImport
+    // An import that added something says so as the count: it's what lets the reader go on.
+    val problem = when {
+        result == FileImport.Reading -> "Reading the file…"
+        result == FileImport.Failed -> OPML_UNREADABLE
+        result is FileImport.Done && result.inFile == 0 -> OPML_EMPTY
+        result is FileImport.Done && result.added == 0 -> opmlAdded(result.inFile, result.added)
+        else -> null
+    }
+    val count = if (s.phoneFeeds > 0) "${plural(s.phoneFeeds, "source")} added. Pick more below, or go on; you can remove any later in Sources." else null
+    // Both lines: a second file that fails doesn't take away what the first one added.
+    val status = listOfNotNull(problem, count).joinToString("\n").ifEmpty { null }
     status?.let {
         Text(it, style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(top = 4.dp).semantics { liveRegion = LiveRegionMode.Polite })
     }
@@ -466,10 +468,7 @@ private fun ImportStep(s: OnboardingState, vm: OnboardingViewModel) {
         FileImport.Failed -> "Couldn't read that file. Try again, or skip and pick sites instead."
         is FileImport.Done -> when {
             result.inFile == 0 -> "No sites in that file. Is it the OPML export? Try again, or skip and pick sites instead."
-            result.added == 0 -> "All the sites in that file are added already."
-            result.added < result.inFile -> "Added ${plural(result.added, "site")}. " +
-                (if (result.inFile - result.added == 1) "The other one was added already." else "The other ${result.inFile - result.added} were added already.")
-            else -> "Added ${plural(result.added, "site")}."
+            else -> opmlAdded(result.inFile, result.added)
         }
     }
     // Always composed, so TalkBack hears it change.

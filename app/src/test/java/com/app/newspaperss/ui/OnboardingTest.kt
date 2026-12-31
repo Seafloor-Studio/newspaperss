@@ -31,7 +31,6 @@ import com.app.newspaperss.testutil.stopStores
 import com.app.newspaperss.testutil.FakeTtrss
 import com.app.newspaperss.testutil.closeAfter
 import com.app.newspaperss.testutil.testCipher
-import com.app.newspaperss.ui.sources.SourcesViewModel
 import com.app.newspaperss.settings.DeliveryMethod
 import com.app.newspaperss.settings.Device
 import com.app.newspaperss.settings.KindleEmail
@@ -451,21 +450,19 @@ class OnboardingTest {
 
     @Test
     fun anOpmlImportCountsAsSourcesAndAnEarlierResultDoesntHideTheCount() {
-        val sources = SourceRepository(db)
-        val sourcesVm = SourcesViewModel(sources, FeedFinder(http)) {}
-        compose.setContent { OnboardingScreen(vm, sourcesVm) }
+        compose.setContent { OnboardingScreen(vm) }
         click("Get started")
         scrollAndClick("Kobo")
         click("Next")
         choosePhone()
 
         val resolver = ApplicationProvider.getApplicationContext<android.content.Context>().contentResolver
-        sourcesVm.importOpml(resolver, android.net.Uri.fromFile(tmp.newFile("empty.opml").apply { writeText("<opml version=\"2.0\"><body/></opml>") }))
+        vm.importOpml(resolver, android.net.Uri.fromFile(tmp.newFile("empty.opml").apply { writeText("<opml version=\"2.0\"><body/></opml>") }))
         compose.idleUntil { visible("No sites in that file") }
         val opml = tmp.newFile("feeds.opml").apply {
             writeText("""<opml version="2.0"><body><outline type="rss" text="A" xmlUrl="https://a.example/feed"/><outline type="rss" text="B" xmlUrl="https://b.example/feed"/></body></opml>""")
         }
-        sourcesVm.importOpml(resolver, android.net.Uri.fromFile(opml))
+        vm.importOpml(resolver, android.net.Uri.fromFile(opml))
         compose.idleUntil { visible("2 sources added") }
 
         click("Next")
@@ -502,7 +499,7 @@ class OnboardingTest {
         choosePhone()
 
         compose.onNode(hasSetTextAction()).performScrollTo().performTextInput("plain.example/essay")
-        click("Add")
+        scrollAndClick("Add")
         compose.idleUntil { visible("Save this page to your reading list instead") }
         scrollAndClick("Save this page to your reading list instead")
 
@@ -531,7 +528,7 @@ class OnboardingTest {
         assertTrue(compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.LiveRegion)).fetchSemanticsNodes().isEmpty())
 
         compose.onNode(hasSetTextAction()).performScrollTo().performTextInput("plain.example/essay")
-        click("Add")
+        scrollAndClick("Add")
         compose.idleUntil { visible("Save this page to your reading list instead") }
         scrollAndClick("Save this page to your reading list instead")
         compose.idleUntil { visible("Saved to your reading list") }
@@ -571,11 +568,11 @@ class OnboardingTest {
             .count { it.text.joinToString() == text }
 
         compose.onNode(hasSetTextAction()).performScrollTo().performTextInput("blog.example")
-        click("Add")
+        scrollAndClick("Add")
         compose.idleUntil { said("Found Blog. It's ticked below.") == 1 }
 
         compose.onNode(hasSetTextAction()).performScrollTo().performTextInput("gone.example")
-        click("Add")
+        scrollAndClick("Add")
         compose.idleUntil { vm.state.value.findError != null }
         val reason = vm.state.value.findError!!
         assertTrue("the reason is shown at the field", visible(reason))
@@ -588,9 +585,9 @@ class OnboardingTest {
 
         // Answered without the network, so "Checking…" never shows between the two.
         compose.onNode(hasSetTextAction()).performScrollTo().performTextReplacement("not an address")
-        click("Add")
+        scrollAndClick("Add")
         compose.idleUntil { said("That doesn't look like a web address.") == 1 }
-        click("Add")
+        scrollAndClick("Add")
         compose.idleUntil { said("That doesn't look like a web address.") == 2 }
     }
 
@@ -792,6 +789,23 @@ class OnboardingTest {
         vm.importOpml(resolver, opml("some.opml", "https://a.example/feed", "https://b.example/feed"))
         compose.idleUntil { visible("Added 1 site. The other one was added already.") }
         assertEquals(2, runBlocking { db.sources().all() }.size)
+    }
+
+    /** One import, two steps: a file that failed on the first isn't the second's news, and one that fails there leaves the count. */
+    @Test
+    fun aFileSkippedPastSaysNothingOnTheSourcesStepAndALaterFailureKeepsTheCount() {
+        toImport()
+        vm.importOpml(resolver, android.net.Uri.fromFile(java.io.File(tmp.root, "missing.opml")))
+        compose.idleUntil { visible("Couldn't read that file") }
+        click("Skip")
+        compose.idleUntil { visible("Pick a few to start") }
+        assertFalse(visible("Couldn't read that file"))
+
+        vm.importOpml(resolver, opml("feeds.opml", "https://a.example/feed"))
+        compose.idleUntil { visible("1 source added") }
+        vm.importOpml(resolver, android.net.Uri.fromFile(java.io.File(tmp.root, "missing.opml")))
+        compose.idleUntil { visible("Couldn't read that file") }
+        assertTrue(visible("1 source added"))
     }
 
     @Test
