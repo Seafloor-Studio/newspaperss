@@ -320,7 +320,8 @@ private fun App(
             ) { entry ->
                 val id = entry.idArg
                 val position = entry.arguments?.getInt("position") ?: 0
-                val vm = viewModel { ArticleViewModel(container.editions, id, container.settings.settings, container.feedMoves.state, container::listenOutcomes) }
+                // Keyed by the edition: the Listen bar opens another edition's article in this same entry.
+                val vm = viewModel(key = "article/$id") { ArticleViewModel(container.editions, id, container.settings.settings, container.feedMoves.state, container::listenOutcomes) }
                 LaunchedEffect(vm) { vm.onShown() }
                 val read by vm.contents.collectAsStateWithLifecycle()
                 val contents = read.orEmpty()

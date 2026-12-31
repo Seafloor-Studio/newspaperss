@@ -29,7 +29,6 @@ import kotlinx.coroutines.flow.launchIn
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -79,13 +78,14 @@ class ArticleViewModelTest {
         settings.value = settings.value.copy(previewTextSize = com.app.newspaperss.settings.PreviewTextSize.entries.last())
         runBlocking { repo.markFinished(vm.editionId, 0) }
         idleUntil { vm.contents.value!![0].state != ArticleState.IN_EDITION }
-        assertEquals(1, asked)
 
         settings.value = settings.value.copy(recordings = settings.value.recordings.copy(readings = !settings.value.recordings.readings))
-        idleUntil { asked == 2 && vm.outcomes.value != null }
+        idleUntil { asked >= 2 && vm.outcomes.value != null }
+        assertEquals("once more for the tick, not for the text size or the article read", 2, asked)
 
         vm.onShown()
-        idleUntil { asked == 3 && vm.outcomes.value != null }
+        idleUntil { asked >= 3 && vm.outcomes.value != null }
+        assertEquals(3, asked)
     }
 
     @Test
@@ -100,6 +100,6 @@ class ArticleViewModelTest {
         idleUntil { vm.contents.value?.isEmpty() == true && vm.edition.value == null }
         assertEquals("Tuesday Morning Edition", vm.editionTitle.value)
         idleUntil { vm.outcomes.value == null }
-        assertNull("nothing to work out for an edition with no articles", vm.outcomes.value)
+        assertEquals("nothing to work out for an edition with no articles", 1, asked)
     }
 }

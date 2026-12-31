@@ -18,6 +18,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.mapNotNull
 import kotlinx.coroutines.flow.stateIn
@@ -38,7 +39,10 @@ class ArticleViewModel(
     moving: Flow<FeedMoves.State>,
     private val listenOutcomes: suspend (editionId: Long) -> Map<Int, Outcome>?,
 ) : ViewModel() {
-    private fun <T> Flow<T>.shared(initial: T): StateFlow<T> = stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), initial)
+    // Kept up to date for as long as the article is on the back stack, not only while it shows:
+    // coming back from a source's page, the first thing drawn is how things are, not how they
+    // were, and the banners aren't hidden on the way back from the background.
+    private fun <T> Flow<T>.shared(initial: T): StateFlow<T> = stateIn(viewModelScope, SharingStarted.Lazily, initial)
 
     /**
      * The edition's articles in book order; null until they're read. The page waits for that: an
@@ -50,7 +54,7 @@ class ArticleViewModel(
     val edition: StateFlow<EditionEntity?> = editions.observe(editionId).shared(null)
 
     /** The edition's title, kept once it's known: the page of a deleted edition still has its heading. */
-    val editionTitle: StateFlow<String?> = editions.observe(editionId).mapNotNull { it?.title }.shared(null)
+    val editionTitle: StateFlow<String?> = edition.mapNotNull { it?.title }.shared(null)
 
     val building: StateFlow<Boolean> = editions.observeBuilding().shared(false)
     val textSize: StateFlow<PreviewTextSize?> = settings.map<Settings, PreviewTextSize?> { it.previewTextSize }.shared(null)
@@ -76,14 +80,12 @@ class ArticleViewModel(
      * say that, not a guess of their own. Again when the ticks change or the screen comes back.
      * Null while it's worked out, so no banner shows one thing then another; a failure leaves the
      * banners to what the detector alone says.
-     *
-     * Not stopped while the app is in the background, which would hide the banners on the way back.
      */
     val outcomes: StateFlow<Result<Map<Int, Outcome>>?> = combine(
         settings.map { it.recordings }.distinctUntilChanged(),
         // What they're worked out from: a length measured or a label changed after delivery, not
         // an article read, starred or synced, which would hide the banner each page.
-        editions.observeContents(editionId).map { all -> all.map { listOf(it.entry.articleId, it.episodeKind, it.pair, it.audioSeconds, it.pairAudioSeconds, it.hasAudio, it.pairHasAudio) } }.distinctUntilChanged(),
+        contents.filterNotNull().map { all -> all.map { listOf(it.entry.articleId, it.episodeKind, it.pair, it.audioSeconds, it.pairAudioSeconds, it.hasAudio, it.pairHasAudio) } }.distinctUntilChanged(),
         shownAgain,
     ) { _, judged, _ -> judged.isNotEmpty() }.transformLatest { any ->
         emit(null)
@@ -97,7 +99,7 @@ class ArticleViewModel(
                 Result.failure(e)
             },
         )
-    }.stateIn(viewModelScope, SharingStarted.Lazily, null)
+    }.shared(null)
 
     /** The edition's book, or null if it or the edition is gone. */
     suspend fun file(): File? = editions.byId(editionId)?.let(editions::fileOf)
