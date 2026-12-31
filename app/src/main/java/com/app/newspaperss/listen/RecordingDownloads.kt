@@ -98,8 +98,7 @@ class RecordingDownloads(
     /** The recordings Listen would play for [editionId] if it opened it now; null if they can't be found. */
     private suspend fun wanted(editionId: Long): List<Reading>? = try {
         // Its own Readings: Listen's has the edition being heard, which may be another.
-        val readings = Readings(db, choices = { settings.current().recordings })
-        ListenBook.open(editions, editionId, readings)?.use { readings.recordings(editionId) }
+        ListenBook.open(editions, editionId, Readings(db, choices = { settings.current().recordings }))?.use { it.readings?.recordings() }
     } catch (e: CancellationException) {
         throw e
     } catch (e: Exception) {

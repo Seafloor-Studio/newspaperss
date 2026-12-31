@@ -247,7 +247,7 @@ class AppContainer(
     private val readingSpeaker by lazy {
         // What's said around a recording in the natural voice too, where it's made.
         val voice = ClipSpeaker(listenSpeaker, Media3Audio(podcastPlayer)) { editionId, text -> podcastStore.clip(editionId, text)?.takeIf { podcastInUse() } }
-        ReadingSpeaker(voice, StreamAudio(readingPlayer), readings::at, readingChoices, log = logPlaying, preludeAt = readings::preludeAt, downloaded = recordingStore::file)
+        ReadingSpeaker(voice, StreamAudio(readingPlayer), { id, page -> readings.of(id)?.at(page) }, readingChoices, log = logPlaying, preludeAt = { id, page -> readings.of(id)?.preludeAt(page) }, downloaded = recordingStore::file)
     }
 
     /**
@@ -308,7 +308,7 @@ class AppContainer(
                 ListenBook.open(editions, id, readings.takeIf { EPISODES }).also { book ->
                     // Audio made when a page played a recording it no longer does: wanted after all. Best effort.
                     // Null when they can't be found: the rest is still settled.
-                    val recorded = if (EPISODES) readings.leftToRecordings(id)?.keys else emptySet()
+                    val recorded = if (EPISODES) readings.of(id)?.leftToRecordings()?.keys else emptySet()
                     // The book's own pages are what the maker makes: not the episodes after its end.
                     if (book != null) runCatching { podcasts.settleRecordings(id, book.pages.count { !it.episode }, recorded) }
                 }
@@ -319,7 +319,7 @@ class AppContainer(
             chime = MediaPlayerChime(context),
             onHeard = { id, page ->
                 // An audio version passed over is heard with the post that played its recording.
-                val alsoHeard = if (EPISODES) readings.passedOverWith(id, page) else emptyList()
+                val alsoHeard = if (EPISODES) readings.of(id)?.passedOverWith(page).orEmpty() else emptyList()
                 appScope.launch {
                     val kept = toRead(id, page)
                     (listOf(page) + alsoHeard).forEach { at ->
@@ -415,8 +415,8 @@ class AppContainer(
             log = podcastLog,
             spokenAround = { editionId ->
                 // Its own Readings: Listen's has the edition being heard, which may be another.
-                val around = Readings(db, choices = { settings.current().recordings })
-                if (!EPISODES) emptyList() else ListenBook.open(editions, editionId, around)?.use { book -> around.spokenAround(editionId) { book.script(it) } }.orEmpty()
+                if (!EPISODES) emptyList()
+                else ListenBook.open(editions, editionId, Readings(db, choices = { settings.current().recordings }))?.use { book -> book.readings?.spokenAround { book.script(it) } }.orEmpty()
             },
             leftToRecordings = { editionId ->
                 // A release build plays no recordings. Where they can't be found this throws, and the
@@ -437,9 +437,8 @@ class AppContainer(
      */
     suspend fun listenOutcomes(editionId: Long): Map<Int, Outcome>? = withContext(Dispatchers.Default) {
         if (!EPISODES) return@withContext emptyMap()
-        val own = Readings(db, choices = { settings.current().recordings })
         // Null if the recordings couldn't be found: the banners then say only what the detector does.
-        ListenBook.open(editions, editionId, own)?.use { own.outcomes(editionId) }
+        ListenBook.open(editions, editionId, Readings(db, choices = { settings.current().recordings }))?.use { it.readings?.outcomes }
     }
 
     /** See [SettingsStore.settleFeedsFrom]: a tt-rss source from before the choice means the server setup. */

@@ -22,6 +22,12 @@ class ListenBook(
     val editionId: Long,
     val title: String,
     val pages: List<ListenPage>,
+    /**
+     * Which of its pages play a recording, as found when it was opened; null if it wasn't asked.
+     * If they couldn't be found this time, what the [Readings] it was opened with last found for
+     * this edition, which for one made for the purpose is nothing.
+     */
+    val readings: EditionReadings? = null,
     private val read: suspend (index: Int) -> ListenScript?,
     private val onClose: () -> Unit = {},
 ) : Closeable {
@@ -49,7 +55,7 @@ class ListenBook(
             val read: suspend (Int) -> ListenScript? = { index ->
                 when {
                     // Its recording plays on its post's page: nothing to say here.
-                    !finding && readings?.passedOver(editionId)?.contains(index) == true -> ListenScript(emptyList())
+                    !finding && readings?.of(editionId)?.passedOver?.contains(index) == true -> ListenScript(emptyList())
                     index < contents.size -> withContext(Dispatchers.IO) { book.article(contents[index].entry.position) }?.let(ListenScript::parse)
                     index == contents.size -> withContext(Dispatchers.IO) { book.entry("OEBPS/end.xhtml")?.toString(Charsets.UTF_8) }?.let(ListenScript::parse)
                     else -> ending.getOrNull(index - contents.size - 1)?.script
@@ -67,18 +73,19 @@ class ListenBook(
                 recordingsNotFound(e)
             }
             finding = false
-            ending = readings?.ending(editionId).orEmpty()
+            val found = readings?.of(editionId)
+            ending = found?.ending.orEmpty()
             // A page that plays a recording takes as long as it: an episode can be half or twice
             // its transcript read aloud.
-            val passedOver = readings?.passedOver(editionId).orEmpty()
+            val passedOver = found?.passedOver.orEmpty()
             val pages = contents.mapIndexed { i, it ->
-                val recording = readings?.at(editionId, i)?.seconds?.let { s -> s / 60.0 }
+                val recording = found?.at(i)?.seconds?.let { s -> s / 60.0 }
                 // Passed over: no time of its own, its recording counted on its post's page.
                 val minutes = if (i in passedOver) 0.0 else recording ?: ListenTime.fromReading(it.entry.minutes)
                 ListenPage(it.entry.title, it.entry.sourceTitle, minutes)
             } + ListenPage(EpubWriter.END_TITLE, null, 0.0, end = true) +
                 ending.map { ListenPage(it.title, it.source, (it.reading.seconds ?: 0) / 60.0, episode = true, audio = it.reading.url) }
-            return ListenBook(editionId, edition.title, pages, read = read, onClose = book::close)
+            return ListenBook(editionId, edition.title, pages, found, read = read, onClose = book::close)
         }
     }
 }

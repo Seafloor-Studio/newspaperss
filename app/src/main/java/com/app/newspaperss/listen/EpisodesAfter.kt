@@ -42,10 +42,9 @@ class EpisodesAfter(
     fun of(editionId: Long): Flow<List<EpisodeAfter>> {
         val found = flow {
             // Its own Readings: Listen's has the edition being heard, which may be another.
-            val readings = Readings(db, choices)
-            val episodes = ListenBook.open(editions, editionId, readings)?.use { book ->
+            val episodes = ListenBook.open(editions, editionId, Readings(db, choices))?.use { book ->
                 val first = book.pages.indexOfFirst { it.episode }
-                readings.ending(editionId).mapIndexed { i, end -> first + i to end }
+                book.readings?.ending.orEmpty().mapIndexed { i, end -> first + i to end }
             }.orEmpty()
             emit(episodes)
         }.flowOn(Dispatchers.IO)

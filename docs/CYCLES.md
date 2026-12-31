@@ -3,6 +3,13 @@
 For the next cycle: what each one should do differently. What was built is in
 [DEVLOG.md](DEVLOG.md). Newest first; the last ten or so.
 
+### Cycle U41 (31 Dec) — build: `EditionReadings`, carried by `ListenBook`
+
+See [DEVLOG.md](DEVLOG.md).
+
+- **Keep the tests' questions when an API's shape changes**: `ReadingsAsked.kt` gives the tests the old by-edition calls as extensions, so 400 test lines stayed as written and still test behaviour. Rewriting them would have been churn with room for slips.
+- A stacked branch whose base isn't merged yet can't be rebased onto main without conflicts in the docs: wait for the base to merge, then rebase.
+
 ### Cycle U40 (30 Dec) — build: one count and one import in onboarding
 
 See [DEVLOG.md](DEVLOG.md).

@@ -886,7 +886,7 @@ class ScreenshotTest {
         player.start(id, ListenPosition(page, 0))
         compose.idleUntil { player.state.value.script != null }
         speaker.startNext()
-        val now = readings.at(id, page)?.let { ReadingSpeaker.Now(id, page, it, voiceInstead = false) }
+        val now = readings.of(id)?.at(page)?.let { ReadingSpeaker.Now(id, page, it, voiceInstead = false) }
         val title = player.state.value.pages[page].title
         val listen = Listening(player, StoredListenProgress(ApplicationProvider.getApplicationContext()), EditionRepository(db, tmp.newFolder(), clock), reading = MutableStateFlow(now)) {}
         shoot(name, ready = { player.state.value.at.page == page && compose.onAllNodes(hasText("Opening…")).fetchSemanticsNodes().isEmpty() }) {
