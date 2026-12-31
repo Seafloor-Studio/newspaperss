@@ -19,7 +19,7 @@ caught, and what got in the way. Newest first. Times are Pacific.
 ## Wed 30 Dec
 
 ### The architecture audit, closed (cycles U33 to U42)
-- **What the run did:** the fourteen items the 30 Dec run left in the code audit, in ten cycles. The seven small ones (U33 to U38) and the five pieces of structure (U39 to U42; two had gone earlier). Every item in "From the 30 Dec architecture audit" is ticked; none became a call for you.
+- **What the run did:** everything the 30 Dec run left in the code audit, in ten cycles; the five larger pieces of structure came last (U38 to U42). Every item in "From the 30 Dec architecture audit" is ticked; none became a call for you.
 - **What a reader can notice:** importing a list from Sources says how many sites were there already (U40). Everything else is inside the code.
 - **What the reviews caught before it shipped:** a failed import's message following you to the next setup step (U40), and the article view keeping another edition's details when the Listen bar was tapped (U42).
 - **Left in the backlog, found on the way:** TalkBack may not hear a first import on setup's sources step; the Listen bar onto the same page number of another edition keeps the old text.
