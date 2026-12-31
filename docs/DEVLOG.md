@@ -21,6 +21,7 @@ caught, and what got in the way. Newest first. Times are Pacific.
 ### The article view gets its ViewModel (cycle U42)
 - **Why:** the last item of the architecture audit. The article view was the one large screen that loaded its own data inside the navigation code: the edition's articles twice, the edition three ways, and "mark it finished, then forget where you were" written once for the page and once for Listen.
 - **Changed:** the loading is in one class with a test of its own, and finishing an article is one function for both. Nothing a reader sees is meant to change.
+- **The review caught a real slip:** tapping the Listen bar while an article of another edition was open would have kept the first edition's details behind the page (its banners, its reading places). Fixed before it shipped. It also found an older, smaller one, now in the backlog: the same tap onto the same page number of another edition keeps the old text.
 
 ### What Listen found for an edition travels with its book (cycle U41)
 - **Why:** from the architecture audit (debug builds: recordings and episodes). Five parts of the app each built their own finder of an edition's recordings, opened the book with it, then asked the finder what it had found, by edition id, hoping it was still the same edition.
