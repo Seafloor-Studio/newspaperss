@@ -22,7 +22,11 @@ class ListenBook(
     val editionId: Long,
     val title: String,
     val pages: List<ListenPage>,
-    /** Which of its pages play a recording, as found when it was opened; null if it wasn't asked, or they couldn't be found. */
+    /**
+     * Which of its pages play a recording, as found when it was opened; null if it wasn't asked.
+     * If they couldn't be found this time, what the [Readings] it was opened with last found for
+     * this edition, which for one made for the purpose is nothing.
+     */
     val readings: EditionReadings? = null,
     private val read: suspend (index: Int) -> ListenScript?,
     private val onClose: () -> Unit = {},
