@@ -326,13 +326,17 @@ flowchart LR
   a podcast made from other lines isn't used. Its `voice` is the name the
   player shows, and `instead` why an article of an edition with a
   podcast plays in the phone's voice.
+- **`Readings`** finds an edition's recordings when its book is opened;
+  what it finds is an `EditionReadings` the `ListenBook` carries. Listen's
+  own `Readings` also keeps the last one (`of(editionId)`), for the player,
+  which asks page by page long after the book was opened.
 - **`ReadingSpeaker`** plays an article's recording in the voice's place
   where `Readings` finds one: the voice reads the heading and says what's
   coming, and the recording plays the rest. What it says itself (headings,
   "Now its recorded reading…") goes to **`ClipSpeaker`**, which plays the
   natural voice's clip of that sentence when that voice is in use and
   `PodcastMaker` has made one
-  (`Readings.spokenAround` lists them) and else hands it on.
+  (`EditionReadings.spokenAround` lists them) and else hands it on.
 - **`ReadingPlaces`** (`app/ui/edition/`) keeps where each article being
   read was left, by article id. The article view writes it as the reader
   scrolls, and `followTheVoice` (run by `AppContainer` beside the player)
@@ -475,7 +479,7 @@ flowchart LR
   keeps a file a day for 14 days in `files/podcast-logs/`, the newest 400
   entries of which Settings › Listening shows and shares, and writes the same to logcat (`PodcastLog`).
 - **Downloaded recordings** (debug builds). `RecordingDownloads` fetches
-  what `Readings.recordings` says Listen would play for each edition with
+  what `EditionReadings.recordings` says Listen would play for each edition with
   a book, with `HttpClient.download` (the app's client and its rule that
   only the web is fetched; a size cap, a look at the content type, and
   `Range` with `If-Range` to carry on a part, by a strong ETag and the
