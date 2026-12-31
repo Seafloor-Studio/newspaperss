@@ -177,6 +177,9 @@ class MainActivityTest {
         shows("3 min read")
         shows("DOCK WEEKLY")
         compose.onAllNodes(hasText("The ferry planner")).fetchSemanticsNodes().let { assertEquals("nothing of the first edition's article", 0, it.size) }
+        // The page's own text is Listen's while it's heard; the bar at the top is the article view's, from its edition.
+        compose.idleUntil { compose.onAllNodes(hasText("The night train")).fetchSemanticsNodes().size == 2 }
+        compose.onAllNodes(hasText("Edition")).fetchSemanticsNodes().let { assertEquals("not the first edition's name where the article's title goes", 0, it.size) }
         compose.onAllNodes(hasText("Listening · Dock Weekly")).fetchSemanticsNodes().let { assertEquals("not over the article being played", 0, it.size) }
     }
 
