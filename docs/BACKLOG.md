@@ -69,6 +69,7 @@ Cycle G6. Fixed in #363 (CI) and #364 (nested JSON). Measured unless it says "re
   - 100,000 empty `<span>`s, nested or side by side: 11–14 s to clean (`stripTagsAndAttributes` unwraps them one at a time).
   - Pages are allowed 5 MB, and the edition's deadline is checked only between articles, so the cure is likely a limit on elements per page, or work the deadline can stop.
 - [ ] **A feed of over 1,000 items whose dates can't order them keeps its first 1,000** *(H3, #376's review)*: right for the usual newest-first feed, but an undated or same-dated oldest-first one keeps its oldest. Before the cap, all were stored. Rare (it needs both); keep the last 1,000 when no dates differ, if one turns up.
+- [ ] **TalkBack may not hear a first OPML import on onboarding's sources step:** its status line appears as a new live region once the count arrives, after "Reading the file…" has gone. The import step's line is always composed and doesn't have this. *(U40's review)*
 - [ ] OPML and reading-list imports read the whole picked file into memory (`readText()`), with no size limit. Small: the reader picks the file. *(read)*
 - [x] **Dependency verification** *(H9)*: `gradle/verification-metadata.xml`, written again on Dependabot's PRs by a workflow
 - [ ] **Robolectric's Android jars aren't verified:** Robolectric downloads them itself, outside Gradle
