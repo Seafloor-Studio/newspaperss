@@ -240,7 +240,8 @@ fun ArticlePreviewScreen(
     val player = listen?.player
     // Read in the background so the screen shows at once: reading a large edition during
     // composition holds up the frame, and the tap that opened it seems not to have registered.
-    val book by produceState<Book>(Book.Loading, position) {
+    // By the edition too: the Listen bar can bring another edition's article to this screen, at the same position.
+    val book by produceState<Book>(Book.Loading, editionId, position) {
         val pages = withContext(Dispatchers.IO) { loadFile()?.let(::EpubPages) }
         try {
             val articles = pages?.let { withContext(Dispatchers.IO) { generateSequence(0) { it + 1 }.takeWhile { at -> it.has("OEBPS/" + EpubPages.articleHref(at)) }.count() } } ?: 0
@@ -253,7 +254,7 @@ fun ArticlePreviewScreen(
         }
     }
     // The article on screen: the "Next" line turns to the next. Kept across rotation.
-    var article by rememberSaveable(position) { mutableIntStateOf(position) }
+    var article by rememberSaveable(editionId, position) { mutableIntStateOf(position) }
     val open = book as? Book.Open
     val listenState = player?.state?.collectAsStateWithLifecycle()?.value
     // Listen has this edition, opening or open.

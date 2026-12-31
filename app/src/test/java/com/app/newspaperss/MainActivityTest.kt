@@ -148,7 +148,13 @@ class MainActivityTest {
      * view's own ViewModel is that edition's: the route keys it by edition for that.
      */
     @Test
-    fun theBarOnAnotherEditionsArticleOpensTheOneBeingHeard() {
+    fun theBarOnAnotherEditionsArticleOpensTheOneBeingHeard() = barOntoAnotherEdition(page = 1, title = "The night train", minutes = "3 min read", text = "Sleeper cars roll north.")
+
+    /** At the same place in its edition as the article that was open: the page's own text is the new edition's too. */
+    @Test
+    fun theBarOnAnotherEditionsArticleAtTheSamePositionShowsItsText() = barOntoAnotherEdition(page = 0, title = "Harbour notes", minutes = "1 min read", text = "Cranes. Gulls. Rope.")
+
+    private fun barOntoAnotherEdition(page: Int, title: String, minutes: String, text: String) {
         launchWith(onboarded = true)
         val first = listenedEdition()
         app.container.listen.start(first)
@@ -173,16 +179,17 @@ class MainActivityTest {
                 app.container.db.editions().insertArticles(articles.mapIndexed { i, a -> EditionArticleEntity(editionId = id, articleId = null, position = i, title = a.title, sourceTitle = a.sourceTitle, minutes = a.minutes) })
             }
         }
-        app.container.listen.start(second, com.app.newspaperss.listen.ListenPosition(1, 0))
+        app.container.listen.start(second, com.app.newspaperss.listen.ListenPosition(page, 0))
         compose.idleUntil { app.container.listen.state.value.let { it.editionId == second && it.pages.isNotEmpty() } }
         // Over the first edition's article, which isn't the one being heard.
         shows("Listening · Dock Weekly")
-        compose.onNodeWithText("The night train").performClick()
-        shows("3 min read")
+        compose.onNodeWithText(title).performClick()
+        shows(minutes)
         shows("DOCK WEEKLY")
         compose.onAllNodes(hasText("The ferry planner")).fetchSemanticsNodes().let { assertEquals("nothing of the first edition's article", 0, it.size) }
         app.container.listen.stop()
-        shows("Sleeper cars roll north.")
+        shows(text)
+        compose.onAllNodes(hasText("One. Two. Three.", substring = true)).fetchSemanticsNodes().let { assertEquals("nothing of the first edition's text", 0, it.size) }
     }
 
     /** While an edition is open in Listen, a bar along the bottom of every screen shows it, pauses it and opens the player. */
