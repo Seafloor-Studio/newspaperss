@@ -96,7 +96,6 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
 import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import com.app.newspaperss.EPISODES
 import com.app.newspaperss.settings.Recordings
 import com.app.newspaperss.settings.DownloadRecordings
 import com.app.newspaperss.settings.ListenVoice
@@ -474,13 +473,11 @@ private fun ListeningSection(s: AppSettings, vm: SettingsViewModel, onOpenNatura
         }
     }
     val kokoro by vm.kokoro.collectAsStateWithLifecycle()
-    if (EPISODES) {
-        RecordingsSection(s.recordings, vm::setRecordings)
-        // With the natural voice in use, deleting audio is on its own page, Voices and audio.
-        // Null is its state not read yet: no button, rather than one that comes and goes.
-        val onItsPage = vm.podcast != null && s.listenVoice == ListenVoice.PODCAST && (kokoro == null || kokoro is KokoroState.Ready)
-        DownloadsSection(s, vm, deleteHere = !onItsPage)
-    }
+    RecordingsSection(s.recordings, vm::setRecordings)
+    // With the natural voice in use, deleting audio is on its own page, Voices and audio.
+    // Null is its state not read yet: no button, rather than one that comes and goes.
+    val onItsPage = vm.podcast != null && s.listenVoice == ListenVoice.PODCAST && (kokoro == null || kokoro is KokoroState.Ready)
+    DownloadsSection(s, vm, deleteHere = !onItsPage)
     SubHeading("Voice", Modifier.padding(top = 24.dp))
     if (vm.podcast != null) {
         val size by vm.kokoroSize.collectAsStateWithLifecycle()

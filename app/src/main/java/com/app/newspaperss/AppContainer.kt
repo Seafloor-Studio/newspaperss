@@ -189,10 +189,10 @@ class AppContainer(
     val ttrss = TtrssRepository(db, http, ttrssAccounts, sources)
     val ttrssSubscriptions = TtrssSubscriptions(ttrss, appScope)
     val feedMoves = FeedMoves(feedMovesData, db, ttrss, schedule = moveFeeds)
-    val feedSync = FeedSync(db, http, ttrssAccounts = ttrssAccounts, onUntitled = fetchReadingListTitles, episodesOn = EPISODES)
+    val feedSync = FeedSync(db, http, ttrssAccounts = ttrssAccounts, onUntitled = fetchReadingListTitles)
     /** What sites answered when they turned the app away, for Send for a look; kept in debug builds only. */
-    private val blockedAnswers: BlockedAnswers? = if (EPISODES) BlockedAnswers(File(context.filesDir, "blocked-answers.json")) else null
-    private val fetchTally: FetchTally? = if (EPISODES) FetchTally(File(context.filesDir, "fetch-tally.json")) else null
+    private val blockedAnswers: BlockedAnswers? = if (DIAGNOSTICS) BlockedAnswers(File(context.filesDir, "blocked-answers.json")) else null
+    private val fetchTally: FetchTally? = if (DIAGNOSTICS) FetchTally(File(context.filesDir, "fetch-tally.json")) else null
 
     /** What Send for a look adds for an article its site turned the app away from: the answer, and how often that site does. */
     fun blockedReport(url: String): String? = blockedAnswers?.find(url)?.let { answer -> listOfNotNull(answer, fetchTally?.line(url)).joinToString("\n") }
@@ -217,10 +217,10 @@ class AppContainer(
         onBuilt = { id, scheduled ->
             // After delivery: the paper doesn't wait for something only Listen uses. Before the
             // podcast: what's said before an episode says its length, which its clip must match.
-            if (EPISODES) audioLengths.measureEdition(id)
+            audioLengths.measureEdition(id)
             if (scheduled) podcasts.request(id)
             // After the lengths: which recordings play is decided by them.
-            if (EPISODES) recordingDownloads.request()
+            recordingDownloads.request()
         },
     )
 
@@ -252,14 +252,12 @@ class AppContainer(
 
     /**
      * The article whose recording plays, or was turned back to the voice, while it's the one
-     * playing. Never made in a release build: it takes over the voice's listener, which the
-     * player there has.
+     * playing.
      */
-    val readingNow: StateFlow<ReadingSpeaker.Now?> get() = if (EPISODES) readingSpeaker.now else MutableStateFlow(null)
+    val readingNow: StateFlow<ReadingSpeaker.Now?> get() = readingSpeaker.now
 
     /** Turns the article Listen is on back to the voice, or to its recording, and plays on from where it is. */
     fun useVoiceInstead(instead: Boolean) {
-        if (!EPISODES) return
         val state = listen.state.value
         val editionId = state.editionId ?: return
         readingSpeaker.setVoiceInstead(editionId, state.at.page, instead, state.at.line)
@@ -318,12 +316,12 @@ class AppContainer(
 
     private val listenMade: Lazy<ListenPlayer> = lazy {
         ListenPlayer(
-            if (EPISODES) readingSpeaker else listenSpeaker, listenProgress,
+            readingSpeaker, listenProgress,
             open = { id ->
-                ListenBook.open(editions, id, readings.takeIf { EPISODES }).also { book ->
+                ListenBook.open(editions, id, readings).also { book ->
                     // Audio made when a page played a recording it no longer does: wanted after all. Best effort.
                     // Null when they can't be found: the rest is still settled.
-                    val recorded = if (EPISODES) readings.of(id)?.leftToRecordings()?.keys else emptySet()
+                    val recorded = readings.of(id)?.leftToRecordings()?.keys
                     // The book's own pages are what the maker makes: not the episodes after its end.
                     if (book != null) runCatching { podcasts.settleRecordings(id, book.pages.count { !it.episode }, recorded) }
                 }
@@ -334,14 +332,14 @@ class AppContainer(
             chime = MediaPlayerChime(context),
             onHeard = { id, page ->
                 // An audio version passed over is heard with the post that played its recording.
-                val alsoHeard = if (EPISODES) readings.of(id)?.passedOverWith(page).orEmpty() else emptyList()
+                val alsoHeard = readings.of(id)?.passedOverWith(page).orEmpty()
                 finished(id, page, heard = true, with = alsoHeard)
             },
         ).also { player ->
             // A recording that won't play: on from where it got, in the voice.
-            if (EPISODES) readingSpeaker.restart = { line -> if (player.state.value.editionId == line.editionId) player.seek(ListenPosition(line.page, line.line)) }
+            readingSpeaker.restart = { line -> if (player.state.value.editionId == line.editionId) player.seek(ListenPosition(line.page, line.line)) }
             // Only from the page it's about: a skip asked for there mustn't skip the next one.
-            if (EPISODES) readingSpeaker.skip = { line -> player.state.value.takeIf { it.editionId == line.editionId && it.at.page == line.page }?.let { player.next() } }
+            readingSpeaker.skip = { line -> player.state.value.takeIf { it.editionId == line.editionId && it.at.page == line.page }?.let { player.next() } }
             appScope.launch { player.state.collect { _listenNow.value = it } }
             appScope.launch {
                 followTheVoice(
@@ -365,7 +363,7 @@ class AppContainer(
         EpisodesAfter(editions, db, listenProgress, choices = { settings.current().recordings }, moves = _listenNow.map { it?.at to it?.finished })
     }
 
-    fun episodesAfter(editionId: Long): Flow<List<EpisodeAfter>> = if (EPISODES) episodesAfter.of(editionId) else flowOf(emptyList())
+    fun episodesAfter(editionId: Long): Flow<List<EpisodeAfter>> = episodesAfter.of(editionId)
 
     /**
      * What Listen is doing, once it has been used since the app started; null before. For the
@@ -424,13 +422,12 @@ class AppContainer(
             log = podcastLog,
             spokenAround = { editionId ->
                 // Its own Readings: Listen's has the edition being heard, which may be another.
-                if (!EPISODES) emptyList()
-                else ListenBook.open(editions, editionId, Readings(db, choices = { settings.current().recordings }))?.use { book -> book.readings?.spokenAround { book.script(it) } }.orEmpty()
+                ListenBook.open(editions, editionId, Readings(db, choices = { settings.current().recordings }))?.use { book -> book.readings?.spokenAround { book.script(it) } }.orEmpty()
             },
             leftToRecordings = { editionId ->
-                // A release build plays no recordings. Where they can't be found this throws, and the
+                // Where they can't be found this throws, and the
                 // maker makes the pages and says so: no page goes without audio on a guess.
-                if (!EPISODES) emptyMap() else Readings(db, choices = { settings.current().recordings }).leftToRecordings(editions, editionId)
+                Readings(db, choices = { settings.current().recordings }).leftToRecordings(editions, editionId)
             },
             voiceInstead = readingChoices::voiceInstead,
         )
@@ -441,11 +438,10 @@ class AppContainer(
     /**
      * What Listen would do with each page of [editionId] that has a recording, as it would open
      * it now: for the article view's banners. Its own Readings: Listen's has the edition being
-     * heard, which may be another. Empty in a release build, which plays none; null when the
+     * heard, which may be another. Null when the
      * edition's book won't open, so nothing is known.
      */
     suspend fun listenOutcomes(editionId: Long): Map<Int, Outcome>? = withContext(Dispatchers.Default) {
-        if (!EPISODES) return@withContext emptyMap()
         // Null if the recordings couldn't be found: the banners then say only what the detector does.
         ListenBook.open(editions, editionId, Readings(db, choices = { settings.current().recordings }))?.use { it.readings?.outcomes }
     }

@@ -389,7 +389,7 @@ private fun offeredSettings(
         // Offered before any paid post arrives, so a reader who knows the publication can set it ahead.
         paidPosts = !leftOut && paidOnly != null,
         // Only on a source with a post that could play one in Listen (see Readings): most never have one.
-        recordings = !leftOut && viewModel.recordings && (off || articles.any(::mayPlayARecording)),
+        recordings = !leftOut && (off || articles.any(::mayPlayARecording)),
     )
 }
 

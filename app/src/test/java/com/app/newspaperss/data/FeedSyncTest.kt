@@ -402,11 +402,12 @@ class FeedSyncTest {
     private fun episode(n: Int) = """<item><title>Episode $n</title><link>https://show.example/$n</link><guid>e$n</guid>
         <description>Our guest talks about trains.</description><enclosure url="https://cdn.example/$n.mp3" type="audio/mpeg" length="54321"/></item>"""
 
-    /** Posts stored before detection, as a release build stores them: no audio and no kind. */
+    /** Posts stored before detection, as release builds stored them up to 0.1.1: no audio and no kind. */
     private suspend fun storedUnjudged(vararg items: String): Long {
         val id = repo.addFeed(url, "A Show")
         http.page(url, show(*items))
-        FeedSync(db, http, clock, keepFor = Duration.ofDays(7), episodesOn = false).syncAll()
+        FeedSync(db, http, clock, keepFor = Duration.ofDays(7)).syncAll()
+        db.openHelper.writableDatabase.execSQL("UPDATE articles SET audioUrl = NULL, audioType = NULL, audioBytes = NULL, audioSeconds = NULL, episodeKind = NULL, episodePair = NULL")
         return id
     }
 
@@ -453,21 +454,5 @@ class FeedSyncTest {
         assertEquals(1, sync.syncAll().newArticles)
         byGuid = db.articles().buildCandidates().associateBy { it.guid }
         assertEquals(EpisodeKind.NOTES, byGuid.getValue("e12").episodeKind)
-    }
-
-    @Test
-    fun aReleaseBuildKeepsNoAudioAndJudgesNothing() = runTest {
-        repo.addFeed(url, "A Show")
-        http.page(
-            url,
-            """<rss version="2.0" xmlns:itunes="http://www.itunes.com/dtds/podcast-1.0.dtd"><channel><title>A Show</title><itunes:type>episodic</itunes:type>
-              <item><title>Episode 12</title><link>https://show.example/12</link><guid>e12</guid><description>Our guest talks about trains.</description>
-                <enclosure url="https://cdn.example/12.mp3" type="audio/mpeg" length="54321"/></item></channel></rss>""",
-        )
-        FeedSync(db, http, clock, keepFor = Duration.ofDays(7), episodesOn = false).syncAll()
-
-        val episode = db.articles().buildCandidates().single()
-        assertNull(episode.audioUrl)
-        assertNull(episode.episodeKind)
     }
 }

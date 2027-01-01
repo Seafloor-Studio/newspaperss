@@ -55,8 +55,6 @@ class FeedSync(
      * would otherwise list its picks by site name. Must return quickly.
      */
     private val onUntitled: (articleIds: List<Long>) -> Unit = {},
-    /** Whether to keep posts' audio and judge their episode kind: debug builds only, while it's tried out. */
-    private val episodesOn: Boolean = true,
 ) {
     suspend fun syncAll(): SyncResult = coroutineScope {
         val feeds = db.sources().all().filter { it.kind != SourceKind.READING_LIST && !it.paused }
@@ -314,7 +312,6 @@ class FeedSync(
      * failing the sync.
      */
     private suspend fun episodes(source: SourceEntity, originId: String?, items: List<FeedItem>, podcast: Boolean, now: Instant): Map<String, Verdict> {
-        if (!episodesOn) return emptyMap()
         val guids = items.map { it.guid }.toSet()
         // A feed lists the same posts sync after sync; judging them again would only be thrown away.
         val known = guids.chunked(500).flatMap { db.articles().knownGuids(source.id, it) }.toSet()
@@ -389,7 +386,7 @@ class FeedSync(
         }.associate { it.key to it.value }
 
     private fun ArticleEntity.episode(enclosures: List<Enclosure>, verdict: Verdict?, seconds: Int? = null) =
-        if (episodesOn) withEpisode(enclosures, verdict, seconds) else this
+        withEpisode(enclosures, verdict, seconds)
 
     private fun ArticleEntity.asFeedItem() = FeedItem(
         guid = guid, url = viaUrl ?: url, title = title, contentHtml = feedHtml, author = author, published = published,
