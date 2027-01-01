@@ -173,7 +173,7 @@ class EditionDetailScreenTest {
         assertEquals(episodes[0], played)
     }
 
-    /** Without Listen (a release build), no list: nothing could play them. */
+    /** Without Listen, no list: nothing could play them. */
     @Test
     fun withoutListenTheEpisodesArentListed() {
         val (id, _) = edition(EditionStatus.DELIVERED, listOf("Episode 12"))
