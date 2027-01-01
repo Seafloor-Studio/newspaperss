@@ -18,6 +18,13 @@ caught, and what got in the way. Newest first. Times are Pacific.
 
 ## Wed 30 Dec
 
+### Recordings and podcast episodes go into release builds (31 Dec)
+- **Asked:** bring the podcast and episode features into the next release build. The natural voice stays in debug builds: madCode wants more data on it first.
+- **Changed:** the switch that kept them to debug builds is gone. Every build now keeps a post's audio, judges what kind of post it is, labels it, plays a recording in an article's place, plays an episode after the edition, downloads recordings ahead, and shows their settings (Settings › Listening, and a source's own switch).
+- **For someone updating from 0.1.1:** posts already on the phone were stored without their audio, so recordings start with posts that arrive after the update.
+- **Still debug only:** the natural voice, and the record of what a site answered when it turned the app away (for Send for a look).
+- **Privacy policy and store listing** say it: Listen fetches a site's recordings from wherever the site keeps its audio.
+
 ### A dead code pass (31 Dec)
 - **Asked:** after the audits didn't shrink the code, look for what can simply be deleted.
 - **Found:** nothing unused. Every function, class and property in the app is referred to somewhere in it (debug build included); Android's lint reports no unused resource. The one leftover is a database column nothing reads (`sources.addedAt`), not worth a migration.

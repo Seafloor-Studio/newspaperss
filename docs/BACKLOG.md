@@ -451,7 +451,7 @@ madCode chose it on 2026-10-28 as the ideal. Each step its own PR:
 
 ### Podcast episodes in feeds *(you asked)*
 The plan is [research/episodes-design.md](research/episodes-design.md); the research and the
-labelled corpus are [research/podcast-episodes.md](research/podcast-episodes.md). Debug builds only.
+labelled corpus are [research/podcast-episodes.md](research/podcast-episodes.md). In every build from the release after 0.1.1 (madCode, 31 Dec), ahead of the two weeks of labels below; the natural voice stays in debug builds.
 - [x] **Step 1:** posts keep their audio, and each is judged at sync (#313)
 - [x] **Step 2:** labels on the edition, article and source screens, and wrong labels sent for a look (#320, #321)
 - [x] **Step 3:** recorded readings play in an article's place in Listen, with a switch back to the voice (#322, #323). Built before the planned two weeks of labels, at madCode's request

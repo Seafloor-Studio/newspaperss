@@ -237,7 +237,7 @@ class AppContainer(
     private val logWriter = Dispatchers.IO.limitedParallelism(1)
     private val logPlaying: (String) -> Unit = { message -> appScope.launch(logWriter) { podcastLog.add(message) } }
 
-    /** The recordings that play in an article's place (debug builds; see [ReadingSpeaker]). */
+    /** The recordings that play in an article's place (see [ReadingSpeaker]). */
     private val readings = Readings(db, choices = { settings.current().recordings }, log = logPlaying)
 
     /** Plays a recording, from the web or its download. Focus is [ListenService]'s, as for the phone's voice. */
@@ -358,7 +358,7 @@ class AppContainer(
 
     private val _listenNow = MutableStateFlow<ListenState?>(null)
 
-    /** The episodes Listen plays after an edition (debug builds), for its page. */
+    /** The episodes Listen plays after an edition, for its page. */
     private val episodesAfter by lazy {
         EpisodesAfter(editions, db, listenProgress, choices = { settings.current().recordings }, moves = _listenNow.map { it?.at to it?.finished })
     }
@@ -404,7 +404,7 @@ class AppContainer(
 
     internal val recordingStore = RecordingStore(File(context.filesDir, "recordings"))
 
-    /** Downloading the recordings Listen plays (debug builds, which are the ones that play them). */
+    /** Downloading the recordings Listen plays. */
     val recordingDownloads = RecordingDownloads(
         editions, db, http, recordingStore, settings, log = logPlaying,
         schedule = downloadRecordings, cancel = stopDownloadingRecordings,

@@ -868,7 +868,7 @@ whose Kindle and KOReader answers ask for more on the same page).
   The dialog says so. The app keeps the last 20 such answers, and two weeks of
   counts by site, on the phone; only the reported article's site goes in the issue.
   On a post the episode
-  detector judged (debug builds), it first asks what's wrong: "The article came
+  detector judged, it first asks what's wrong: "The article came
   out wrong", or "It's labelled “Episode notes”, and it's…" with the other kinds
   to pick from. A wrong label opens "Episode label: *title*" with the post's
   address, the label it got and the one picked, so the post can become a case in
@@ -913,7 +913,7 @@ whose Kindle and KOReader answers ask for more on the same page).
   heard keeps that, and one you skipped stays skipped (see "What sending
   marks" in section 6). Marking a whole sent
   edition as not sent brings back all the articles that went with it.
-- **Episode labels** (debug builds): a post the episode detector judged to be
+- **Episode labels**: a post the episode detector judged to be
   more than an article says so under its title, in an edition's contents and a
   source's newest articles: "Episode notes", "Transcript of …", "Audio version of
   “October 15”", or "Has an audio version" on the post a reading belongs to. The
@@ -958,7 +958,7 @@ whose Kindle and KOReader answers ask for more on the same page).
     caption or alt text ("Image: Tait's table of knots"), or "An image."
     The date, reading time, link to the original and "Next" line aren't
     read; nor are footnote markers.
-  - **Recorded readings** (debug builds): an article with a recording of
+  - **Recorded readings**: an article with a recording of
     itself plays it in its place. That's an audio version posted beside it,
     or its own audio when that's within a quarter of its text read aloud
     (an hour's episode isn't a reading of ten minutes' text). The voice
@@ -975,7 +975,7 @@ whose Kindle and KOReader answers ask for more on the same page).
     reads has no episode to play. A recording that won't play (offline,
     gone) hands back to the voice from where it got. See
     [episodes-design.md](research/episodes-design.md).
-  - **Which recordings play** (debug builds) is set in Settings ›
+  - **Which recordings play** is set in Settings ›
     Listening under Recordings: a tick for each kind of post, all ticked by
     default, named as its banner names it: **Transcripts** (play the episode
     in the transcript's place), **Narrated articles** (play the narration in
@@ -995,7 +995,7 @@ whose Kindle and KOReader answers ask for more on the same page).
     edition; on a tt-rss account it's each feed's own. It's read
     each time an edition opens in Listen, so one already open carries on
     as it started. The per-article choice above stays for "not this one".
-  - **Transcripts** (debug builds) play their episode in their place the
+  - **Transcripts** play their episode in their place the
     same way: its own audio, or else its notes post's. The voice says "Now
     the episode itself, 1 hour 27 minutes.", and the note above the page
     reads "Playing its episode · 1 hr 27 min". Only when the episode's
@@ -1008,7 +1008,7 @@ whose Kindle and KOReader answers ask for more on the same page).
     length, which intros, ads and edits put tens of seconds out, so a note
     says the transcript has no timings. A tapped line still plays from
     about there.
-  - **Episode notes** (debug builds) are read by the voice in their place,
+  - **Episode notes** are read by the voice in their place,
     with "The episode itself plays after the edition." after their title
     (once, and in the natural voice too), and their episode plays once the
     edition is over: after "That's all
@@ -1017,7 +1017,7 @@ whose Kindle and KOReader answers ask for more on the same page).
     end). The voice reads the show and the episode's title, says "Now the
     episode itself, 38 minutes.", and the episode plays. An
     episode a transcript already plays in its place isn't played again.
-  - **Recordings are downloaded** (debug builds) once an edition is made,
+  - **Recordings are downloaded** once an edition is made,
     so Listen needs no connection: the ones Listen would play for it, by
     the settings above. Settings › Listening has **Download recordings**:
     **All** (the default), **Only those that replace an article**
@@ -1494,7 +1494,7 @@ whose Kindle and KOReader answers ask for more on the same page).
   - **Listening** (its row says "Your phone's voice · 1×", or "No voice on
     this phone", which isn't shown as a problem: many e-readers have none):
     the speed first, as one row of four buttons, 0.8× to 1.5×, the same one
-    the player's speed button sets; in debug builds, Recordings and
+    the player's speed button sets; Recordings and
     Download recordings (see Listening); then the voice, longest and least often changed: the phone's
     text-to-speech engine by name with **Hear it**, a sample line
     at the chosen speed (it pauses an edition that's playing), and under it

@@ -451,7 +451,7 @@ private fun TextSizeSection(s: AppSettings, vm: SettingsViewModel) {
 private const val SAMPLE_LINE = "The quiet return of the night train"
 
 /**
- * The speed Listen reads at; in debug builds, which recordings play in a post's place; then its
+ * The speed Listen reads at; which recordings play in a post's place; then its
  * voice, the phone's own, with a sample and a link to where Android changes it. The voice is the
  * longest and least often changed, so it comes last.
  */

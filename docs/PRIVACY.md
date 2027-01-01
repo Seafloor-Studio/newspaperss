@@ -21,8 +21,10 @@ The app only connects to:
 - **The sites you read:** the sites you add or pick from the starter packs,
   the article pages it fetches for an edition, and the pictures in those
   articles (including the still image of a YouTube video an article
-  embeds). These sites see a request from your phone, as they would in a
-  browser.
+  embeds), and, for Listen, the recordings those sites post with their
+  articles (a narration, a podcast episode), from wherever the site keeps
+  its audio. These sites see a request from your phone, as they would in a
+  browser or a podcast app.
 - **Your own Tiny Tiny RSS server,** if you use one, with the login you
   give it. NewspapeRSS's makers never see it.
 - **GitHub, in test builds only:** a debug build from the project's own
