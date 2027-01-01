@@ -18,6 +18,12 @@ caught, and what got in the way. Newest first. Times are Pacific.
 
 ## Wed 30 Dec
 
+### A dead code pass (31 Dec)
+- **Asked:** after the audits didn't shrink the code, look for what can simply be deleted.
+- **Found:** nothing unused. Every function, class and property in the app is referred to somewhere in it (debug build included); Android's lint reports no unused resource. The one leftover is a database column nothing reads (`sources.addedAt`), not worth a migration.
+- **So:** the code can only get smaller by carrying less: fewer features, or fewer comments (about a fifth of the app's lines are comments, kept on purpose). Listen is the largest area, about a sixth of the app's code. Which features to drop is madCode's call.
+- **How:** a script listing each declared name that appears nowhere else in the app's sources, each hit checked by hand, then `./gradlew :app:lintDebug`. A first version of the script stripped comments carelessly and listed about fifty names that were all in use.
+
 ### The two bugs the audit run left (31 Dec)
 - **Asked:** fix the two bugs left in the backlog.
 - **TalkBack on setup's sources step:** fixed. The line under "Import an OPML file" is now always there, empty until it has something to say, so its first words are a change TalkBack reads out. It leaves a thin blank line under the button before any import. Still to hear on a phone.
