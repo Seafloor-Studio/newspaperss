@@ -282,8 +282,8 @@ flowchart LR
 ```
 
 The `Speaker` the player holds is a chain, each handing on what isn't its
-own (the first two in debug builds only; a release build starts at
-`PodcastSpeaker`):
+own (in a release build, which has no natural voice, the two middle ones
+always hand on):
 
 ```mermaid
 flowchart LR
