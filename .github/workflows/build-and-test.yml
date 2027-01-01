@@ -74,8 +74,10 @@ jobs:
               }
           }
           KTS
+      # --stacktrace because a task that fails inside an AGP worker (packageRelease, #568) prints
+      # only the worker's name, and the cause is gone once the next run is green.
       - name: Build, unit tests and coverage
-        run: ./gradlew build koverXmlReport koverHtmlReport koverVerify
+        run: ./gradlew build koverXmlReport koverHtmlReport koverVerify --stacktrace
       # Saved even when the build fails, so a jar that did download isn't fetched again. The key
       # names the jars present: a cache entry can't be overwritten, so a run that adds one saves
       # a new entry, and a run that adds none saves nothing.
