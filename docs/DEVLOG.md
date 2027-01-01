@@ -18,6 +18,14 @@ caught, and what got in the way. Newest first. Times are Pacific.
 
 ## Wed 30 Dec
 
+### Recordings and podcast episodes go into release builds (31 Dec)
+- **Asked:** bring the podcast and episode features into the next release build. The natural voice stays in debug builds: madCode wants more data on it first.
+- **Changed:** the switch that kept them to debug builds is gone. Every build now keeps a post's audio, judges what kind of post it is, labels it, plays a recording in an article's place, plays an episode after the edition, downloads recordings ahead, and shows their settings (Settings › Listening, and a source's own switch).
+- **For someone updating from 0.1.1:** the first sync after the update judges the posts their feeds still list (about two weeks' worth) and keeps their audio, so editions already on the phone gain recordings too. With Download recordings at its default, All, the next edition made then downloads them for every edition still kept, on Wi-Fi, bounded only by free space. Older editions' audio was never timed, so an article's own audio there is read by the voice unless its feed gave a length.
+- **The review found:** that, which an earlier draft of this entry had wrong; and that a release build writes the recordings' log but has no way to open or share it (the log's page is the natural voice's). Both are in the backlog as madCode's calls.
+- **Still debug only:** the natural voice, and the record of what a site answered when it turned the app away (for Send for a look).
+- **Privacy policy and store listing** say it: Listen fetches a site's recordings from wherever the site keeps its audio.
+
 ### A dead code pass (31 Dec)
 - **Asked:** after the audits didn't shrink the code, look for what can simply be deleted.
 - **Found:** nothing unused. Every function, class and property in the app is referred to somewhere in it (debug build included); Android's lint reports no unused resource. The one leftover is a database column nothing reads (`sources.addedAt`), not worth a migration.

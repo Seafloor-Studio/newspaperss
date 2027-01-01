@@ -22,6 +22,7 @@ NewspapeRSS turns the sites and links you choose into a finite edition (say, abo
 
 <b>Or listen</b>
 • Listen reads an edition aloud in your phone's own voice, article by article, and keeps going with the screen off.
+• When a site posts its own recording of an article, or a podcast episode, Listen plays that instead, downloaded ahead so it works offline.
 • Follow along on the article's text, tap a sentence to hear it from there, and pick up where you stopped.
 
 <b>Calm by design</b>

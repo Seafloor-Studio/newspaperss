@@ -2,7 +2,6 @@ package com.app.newspaperss.ui.sources
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import com.app.newspaperss.EPISODES
 import com.app.newspaperss.core.extract.ContentMode
 import com.app.newspaperss.data.ArticleEntity
 import com.app.newspaperss.data.ArticleHistory
@@ -62,7 +61,6 @@ class SourceDetailViewModel(
     defaultMax: Flow<Int>,
     val key: String = PublicationEntity.OWN,
     private val onSourceChanged: () -> Unit = {},
-    val recordings: Boolean = EPISODES,
 ) : ViewModel() {
     /** A tt-rss feed's page rather than a source's. */
     val isFeed get() = key != PublicationEntity.OWN

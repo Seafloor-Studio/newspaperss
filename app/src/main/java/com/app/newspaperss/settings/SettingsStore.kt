@@ -151,7 +151,7 @@ data class Settings(
     val podcastPace: Float? = null,
     /** Whether [podcastPace] comes from real podcasts made on this phone, not only the check. */
     val podcastPaceMeasured: Boolean = false,
-    /** What Listen plays in a post's place instead of its voice, in debug builds. */
+    /** What Listen plays in a post's place instead of its voice. */
     val recordings: Recordings = Recordings(),
     val downloadRecordings: DownloadRecordings = DownloadRecordings.ALL,
     /** Off, recordings are downloaded only on a connection that isn't metered: Wi-Fi, mostly. */

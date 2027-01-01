@@ -15,7 +15,7 @@ import java.io.Closeable
 /**
  * One edition to listen to: its articles in book order, then its closing page, each read out of
  * the book when it's reached; then, past the edition's end, the episodes its notes posts are about
- * (debug builds, see [EndEpisode]). After the closing page so that every page of the book keeps
+ * (see [EndEpisode]). After the closing page so that every page of the book keeps
  * its number, which the natural voice's audio is kept by.
  */
 class ListenBook(

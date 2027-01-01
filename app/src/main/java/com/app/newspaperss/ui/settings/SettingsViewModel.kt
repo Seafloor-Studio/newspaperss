@@ -43,7 +43,7 @@ class SettingsViewModel(
     private val hear: (text: String, speed: Float) -> Unit = { _, _ -> },
     /** The podcast's voice; null hides the podcast, as release builds do until it's been tried on a real phone. */
     val podcast: PodcastSetup? = null,
-    /** Downloading the recordings Listen plays; null where it plays none, as in release builds. */
+    /** Downloading the recordings Listen plays; null in a test that has none. */
     private val downloads: RecordingDownloads? = null,
     /** How many editions would lose their files if only the newest [keep] kept theirs. */
     private val losingFiles: suspend (keep: Int) -> Int = { 0 },

@@ -216,21 +216,6 @@ class SourceDetailScreenTest {
         settle { runBlocking { db.sources().publication(id, PublicationEntity.OWN)?.recordingsOff } == false && hasSettingsRow("1 article an edition, more if there's room") }
     }
 
-    /** Release builds play no recordings, so a source there has no switch for them. */
-    @Test
-    fun withoutRecordingsInTheBuildThereIsNoSwitch() {
-        val id = runBlocking {
-            val id = repo.addFeed("https://example.com/feed", "Example")
-            db.articles().insertNew(listOf(ArticleEntity(sourceId = id, guid = "read", url = "https://example.com/read", title = "Article read aloud", audioUrl = "https://cdn.example/read.mp3", episodeKind = EpisodeKind.ARTICLE)))
-            id
-        }
-        val vm = viewModels.add(SourceDetailViewModel(repo, id, flowOf(1), recordings = false))
-        compose.setContent { atClock { SourceDetailScreen(vm, onBack = {}) } }
-        compose.idleUntil { visible("Article read aloud") }
-        openSettings()
-        assertFalse(visible("Its recordings in Listen"))
-    }
-
     /** An open sheet is open again after a rotation or the app coming back. */
     @Test
     fun theSettingsSheetSurvivesTheScreenBeingRecreated() {
